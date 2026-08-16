@@ -317,6 +317,20 @@ function Kavo.CreateLib(kavName, themeList)
     tabFrames.Position = UDim2.new(0.0438990258, 0, -0.00066378375, 0)
     tabFrames.Size = UDim2.new(0, 135, 0, 283)
 
+	local tabScrollingFrame = Instance.new("ScrollingFrame")
+tabScrollingFrame.Name = "tabScrollingFrame"
+tabScrollingFrame.Parent = tabFrames
+tabScrollingFrame.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
+tabScrollingFrame.BackgroundTransparency = 1.000
+tabScrollingFrame.BorderSizePixel = 0
+tabScrollingFrame.Size = UDim2.new(1, 0, 1, 0)
+tabScrollingFrame.Position = UDim2.new(0, 0, 0, 0)
+tabScrollingFrame.CanvasSize = UDim2.new(0, 0, 0, 0)
+tabScrollingFrame.ScrollBarThickness = 4
+tabScrollingFrame.ScrollBarImageColor3 = themeList.SchemeColor
+tabScrollingFrame.AutomaticCanvasSize = Enum.AutomaticSize.Y  -- Автоматический размер по вертикали
+tabScrollingFrame.ScrollingDirection = Enum.ScrollingDirection.Y
+
     tabListing.Name = "tabListing"
     tabListing.Parent = tabFrames
     tabListing.SortOrder = Enum.SortOrder.LayoutOrder
@@ -401,7 +415,7 @@ function Kavo.CreateLib(kavName, themeList)
         pageListing.Padding = UDim.new(0, 5)
 
         tabButton.Name = tabName.."TabButton"
-        tabButton.Parent = tabFrames
+        tabButton.Parent = tabScrollingFrame
         tabButton.BackgroundColor3 = themeList.SchemeColor
         Objects[tabButton] = "SchemeColor"
         tabButton.Size = UDim2.new(0, 135, 0, 28)
@@ -437,7 +451,7 @@ function Kavo.CreateLib(kavName, themeList)
                 v.Visible = false
             end
             page.Visible = true
-            for i,v in next, tabFrames:GetChildren() do
+            for i,v in next, tabScrollingFrame:GetChildren() do
                 if v:IsA("TextButton") then
                     if themeList.SchemeColor == Color3.fromRGB(255,255,255) then
                         Utility:TweenObject(v, {TextColor3 = Color3.fromRGB(255,255,255)}, 0.2)
