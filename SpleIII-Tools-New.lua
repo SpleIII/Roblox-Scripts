@@ -4,7 +4,7 @@ local win = DiscordLib:Window("SpleIII Tools")
 -- Вкладки (Сервера)
 local serv = win:Server("Функции", "")
 local Cheats = win:Server("Шутеры", "")
-local Rost = win:Server("Rost Alpha", "")
+local Rost = win:Server("Rost Alpha", "rbxthumb://type=GameIcon&w=150&h=150&id=13769775130")
 local MultiplierSimulatorX = win:Server("Multiplier X", "")
 local OneStatPointEveryClick = win:Server("+1 Stat", "")
 local Clicker = win:Server("Кликер", "")
@@ -116,9 +116,9 @@ Section:Button("Сбросить гравитацию", function()
 end)
 
 -- Шутеры
-local CheatsChannel = Cheats:Channel("Скрипты для шутеров")
 
-CheatsChannel:Label("Валлхак")
+-- Шутеры
+local WallHackChannel = Cheats:Channel("WallHack")
 
 local wallhackESP = nil
 
@@ -129,7 +129,7 @@ local function initializeESP()
     return wallhackESP
 end
 
-CheatsChannel:Toggle("ВаллХак", false, function(state)
+WallHackChannel:Toggle("ВаллХак", false, function(state)
     if state then
         local esp = initializeESP()
         esp.Enabled = true
@@ -142,32 +142,33 @@ CheatsChannel:Toggle("ВаллХак", false, function(state)
     end
 end)
 
-CheatsChannel:Toggle("Бокс", false, function(state)
+WallHackChannel:Toggle("Бокс", false, function(state)
     local esp = initializeESP()
     esp.ShowBox = state
 end)
 
-CheatsChannel:Toggle("Никнейм", false, function(state)
+WallHackChannel:Toggle("Никнейм", false, function(state)
     local esp = initializeESP()
     esp.ShowName = state
 end)
 
-CheatsChannel:Toggle("Здоровье", false, function(state)
+WallHackChannel:Toggle("Здоровье", false, function(state)
     local esp = initializeESP()
     esp.ShowHealth = state
 end)
 
-CheatsChannel:Toggle("Трасер", false, function(state)
+WallHackChannel:Toggle("Трасер", false, function(state)
     local esp = initializeESP()
     esp.ShowTracer = state
 end)
 
-CheatsChannel:Toggle("Дистанция", false, function(state)
+WallHackChannel:Toggle("Дистанция", false, function(state)
     local esp = initializeESP()
     esp.ShowDistance = state
 end)
 
-CheatsChannel:Label("АимБот")
+-- AimBot
+local AimBotChannel = Cheats:Channel("AimBot")
 
 local aimbotEnabled = false
 local fov = 120
@@ -326,7 +327,7 @@ local function stopAimbot()
     end
 end
 
-CheatsChannel:Toggle("АимБот (H)", false, function(state)
+AimBotChannel:Toggle("АимБот (H)", false, function(state)
     if state then
         aimbotEnabled = true
         startAimbot()
@@ -336,7 +337,7 @@ CheatsChannel:Toggle("АимБот (H)", false, function(state)
     end
 end)
 
-CheatsChannel:Slider("FOV", 0, 360, 120, function(fovrange)
+AimBotChannel:Slider("FOV", 0, 360, 120, function(fovrange)
     fov = fovrange
 end)
 
