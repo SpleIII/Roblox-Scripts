@@ -15,8 +15,8 @@ pcall(function()
 end)
 
 pfp = userinfo["pfp"] or "https://www.roblox.com/headshot-thumbnail/image?userId=".. game.Players.LocalPlayer.UserId .."&width=420&height=420&format=png"
-user = game.Players.LocalPlayer.Name
-userid = game.Players.LocalPlayer.UserId
+user = game.Players.LocalPlayer.DisplayName
+userid = game.Players.LocalPlayer.Name
 
 local function SaveInfo()
 	userinfo["pfp"] = pfp
