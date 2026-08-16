@@ -677,7 +677,7 @@ local TeleportChannel = Misc:Channel("Телепорт к игрокам")
 
 local players = {}
 for i, v in pairs(game:GetService("Players"):GetChildren()) do
-    table.insert(players, v.Name)
+    table.insert(players, v.DisplayName)
 end
 
 local selectedPlayer = nil
@@ -689,7 +689,7 @@ end)
 TeleportChannel:Button("Обновить список", function()
     players = {}
     for i, v in pairs(game:GetService("Players"):GetChildren()) do
-        table.insert(players, v.Name)
+        table.insert(players, v.DisplayName)
     end
     playerDropdown:Clear()
     for i, v in ipairs(players) do
