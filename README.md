@@ -15,7 +15,7 @@
 Вставь этот код в свой экзекутор:
 
 ```lua 
-loadstring(game:HttpGet("https://raw.githubusercontent.com/SpleIII/Roblox-Scripts/refs/heads/main/SpleIII-tools.lua"))()
+loadstring(game:HttpGet("https://raw.githubusercontent.com/SpleIII/Roblox-Scripts/refs/heads/main/SpleIII-Tools-New.lua"))()
 ```
 
 ## 📁 Структура репозитория
