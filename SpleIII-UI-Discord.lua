@@ -1985,7 +1985,14 @@ CloseBtn.MouseButton1Click:Connect(
 		)
 
 		if img == "" then
-			Server.Text = string.sub(text, 1, 1)
+			local firstChar = string.sub(text, 1, 1)
+			Server.Text = firstChar
+			
+			if firstChar:byte() > 127 then
+				Server.Font = Enum.Font.SourceSans
+			else
+				Server.Font = Enum.Font.Gotham
+			end
 		else
 			ServerIco.Image = img
 		end
