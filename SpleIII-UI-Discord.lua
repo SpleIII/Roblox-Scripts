@@ -1376,21 +1376,6 @@ function DiscordLib:Window(text)
 			NotificationHolder:Destroy()
 		end)
 
-			UserChange:TweenSize(UDim2.new(0, 0, 0, 0), Enum.EasingDirection.Out, Enum.EasingStyle.Quart, .2, true)
-			TweenService:Create(
-				UserChange,
-				TweenInfo.new(.3, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
-				{BackgroundTransparency = 1}
-			):Play()
-			TweenService:Create(
-				NotificationHolder,
-				TweenInfo.new(.2, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
-				{BackgroundTransparency = 1}
-			):Play()
-			wait(.2)
-			NotificationHolder:Destroy()
-		end)
-
 		ChangeCorner.CornerRadius = UDim.new(0, 4)
 		ChangeCorner.Name = "ChangeCorner"
 		ChangeCorner.Parent = ChangeBtn
