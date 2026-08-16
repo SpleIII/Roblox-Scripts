@@ -80,7 +80,7 @@ local function MakeDraggable(topbarobject, object)
 end
 
 local Discord = Instance.new("ScreenGui")
-Discord.Name = "Discord"
+Discord.Name = "SpleIII"
 Discord.Parent = game.CoreGui
 Discord.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
 
@@ -562,10 +562,10 @@ function DiscordLib:Window(text)
 	UserSettingsPadUser.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
 	UserSettingsPadUser.BackgroundTransparency = 1.000
 	UserSettingsPadUser.Font = Enum.Font.Gotham
-	UserSettingsPadUser.TextColor3 = Color3.fromRGB(255, 255, 255)
+	UserSettingsPadUser.TextColor3 = Color3.fromRGB(184, 186, 189)
 	UserSettingsPadUser.TextSize = 13.000
 	UserSettingsPadUser.TextXAlignment = Enum.TextXAlignment.Left
-	UserSettingsPadUser.Text = user
+	UserSettingsPadUser.Text = "@" .. userid
 	UserSettingsPadUser.Size = UDim2.new(0, UserSettingsPadUser.TextBounds.X + 2, 0, 19)
 
 	UserSettingsPadUserTagLayout.Name = "UserSettingsPadUserTagLayout"
@@ -580,7 +580,7 @@ function DiscordLib:Window(text)
 	UserSettingsPadTag.Position = UDim2.new(0.0419999994, 0, 0.493999988, 0)
 	UserSettingsPadTag.Size = UDim2.new(0, 65, 0, 19)
 	UserSettingsPadTag.Font = Enum.Font.Gotham
-	UserSettingsPadTag.Text = "@" .. userid
+	UserSettingsPadTag.Text = ""
 	UserSettingsPadTag.TextColor3 = Color3.fromRGB(184, 186, 189)
 	UserSettingsPadTag.TextSize = 13.000
 	UserSettingsPadTag.TextXAlignment = Enum.TextXAlignment.Left
@@ -595,6 +595,7 @@ function DiscordLib:Window(text)
 	EditBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
 	EditBtn.TextSize = 14.000
 	EditBtn.AutoButtonColor = false
+	EditBtn.Visible = false
 	
 	EditBtn.MouseEnter:Connect(function()
 		TweenService:Create(
@@ -1046,17 +1047,6 @@ function DiscordLib:Window(text)
 	UserPanelUserTagLayout.FillDirection = Enum.FillDirection.Horizontal
 	UserPanelUserTagLayout.SortOrder = Enum.SortOrder.LayoutOrder
 
-	UserPanelTag.Name = "UserPanelTag"
-	UserPanelTag.Parent = UserPanelUserTag
-	UserPanelTag.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
-	UserPanelTag.BackgroundTransparency = 1.000
-	UserPanelTag.Position = UDim2.new(0.0419999994, 0, 0.493999988, 0)
-	UserPanelTag.Size = UDim2.new(0, 65, 0, 19)
-	UserPanelTag.Font = Enum.Font.Gotham
-	UserPanelTag.Text = "@" .. userid
-	UserPanelTag.TextColor3 = Color3.fromRGB(184, 186, 189)
-	UserPanelTag.TextSize = 17.000
-	UserPanelTag.TextXAlignment = Enum.TextXAlignment.Left
 
 	UserPanelCorner.Name = "UserPanelCorner"
 	UserPanelCorner.Parent = UserPanel
@@ -1354,7 +1344,7 @@ function DiscordLib:Window(text)
 		
 		ChangeBtn.MouseButton1Click:Connect(function()
 			user = UsernameTextbox.Text
-			UserSettingsPadUser.Text = user
+			UserSettingsPadUser.Text = userid
 			UserSettingsPadUser.Size = UDim2.new(0, UserSettingsPadUser.TextBounds.X + 2, 0, 19)
 			UserPanelUser.Text = user
 			UserPanelUser.Size = UDim2.new(0, UserPanelUser.TextBounds.X + 2, 0, 19)
