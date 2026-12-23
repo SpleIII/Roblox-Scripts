@@ -2181,7 +2181,7 @@ CloseBtn.MouseButton1Click:Connect(
 				ChannelHolder.CanvasSize = UDim2.new(0,0,0,ChannelHolderLayout.AbsoluteContentSize.Y)
 			end
 			function ChannelContent:Toggle(text,default,callback)
-				local toggled = false
+				local toggled = default and true or false
 				local Toggle = Instance.new("TextButton")
 				local ToggleTitle = Instance.new("TextLabel")
 				local ToggleFrame = Instance.new("Frame")
@@ -2245,8 +2245,8 @@ CloseBtn.MouseButton1Click:Connect(
 				Icon.Image = "http://www.roblox.com/asset/?id=6035047409"
 				Icon.ImageColor3 = Color3.fromRGB(114, 118, 125)
 				
-				Toggle.MouseButton1Click:Connect(function()
-					if toggled == false then
+				local function setToggleVisual(newState)
+					if newState then
 						TweenService:Create(
 							Icon,
 							TweenInfo.new(.2, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
@@ -2264,12 +2264,13 @@ CloseBtn.MouseButton1Click:Connect(
 							{ImageTransparency = 1}
 						):Play()
 						Icon.Image = "http://www.roblox.com/asset/?id=6023426926"
-						wait(.1)
-						TweenService:Create(
-							Icon,
-							TweenInfo.new(.3, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
-							{ImageTransparency = 0}
-						):Play()
+						task.delay(.1, function()
+							TweenService:Create(
+								Icon,
+								TweenInfo.new(.3, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
+								{ImageTransparency = 0}
+							):Play()
+						end)
 					else
 						TweenService:Create(
 							Icon,
@@ -2288,16 +2289,35 @@ CloseBtn.MouseButton1Click:Connect(
 							{ImageTransparency = 1}
 						):Play()
 						Icon.Image = "http://www.roblox.com/asset/?id=6035047409"
-						wait(.1)
-						TweenService:Create(
-							Icon,
-							TweenInfo.new(.3, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
-							{ImageTransparency = 0}
-						):Play()
+						task.delay(.1, function()
+							TweenService:Create(
+								Icon,
+								TweenInfo.new(.3, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
+								{ImageTransparency = 0}
+							):Play()
+						end)
 					end
+				end
+
+				if toggled then
+					setToggleVisual(true)
+				end
+
+				Toggle.MouseButton1Click:Connect(function()
 					toggled = not toggled
+					setToggleVisual(toggled)
 					pcall(callback, toggled)
 				end)
+
+				-- Другие бинды/код могут синхронизировать положение переключателя.
+				ChannelContent._toggleSetters = ChannelContent._toggleSetters or {}
+				ChannelContent._toggleSetters[text] = function(state)
+					state = state and true or false
+					if toggled ~= state then
+						toggled = state
+						setToggleVisual(toggled)
+					end
+				end
 				
 				ChannelHolder.CanvasSize = UDim2.new(0,0,0,ChannelHolderLayout.AbsoluteContentSize.Y)
 			end
@@ -3235,15 +3255,25 @@ CloseBtn.MouseButton1Click:Connect(
 					end
 				end)
 				
-				game:GetService("UserInputService").InputBegan:connect(
-				function(current, pressed)
-					if not pressed then
-						if current.KeyCode.Name == Key then
-							pcall(callback)
-						end
-					end
+				local bindInputService = game:GetService("UserInputService")
+				local function isBindKey(input)
+					return KeybindText.Text ~= "..." and input.UserInputType == Enum.UserInputType.Keyboard and input.KeyCode.Name == Key
 				end
-				)
+				bindInputService.InputBegan:Connect(function(input, gameProcessed)
+					if not isBindKey(input) then return end
+					-- Не блокируем бинд из-за GUI: после клика по кнопкам Roblox может
+					-- помечать ввод как gameProcessed. Блокируем только ввод текста.
+					local ok, focused = pcall(function()
+						return bindInputService:GetFocusedTextBox()
+					end)
+					if ok and focused then return end
+					pcall(callback, input, true)
+				end)
+				bindInputService.InputEnded:Connect(function(input)
+					if isBindKey(input) then
+						pcall(callback, input, false)
+					end
+				end)
 				ChannelHolder.CanvasSize = UDim2.new(0,0,0,ChannelHolderLayout.AbsoluteContentSize.Y)
 			end
 			
