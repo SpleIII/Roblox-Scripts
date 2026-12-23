@@ -1250,8 +1250,13 @@ local function createESPManager()
         if esp.chams and esp.chamsOn then
             esp.chamsOn = false
             pcall(function()
-                esp.chams.Enabled = false
+                local chams = esp.chams
+                chams.Enabled = false
+                -- Отвязываем Adornee: выключенный Highlight не должен продолжать
+                -- висеть на персонаже и тратить ресурсы движка.
+                chams.Adornee = nil
             end)
+            esp.chamsCharacter = nil
         end
     end
 
@@ -1666,24 +1671,10 @@ local function createESPManager()
 
             local rootPos = rootPart.Position
 
-            local wallBlocked = false
-            if checkVisibility then
-                local direction = rootPos - cameraPosition
-                if direction.Magnitude > 0.01 then
-                    local result = workspace:Raycast(cameraPosition, direction, wallRaycastParams)
-                    if result and not result.Instance:IsDescendantOf(character) then
-                        wallBlocked = true
-                    end
-                end
-            end
-
-            -- Полностью ли цель за стеной: если видна только часть тела,
-            -- видимые чамсы красят лишь видимые участки через DepthMode.Occluded.
-            local fullyHidden = false
-            if showChamsHidden and wallBlocked then
-                fullyHidden = isCharacterFullyHidden(character, rootPart, head, cameraPosition)
-            end
-
+            -- Сначала отсекаем всё, что вне экрана: это дешёвая проверка.
+            -- Раньше проверка стен и isCharacterFullyHidden (до 12 рейкастов на цель)
+            -- выполнялись ДО неё, поэтому даже при взгляде в пол, когда все цели
+            -- за экраном/за полом, каждый кадр шли рейкасты по всем целям.
             local screenPoint = camera:WorldToViewportPoint(rootPos)
             local depth = screenPoint.Z
             if depth <= 0.15
@@ -1691,6 +1682,44 @@ local function createESPManager()
                 or screenPoint.Y < -160 or screenPoint.Y > viewportSize.Y + 160 then
                 hideAll(esp)
                 continue
+            end
+
+            local wallBlocked = false
+            local fullyHidden = false
+            if checkVisibility then
+                -- Видимость меняется не каждый кадр: кэшируем на ~0.08 с, чтобы
+                -- не делать по 10-12 рейкастов на каждую цель каждый кадр.
+                local now = os.clock()
+                local cached = esp.visCheckedAt
+                    and now - esp.visCheckedAt < 0.08
+                    and esp.visCharacter == character
+                    and esp.visRoot == rootPart
+                    and esp.visHead == head
+                    and esp.visShowHidden == showChamsHidden
+                if cached then
+                    wallBlocked = esp.visWallBlocked and true or false
+                    fullyHidden = esp.visFullyHidden and true or false
+                else
+                    local direction = rootPos - cameraPosition
+                    if direction.Magnitude > 0.01 then
+                        local result = workspace:Raycast(cameraPosition, direction, wallRaycastParams)
+                        if result and not result.Instance:IsDescendantOf(character) then
+                            wallBlocked = true
+                        end
+                    end
+                    -- Полностью ли цель за стеной: если видна только часть тела,
+                    -- видимые чамсы красят лишь видимые участки через DepthMode.Occluded.
+                    if showChamsHidden and wallBlocked then
+                        fullyHidden = isCharacterFullyHidden(character, rootPart, head, cameraPosition)
+                    end
+                    esp.visCheckedAt = now
+                    esp.visCharacter = character
+                    esp.visRoot = rootPart
+                    esp.visHead = head
+                    esp.visWallBlocked = wallBlocked
+                    esp.visFullyHidden = fullyHidden
+                    esp.visShowHidden = showChamsHidden
+                end
             end
 
             if wallBlocked and wallCheck then
