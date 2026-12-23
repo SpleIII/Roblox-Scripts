@@ -142,7 +142,22 @@ local CUSTOM_BODY_CLEANUP_INTERVAL = 2
 
 local function getCharacterHumanoid(character)
     if not character or not character:IsA("Model") then return nil end
-    return character:FindFirstChildOfClass("Humanoid")
+    local humanoid = character:FindFirstChildOfClass("Humanoid")
+    if humanoid then return humanoid end
+    -- Кастомные риги иногда прячут Humanoid во вложенной модели/папке.
+    local function findHumanoid(container, depth)
+        if depth > 3 then return nil end
+        for _, child in ipairs(container:GetChildren()) do
+            if child:IsA("Humanoid") then return child end
+            if child:IsA("Model") or child:IsA("Folder")
+                or child:IsA("Configuration") or child:IsA("Actor") then
+                local found = findHumanoid(child, depth + 1)
+                if found then return found end
+            end
+        end
+        return nil
+    end
+    return findHumanoid(character, 1)
 end
 
 local function getCharacterRoot(character)
@@ -211,41 +226,121 @@ local function getCharacterHead(character)
     return bestPart
 end
 
+-- Для ESP/аимбота достаточно корня и головы: у кастомных моделей Humanoid
+-- может отсутствовать (или быть вложенным) — тогда просто не показываем HP.
 local function isUsableCharacter(character)
     return character
         and character:IsA("Model")
-        and getCharacterHumanoid(character)
         and getCharacterRoot(character)
         and getCharacterHead(character)
 end
 
 local function getPlayerByValue(value)
     if value == nil then return nil end
+    if typeof(value) == "Instance" then
+        if value:IsA("Player") then return value end
+        return nil
+    end
     local text = tostring(value)
+    if text == "" then return nil end
     local player = customBodyPlayers:FindFirstChild(text)
     if player and player:IsA("Player") then return player end
     local userId = tonumber(text)
-    if userId then
-        for _, candidate in ipairs(customBodyPlayers:GetPlayers()) do
-            if candidate.UserId == userId then return candidate end
+    for _, candidate in ipairs(customBodyPlayers:GetPlayers()) do
+        if (userId and candidate.UserId == userId)
+            or candidate.Name == text
+            or candidate.DisplayName == text then
+            return candidate
         end
     end
     return nil
 end
 
-local function getLinkedPlayer(model)
-    local okAttrs, attrs = pcall(function()
-        return model:GetAttributes()
+local function attributeKeyHintsPlayer(key)
+    local lower = string.lower(tostring(key))
+    return lower:find("owner", 1, true) ~= nil
+        or lower:find("player", 1, true) ~= nil
+        or lower:find("user", 1, true) ~= nil
+        or lower:find("char", 1, true) ~= nil
+        or lower:find("creator", 1, true) ~= nil
+        or lower:find("controller", 1, true) ~= nil
+end
+
+local function resolvePlayerValue(value)
+    if value == nil then return nil end
+    if typeof(value) == "Instance" then
+        if value:IsA("Player") then return value end
+        return nil
+    end
+    local kind = typeof(value)
+    if kind ~= "string" and kind ~= "number" then return nil end
+    return getPlayerByValue(value)
+end
+
+local function findPlayerInAttributes(container)
+    if not container then return nil end
+    local ok, attrs = pcall(function()
+        return container:GetAttributes()
     end)
-    if okAttrs and type(attrs) == "table" then
-        for _, attribute in ipairs({"Player", "Owner", "PlayerName", "OwnerName", "UserId", "User"}) do
-            local value = attrs[attribute]
-            if value ~= nil then
-                if typeof(value) == "Instance" and value:IsA("Player") then return value end
-                local player = getPlayerByValue(value)
-                if player then return player end
+    if not ok or type(attrs) ~= "table" then return nil end
+    for key, value in pairs(attrs) do
+        if typeof(value) == "Instance" and value:IsA("Player") then
+            return value
+        end
+        if attributeKeyHintsPlayer(key) then
+            local player = resolvePlayerValue(value)
+            if player then return player end
+        end
+    end
+    return nil
+end
+
+local playerModelLinks = {}
+local playerModelLinksRefreshed = nil
+local function refreshPlayerModelLinks()
+    local now = os.clock()
+    if playerModelLinksRefreshed and now - playerModelLinksRefreshed < 2 then return end
+    playerModelLinksRefreshed = now
+    local links = {}
+    for _, player in ipairs(customBodyPlayers:GetPlayers()) do
+        local okAttrs, attrs = pcall(function()
+            return player:GetAttributes()
+        end)
+        if okAttrs and type(attrs) == "table" then
+            for _, value in pairs(attrs) do
+                if typeof(value) == "Instance" and not value:IsA("Player") then
+                    links[value] = player
+                end
             end
         end
+        for _, child in ipairs(player:GetChildren()) do
+            if child:IsA("ObjectValue") then
+                local value = child.Value
+                if typeof(value) == "Instance" and value:IsA("Model") then
+                    links[value] = player
+                end
+            elseif child:IsA("Folder") or child:IsA("Configuration") then
+                for _, sub in ipairs(child:GetChildren()) do
+                    if sub:IsA("ObjectValue") then
+                        local value = sub.Value
+                        if typeof(value) == "Instance" and value:IsA("Model") then
+                            links[value] = player
+                        end
+                    end
+                end
+            end
+        end
+    end
+    playerModelLinks = links
+end
+
+local function getLinkedPlayer(model)
+    local attrPlayer = findPlayerInAttributes(model)
+    if attrPlayer then return attrPlayer end
+    local humanoid = model:FindFirstChildOfClass("Humanoid")
+    if humanoid then
+        attrPlayer = findPlayerInAttributes(humanoid)
+        if attrPlayer then return attrPlayer end
     end
 
     local visited = 0
@@ -253,13 +348,16 @@ local function getLinkedPlayer(model)
         if depth > 2 then return nil end
         for _, child in ipairs(container:GetChildren()) do
             visited = visited + 1
-            if visited > 80 then return nil end
+            if visited > 120 then return nil end
             if child:IsA("ObjectValue") then
                 local value = child.Value
                 if typeof(value) == "Instance" and value:IsA("Player") then return value end
-            elseif child:IsA("StringValue") then
+            elseif child:IsA("StringValue") or child:IsA("IntValue") or child:IsA("NumberValue") then
                 local childName = string.lower(child.Name)
-                if childName:find("owner") or childName:find("player") or childName:find("user") then
+                local hinted = attributeKeyHintsPlayer(childName)
+                    or childName:find("id", 1, true) ~= nil
+                    or childName:find("name", 1, true) ~= nil
+                if hinted then
                     local player = getPlayerByValue(child.Value)
                     if player then return player end
                 end
@@ -273,13 +371,10 @@ local function getLinkedPlayer(model)
     local linked = scanValues(model, 0)
     if linked then return linked end
 
-    for _, player in ipairs(customBodyPlayers:GetPlayers()) do
-        for _, child in ipairs(player:GetChildren()) do
-            if child:IsA("ObjectValue") and child.Value == model then
-                return player
-            end
-        end
-    end
+    -- Ссылка со стороны игрока (ObjectValue / атрибут), обновляется раз в 2 секунды.
+    refreshPlayerModelLinks()
+    linked = playerModelLinks[model]
+    if linked then return linked end
     return nil
 end
 
@@ -314,7 +409,26 @@ local function getModelNetworkOwner(model)
 end
 
 local function matchesPlayerName(name, player)
-    return name ~= "" and (name == player.Name or name == player.DisplayName)
+    if not name or name == "" or not player then return false end
+    local lower = string.lower(name)
+    local playerName = string.lower(player.Name)
+    local displayName = string.lower(player.DisplayName or "")
+    if lower == playerName or (displayName ~= "" and lower == displayName) then
+        return true
+    end
+    local userId = tostring(player.UserId)
+    if name == userId or lower:find(userId, 1, true) then
+        return true
+    end
+    -- "Player_123", "Character@Name", "Rig Name" и т.п.
+    if #playerName >= 4 and lower:find(playerName, 1, true) then
+        return true
+    end
+    if #displayName >= 4 and displayName ~= playerName
+        and lower:find(displayName, 1, true) then
+        return true
+    end
+    return false
 end
 
 local function getBodyNameScore(model, humanoid, player)
@@ -328,6 +442,18 @@ local function getBodyNameScore(model, humanoid, player)
         depth = depth + 1
     end
     return 0
+end
+
+-- Быстрая проверка: стоит ли вообще ставить модель в очередь на разбор.
+-- Нужна для ригов без Humanoid, которые привязаны к игроку атрибутом/значением/именем.
+local function hasCustomBodyHint(model)
+    if not model or not model:IsA("Model") or model:IsA("Player") then return false end
+    if getCharacterHumanoid(model) then return true end
+    if getLinkedPlayer(model) then return true end
+    for _, player in ipairs(customBodyPlayers:GetPlayers()) do
+        if getBodyNameScore(model, nil, player) >= 2 then return true end
+    end
+    return false
 end
 
 -- Обход только контейнеров и моделей с Humanoid (без перебора всех Part'ов).
@@ -368,7 +494,9 @@ end
 
 local function enqueueCustomBodyModel(model)
     if not model or not model:IsA("Model") or model:IsA("Player") then return end
-    if customBodyQueued[model] or customBodyOwners[model] then return end
+    if customBodyQueued[model] then return end
+    local assigned = customBodyOwners[model]
+    if assigned and customBodyStrong[assigned] then return end
     customBodyQueued[model] = true
     customBodyQueueTail = customBodyQueueTail + 1
     customBodyQueue[customBodyQueueTail] = model
@@ -395,62 +523,85 @@ end
 
 local function inspectCustomBodyModel(model)
     if not model or not model.Parent then return end
+    if not model:IsA("Model") or model:IsA("Player") then return end
     local localPlayer = customBodyPlayers.LocalPlayer
     if localPlayer and model == localPlayer.Character then return end
     if customBodyPlayers:GetPlayerFromCharacter(model) then return end
+
+    local linked = getLinkedPlayer(model)
+    local namePlayer = nil
+    if not linked then
+        local humanoid = getCharacterHumanoid(model)
+        for _, player in ipairs(customBodyPlayers:GetPlayers()) do
+            if getBodyNameScore(model, humanoid, player) >= 2 then
+                namePlayer = player
+                break
+            end
+        end
+    end
+    local owner = nil
+    if not linked and not namePlayer then
+        owner = getModelNetworkOwner(model)
+    end
+    local directPlayer = linked or namePlayer or owner
+    if not directPlayer then return end
+    if directPlayer.Parent ~= customBodyPlayers then
+        customBodyOrphans[directPlayer] = model
+        return
+    end
+
+    local newStrong = linked ~= nil or namePlayer ~= nil
+    local assignedOwner = customBodyOwners[model]
+    if assignedOwner and assignedOwner.Parent and customBodyCache[assignedOwner] == model then
+        if linked ~= nil and assignedOwner ~= directPlayer then
+            -- Явная привязка к другому игроку важнее прежней догадки по network owner.
+            clearCustomBodyForPlayer(assignedOwner)
+        elseif assignedOwner == directPlayer then
+            if newStrong and not customBodyStrong[assignedOwner] then
+                customBodyStrong[assignedOwner] = true
+            end
+            if isUsableCharacter(model) then
+                customBodyRetry[model] = nil
+            end
+            return
+        else
+            return
+        end
+    end
+
+    -- У кастомных ригов Humanoid может отсутствовать или появиться позже —
+    -- ориентируемся на корень и голову модели.
+    local humanoid = getCharacterHumanoid(model)
     if not isUsableCharacter(model) then
-        if model:FindFirstChildOfClass("Humanoid") then
+        if humanoid or newStrong then
             scheduleCustomBodyRetry(model)
         end
         return
     end
+    if not humanoid then
+        -- Без Humanoid доверяем только явной привязке и модели из нескольких частей,
+        -- чтобы случайный объект с network owner игрока не стал его телом.
+        if not newStrong then return end
+        local root = getCharacterRoot(model)
+        local head = getCharacterHead(model)
+        if not (root and head) or root == head then return end
+    end
     customBodyRetry[model] = nil
 
-    if customBodyOwners[model] then return end
-
-    local linked = getLinkedPlayer(model)
-    local owner = getModelNetworkOwner(model)
-    local directPlayer = linked or owner
-    if directPlayer then
-        if directPlayer.Parent == customBodyPlayers then
-            local existing = customBodyCache[directPlayer]
-            -- Явная привязка (атрибут/ObjectValue) считается сильной, network owner — слабой:
-            -- иначе рэгдолл/пет/клон игрока мог занять место его настоящего персонажа.
-            local newStrong = linked ~= nil
-            if existing ~= model then
-                local oldHum = existing and getCharacterHumanoid(existing)
-                local existingAlive = existing and existing.Parent
-                    and customBodyStrong[directPlayer]
-                    and not (oldHum and oldHum.Health <= 0)
-                if not existingAlive or (newStrong and not customBodyStrong[directPlayer]) then
-                    setCustomBodyForPlayer(directPlayer, model, newStrong)
-                end
-            end
-        else
-            customBodyOrphans[directPlayer] = model
+    local existing = customBodyCache[directPlayer]
+    if existing == model then
+        if newStrong and not customBodyStrong[directPlayer] then
+            customBodyStrong[directPlayer] = true
         end
         return
     end
-
-    local humanoid = getCharacterHumanoid(model)
-    local bestPlayer = nil
-    for _, player in ipairs(customBodyPlayers:GetPlayers()) do
-        if getBodyNameScore(model, humanoid, player) >= 2 then
-            bestPlayer = player
-            break
-        end
-    end
-    if bestPlayer then
-        local existing = customBodyCache[bestPlayer]
-        if existing ~= model then
-            local oldHum = existing and getCharacterHumanoid(existing)
-            local existingAlive = existing and existing.Parent
-                and customBodyStrong[bestPlayer]
-                and not (oldHum and oldHum.Health <= 0)
-            if not existingAlive then
-                setCustomBodyForPlayer(bestPlayer, model, true)
-            end
-        end
+    local oldHum = existing and getCharacterHumanoid(existing)
+    local existingAlive = existing and existing.Parent
+        and customBodyStrong[directPlayer]
+        and not (oldHum and oldHum.Health <= 0)
+    -- Не перетираем живое сильное тело слабой привязкой (network owner).
+    if not existingAlive or (newStrong and not customBodyStrong[directPlayer]) then
+        setCustomBodyForPlayer(directPlayer, model, newStrong)
     end
 end
 
@@ -521,7 +672,7 @@ local function pumpCustomBodies(now)
                 visitedChildren = visitedChildren + 1
                 if child and child.Parent then
                     if child:IsA("Model") and not child:IsA("Player") then
-                        if child:FindFirstChildOfClass("Humanoid") then
+                        if hasCustomBodyHint(child) then
                             enqueueCustomBodyModel(child)
                         elseif entry.depth < 6 then
                             pushCustomBodyScan(child, entry.depth + 1)
@@ -646,6 +797,33 @@ local function isCustomPlayerBody(model)
     return customBodyOwners[model] ~= nil
 end
 
+local function isCharacterVisible(character)
+    if not character or not character:IsA("Model") then return false end
+    local ok, descendants = pcall(function()
+        return character:GetDescendants()
+    end)
+    if not ok or not descendants then return false end
+    local scanned = 0
+    for _, descendant in ipairs(descendants) do
+        scanned = scanned + 1
+        if scanned > 150 then break end
+        if descendant:IsA("BasePart") then
+            local transparency = descendant.Transparency
+            local okMod, modifier = pcall(function()
+                return descendant.LocalTransparencyModifier
+            end)
+            if okMod and type(modifier) == "number" and modifier > transparency then
+                transparency = modifier
+            end
+            local size = descendant.Size
+            if transparency < 0.95 and size.X > 0.01 and size.Y > 0.01 and size.Z > 0.01 then
+                return true
+            end
+        end
+    end
+    return false
+end
+
 local function resolvePlayerCharacter(player)
     if not player then return nil end
     refreshCustomBodies(false)
@@ -660,11 +838,28 @@ local function resolvePlayerCharacter(player)
 
     local character = player.Character
     local usableStandard = isUsableCharacter(character)
+    local usableCustom = customBody and customBody ~= character and customBody.Parent
+        and isUsableCharacter(customBody)
+
+    if usableCustom and customBodyStrong[player] then
+        -- Явная привязка (атрибут/ObjectValue/имя): в играх с кастомными моделями
+        -- Player.Character часто остаётся пустой или скрытой заготовкой.
+        local customHum = getCharacterHumanoid(customBody)
+        if not (customHum and customHum.Health <= 0) then
+            return customBody
+        end
+    end
+
+    if usableCustom and usableStandard and not customBodyStrong[player] then
+        -- Слабая привязка по network owner: предпочитаем её только если
+        -- стандартный персонаж полностью скрыт, а кастомная модель видна.
+        if not isCharacterVisible(character) and isCharacterVisible(customBody) then
+            return customBody
+        end
+    end
+
     if usableStandard then
-        -- Настоящий персонаж из Player.Character всегда приоритетнее кастомного тела:
-        -- раньше «сильная» привязка по network owner могла подменить игрока
-        -- рэгдоллом/петом/клоном, и ESP рисовался не на игроке.
-        if customBody and customBody ~= character and isUsableCharacter(customBody) then
+        if usableCustom then
             local standardHumanoid = getCharacterHumanoid(character)
             local customHumanoid = getCharacterHumanoid(customBody)
             if standardHumanoid and customHumanoid
@@ -674,7 +869,7 @@ local function resolvePlayerCharacter(player)
         end
         return character
     end
-    if customBody and customBody ~= character and customBody.Parent and isUsableCharacter(customBody) then
+    if usableCustom then
         return customBody
     end
     return character
@@ -1238,8 +1433,7 @@ local function createESPManager()
     local function getCharacterParts(esp, character)
         if esp.cachedCharacter ~= character
             or not esp.rootPart or not esp.rootPart.Parent
-            or not esp.head or not esp.head.Parent
-            or not esp.humanoid or not esp.humanoid.Parent then
+            or not esp.head or not esp.head.Parent then
             esp.cachedCharacter = character
             esp.rootPart = getCharacterRoot(character)
             esp.head = getCharacterHead(character)
@@ -2213,10 +2407,10 @@ local function isValidTarget(target)
     local character = getTargetCharacter(target)
     if not character or not character.Parent then return false end
     local head = getCharacterHead(character)
-    if not head then return false end
+    local root = getCharacterRoot(character)
+    if not (head and root) then return false end
     local humanoid = getCharacterHumanoid(character)
-    if not humanoid then return false end
-    if humanoid.Health <= 0 then return false end
+    if humanoid and humanoid.Health <= 0 then return false end
     if aimbotMaxDistance > 0 then
         local localRoot = getCharacterRoot(getLocalAimCharacter())
         if localRoot and (head.Position - localRoot.Position).Magnitude > aimbotMaxDistance then
@@ -2296,9 +2490,9 @@ local function getClosest(cframe)
         local head = cachedHead or getCharacterHead(character)
         local humanoid = cachedHumanoid or getCharacterHumanoid(character)
         local root = cachedRoot or getCharacterRoot(character)
-        if not (head and humanoid and root) then return end
+        if not (head and root) then return end
         -- Мёртвые цели всегда пропускаем, чтобы сразу взять следующего живого.
-        if humanoid.Health <= 0 then return end
+        if humanoid and humanoid.Health <= 0 then return end
         -- Ограничение максимальной дистанции от персонажа игрока (0 = без лимита).
         if aimbotMaxDistance > 0 and (head.Position - playerPosition).Magnitude > aimbotMaxDistance then return end
         -- Если включена проверка стен — не берём цели, закрытые препятствием.
@@ -2317,7 +2511,7 @@ local function getClosest(cframe)
         if aimbotPriority == "distance" then
             score = (head.Position - playerPosition).Magnitude
         elseif aimbotPriority == "health" then
-            score = humanoid.Health
+            score = humanoid and humanoid.Health or math.huge
         else
             score = distanceFromCenter
         end
@@ -2720,18 +2914,23 @@ local function alignCharacter(targetPosition, includePitch)
     local character = getLocalAimCharacter()
     local root = getCharacterRoot(character)
     local humanoid = getCharacterHumanoid(character)
-    if not root or not humanoid then
+    if not root then
         unlockCharacter()
         return
     end
-    if aimbotLockedRoot ~= root or aimbotLockedHumanoid ~= humanoid then
-        unlockCharacter()
+    if humanoid then
+        if aimbotLockedRoot ~= root or aimbotLockedHumanoid ~= humanoid then
+            unlockCharacter()
+            aimbotLockedRoot = root
+            aimbotLockedHumanoid = humanoid
+            aimbotOriginalAutoRotate = humanoid.AutoRotate
+        end
+        if humanoid.AutoRotate then
+            humanoid.AutoRotate = false
+        end
+    else
         aimbotLockedRoot = root
-        aimbotLockedHumanoid = humanoid
-        aimbotOriginalAutoRotate = humanoid.AutoRotate
-    end
-    if humanoid.AutoRotate then
-        humanoid.AutoRotate = false
+        aimbotLockedHumanoid = nil
     end
     local lookTarget = Vector3.new(targetPosition.X, root.Position.Y, targetPosition.Z)
     if includePitch then
@@ -3418,7 +3617,7 @@ end);
             if not character.Parent or not character:IsA("Model") then return end
             if not isUsableCharacter(character) then return end
             local humanoid = getCharacterHumanoid(character)
-            if not humanoid or humanoid.Health <= 0 then return end
+            if humanoid and humanoid.Health <= 0 then return end
             if ownerPlayer and triggerTeamCheck and isPlayerSameTeam(ownerPlayer, localPlayer) then return end
             local parts = getTriggerParts(character, now)
             for i = 1, #parts do
