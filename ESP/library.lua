@@ -3,24 +3,586 @@
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 local localPlayer = Players.LocalPlayer
-local camera = workspace.CurrentCamera
+-- camera берём каждый кадр в updateEsp: некоторые игры подменяют CurrentCamera.
 local cache = {}
 
-local bones = {
-    {"Head", "UpperTorso"},
-    {"UpperTorso", "RightUpperArm"},
-    {"RightUpperArm", "RightLowerArm"},
-    {"RightLowerArm", "RightHand"},
-    {"UpperTorso", "LeftUpperArm"},
-    {"LeftUpperArm", "LeftLowerArm"},
-    {"LeftLowerArm", "LeftHand"},
-    {"UpperTorso", "LowerTorso"},
-    {"LowerTorso", "LeftUpperLeg"},
-    {"LeftUpperLeg", "LeftLowerLeg"},
-    {"LeftLowerLeg", "LeftFoot"},
-    {"LowerTorso", "RightUpperLeg"},
-    {"RightUpperLeg", "RightLowerLeg"},
-    {"RightLowerLeg", "RightFoot"}
+--// Поиск тела игрока для игр с кастомными моделями (Minecraft-стиль и т.п.).
+-- Иногда Player.Character пустой/служебный, а реальное тело — отдельная модель
+-- в workspace с Humanoid, другим именем корня и без стандартной связи с игроком.
+local customBodyPlayers = game:GetService("Players")
+local customBodyCache = {}
+local customBodyStrong = {}
+local customBodyOwners = {}
+local customBodyOrphans = {}
+local customBodyQueued = {}
+local customBodyQueue = {}
+local customBodyQueueHead = 1
+local customBodyQueueTail = 0
+local customBodyRetry = {}
+local customBodyLastPump = 0
+local customBodyLastCleanup = 0
+local customBodyScanQueue = {}
+local customBodyScanHead = 1
+local customBodyScanTail = 0
+local CUSTOM_BODY_PUMP_INTERVAL = 0.05
+local CUSTOM_BODY_CLEANUP_INTERVAL = 2
+
+local function getCharacterHumanoid(character)
+    if not character or not character:IsA("Model") then return nil end
+    return character:FindFirstChildOfClass("Humanoid")
+end
+
+local function getCharacterRoot(character)
+    if not character or not character:IsA("Model") then return nil end
+    local root = character:FindFirstChild("HumanoidRootPart")
+        or character:FindFirstChild("Torso")
+        or character:FindFirstChild("UpperTorso")
+        or character:FindFirstChild("RootPart")
+        or character:FindFirstChild("Root")
+        or character:FindFirstChild("Body")
+    if root and root:IsA("BasePart") then
+        return root
+    end
+    root = character.PrimaryPart
+    if root and root:IsA("BasePart") then
+        return root
+    end
+    -- Обход для кастомных ригов: ищем часть с именем корня, иначе самую крупную часть.
+    local bestPart, bestVolume = nil, -1
+    local scanned = 0
+    for _, descendant in ipairs(character:GetDescendants()) do
+        scanned = scanned + 1
+        if scanned > 300 then break end
+        if descendant:IsA("BasePart") then
+            local lowerName = string.lower(descendant.Name)
+            if string.find(lowerName, "root", 1, true)
+                or string.find(lowerName, "hip", 1, true)
+                or string.find(lowerName, "torso", 1, true)
+                or string.find(lowerName, "body", 1, true) then
+                return descendant
+            end
+            local volume = descendant.Size.X * descendant.Size.Y * descendant.Size.Z
+            if volume > bestVolume then
+                bestVolume = volume
+                bestPart = descendant
+            end
+        end
+    end
+    return bestPart
+end
+
+local function getCharacterHead(character)
+    if not character or not character:IsA("Model") then return nil end
+    local head = character:FindFirstChild("Head") or character:FindFirstChild("head")
+    if head and head:IsA("BasePart") then
+        return head
+    end
+    -- Обход для кастомных ригов: часть с "head" в имени, иначе самая верхняя часть.
+    local bestPart, bestY = nil, -math.huge
+    local scanned = 0
+    for _, descendant in ipairs(character:GetDescendants()) do
+        scanned = scanned + 1
+        if scanned > 300 then break end
+        if descendant:IsA("BasePart") then
+            local lowerName = string.lower(descendant.Name)
+            if string.find(lowerName, "head", 1, true) then
+                return descendant
+            end
+            local y = descendant.Position.Y
+            if y > bestY then
+                bestY = y
+                bestPart = descendant
+            end
+        end
+    end
+    return bestPart
+end
+
+local function isUsableCharacter(character)
+    return character
+        and character:IsA("Model")
+        and getCharacterHumanoid(character)
+        and getCharacterRoot(character)
+        and getCharacterHead(character)
+end
+
+local function getPlayerByValue(value)
+    if value == nil then return nil end
+    local text = tostring(value)
+    local player = customBodyPlayers:FindFirstChild(text)
+    if player and player:IsA("Player") then return player end
+    local userId = tonumber(text)
+    if userId then
+        for _, candidate in ipairs(customBodyPlayers:GetPlayers()) do
+            if candidate.UserId == userId then return candidate end
+        end
+    end
+    return nil
+end
+
+local function getLinkedPlayer(model)
+    local okAttrs, attrs = pcall(function()
+        return model:GetAttributes()
+    end)
+    if okAttrs and type(attrs) == "table" then
+        for _, attribute in ipairs({"Player", "Owner", "PlayerName", "OwnerName", "UserId", "User"}) do
+            local value = attrs[attribute]
+            if value ~= nil then
+                if typeof(value) == "Instance" and value:IsA("Player") then return value end
+                local player = getPlayerByValue(value)
+                if player then return player end
+            end
+        end
+    end
+
+    local visited = 0
+    local function scanValues(container, depth)
+        if depth > 2 then return nil end
+        for _, child in ipairs(container:GetChildren()) do
+            visited = visited + 1
+            if visited > 80 then return nil end
+            if child:IsA("ObjectValue") then
+                local value = child.Value
+                if typeof(value) == "Instance" and value:IsA("Player") then return value end
+            elseif child:IsA("StringValue") then
+                local childName = string.lower(child.Name)
+                if childName:find("owner") or childName:find("player") or childName:find("user") then
+                    local player = getPlayerByValue(child.Value)
+                    if player then return player end
+                end
+            elseif depth < 2 and (child:IsA("Folder") or child:IsA("Configuration") or child:IsA("Model")) then
+                local found = scanValues(child, depth + 1)
+                if found then return found end
+            end
+        end
+        return nil
+    end
+    local linked = scanValues(model, 0)
+    if linked then return linked end
+
+    for _, player in ipairs(customBodyPlayers:GetPlayers()) do
+        for _, child in ipairs(player:GetChildren()) do
+            if child:IsA("ObjectValue") and child.Value == model then
+                return player
+            end
+        end
+    end
+    return nil
+end
+
+local function getPartNetworkOwner(part)
+    if not part or not part:IsA("BasePart") then return nil end
+    local ok, owner = pcall(function()
+        return part:GetNetworkOwner()
+    end)
+    if ok and owner and owner:IsA("Player") then
+        return owner
+    end
+    return nil
+end
+
+-- Проверяем только корень/голову и пару деталей, а не GetDescendants каждый раз.
+local function getModelNetworkOwner(model)
+    if not model then return nil end
+    local owner = getPartNetworkOwner(getCharacterRoot(model))
+        or getPartNetworkOwner(getCharacterHead(model))
+        or getPartNetworkOwner(model.PrimaryPart)
+    if owner then return owner end
+    local scanned = 0
+    for _, child in ipairs(model:GetChildren()) do
+        if child:IsA("BasePart") then
+            owner = getPartNetworkOwner(child)
+            if owner then return owner end
+            scanned = scanned + 1
+            if scanned >= 3 then break end
+        end
+    end
+    return nil
+end
+
+local function matchesPlayerName(name, player)
+    return name ~= "" and (name == player.Name or name == player.DisplayName)
+end
+
+local function getBodyNameScore(model, humanoid, player)
+    if matchesPlayerName(model.Name, player) then return 2 end
+    if humanoid and matchesPlayerName(humanoid.DisplayName, player) then return 2 end
+    local ancestor = model.Parent
+    local depth = 0
+    while ancestor and ancestor ~= workspace and depth < 4 do
+        if matchesPlayerName(ancestor.Name, player) then return 2 end
+        ancestor = ancestor.Parent
+        depth = depth + 1
+    end
+    return 0
+end
+
+-- Обход только контейнеров и моделей с Humanoid (без перебора всех Part'ов).
+local function forEachCharacterModel(container, callback, depth)
+    depth = depth or 1
+    if depth > 6 then return end
+    for _, child in ipairs(container:GetChildren()) do
+        if child:IsA("Model") and not child:IsA("Player") then
+            if child:FindFirstChildOfClass("Humanoid") ~= nil then
+                callback(child)
+            else
+                forEachCharacterModel(child, callback, depth + 1)
+            end
+        elseif child:IsA("Folder") or child:IsA("Configuration") or child:IsA("Actor") then
+            forEachCharacterModel(child, callback, depth + 1)
+        end
+    end
+end
+
+local function clearCustomBodyForPlayer(player)
+    local old = customBodyCache[player]
+    if old and customBodyOwners[old] == player then
+        customBodyOwners[old] = nil
+    end
+    customBodyCache[player] = nil
+    customBodyStrong[player] = nil
+end
+
+local function setCustomBodyForPlayer(player, model, strong)
+    local old = customBodyCache[player]
+    if old and old ~= model and customBodyOwners[old] == player then
+        customBodyOwners[old] = nil
+    end
+    customBodyCache[player] = model
+    customBodyStrong[player] = strong and true or false
+    customBodyOwners[model] = player
+end
+
+local function enqueueCustomBodyModel(model)
+    if not model or not model:IsA("Model") or model:IsA("Player") then return end
+    if customBodyQueued[model] or customBodyOwners[model] then return end
+    customBodyQueued[model] = true
+    customBodyQueueTail = customBodyQueueTail + 1
+    customBodyQueue[customBodyQueueTail] = model
+end
+
+local function scheduleCustomBodyRetry(model)
+    local retry = customBodyRetry[model]
+    if retry then
+        if retry.tries >= 6 then
+            customBodyRetry[model] = nil
+            return
+        end
+        retry.tries = retry.tries + 1
+        retry.time = os.clock() + 0.25
+        return
+    end
+    local count = 0
+    for _ in pairs(customBodyRetry) do
+        count = count + 1
+        if count >= 128 then return end
+    end
+    customBodyRetry[model] = {time = os.clock() + 0.25, tries = 1}
+end
+
+local function inspectCustomBodyModel(model)
+    if not model or not model.Parent then return end
+    local localPlayer = customBodyPlayers.LocalPlayer
+    if localPlayer and model == localPlayer.Character then return end
+    if customBodyPlayers:GetPlayerFromCharacter(model) then return end
+    if not isUsableCharacter(model) then
+        if model:FindFirstChildOfClass("Humanoid") then
+            scheduleCustomBodyRetry(model)
+        end
+        return
+    end
+    customBodyRetry[model] = nil
+
+    if customBodyOwners[model] then return end
+
+    local linked = getLinkedPlayer(model)
+    local owner = getModelNetworkOwner(model)
+    local directPlayer = linked or owner
+    if directPlayer then
+        if directPlayer.Parent == customBodyPlayers then
+            local existing = customBodyCache[directPlayer]
+            -- Явная привязка (атрибут/ObjectValue) считается сильной, network owner — слабой:
+            -- иначе рэгдолл/пет/клон игрока мог занять место его настоящего персонажа.
+            local newStrong = linked ~= nil
+            if existing ~= model then
+                local oldHum = existing and getCharacterHumanoid(existing)
+                local existingAlive = existing and existing.Parent
+                    and customBodyStrong[directPlayer]
+                    and not (oldHum and oldHum.Health <= 0)
+                if not existingAlive or (newStrong and not customBodyStrong[directPlayer]) then
+                    setCustomBodyForPlayer(directPlayer, model, newStrong)
+                end
+            end
+        else
+            customBodyOrphans[directPlayer] = model
+        end
+        return
+    end
+
+    local humanoid = getCharacterHumanoid(model)
+    local bestPlayer = nil
+    for _, player in ipairs(customBodyPlayers:GetPlayers()) do
+        if getBodyNameScore(model, humanoid, player) >= 2 then
+            bestPlayer = player
+            break
+        end
+    end
+    if bestPlayer then
+        local existing = customBodyCache[bestPlayer]
+        if existing ~= model then
+            local oldHum = existing and getCharacterHumanoid(existing)
+            local existingAlive = existing and existing.Parent
+                and customBodyStrong[bestPlayer]
+                and not (oldHum and oldHum.Health <= 0)
+            if not existingAlive then
+                setCustomBodyForPlayer(bestPlayer, model, true)
+            end
+        end
+    end
+end
+
+local function pushCustomBodyScan(container, depth)
+    if not container or depth > 6 then return end
+    customBodyScanTail = customBodyScanTail + 1
+    customBodyScanQueue[customBodyScanTail] = {container = container, depth = depth}
+end
+
+local function validateCustomBodies()
+    for player, body in pairs(customBodyCache) do
+        if not player.Parent or not body or not body.Parent then
+            clearCustomBodyForPlayer(player)
+        elseif not isUsableCharacter(body) then
+            -- Модель могла временно пересоздавать части (респавн) — попробуем найти её снова.
+            scheduleCustomBodyRetry(body)
+            clearCustomBodyForPlayer(player)
+        elseif customBodyOwners[body] ~= player then
+            customBodyOwners[body] = player
+        end
+    end
+    for player, body in pairs(customBodyOrphans) do
+        if not player or not body or not body.Parent then
+            customBodyOrphans[player] = nil
+        end
+    end
+    for model in pairs(customBodyRetry) do
+        if not model.Parent then
+            customBodyRetry[model] = nil
+        end
+    end
+end
+
+local function pumpCustomBodies(now)
+    local retryBudget = 4
+    for model, info in pairs(customBodyRetry) do
+        if not model.Parent or not model:IsA("Model") then
+            customBodyRetry[model] = nil
+        elseif info.time <= now then
+            customBodyRetry[model] = nil
+            enqueueCustomBodyModel(model)
+            retryBudget = retryBudget - 1
+            if retryBudget <= 0 then break end
+        end
+    end
+
+    -- Первичный обход workspace идёт небольшими порциями, без фризов раз в 2 сек.
+    local visitedChildren = 0
+    while customBodyScanHead <= customBodyScanTail and visitedChildren < 80 do
+        local entry = customBodyScanQueue[customBodyScanHead]
+        if not entry or not entry.container
+            or (entry.container ~= workspace and not entry.container.Parent) then
+            customBodyScanQueue[customBodyScanHead] = nil
+            customBodyScanHead = customBodyScanHead + 1
+        else
+            if not entry.children then
+                local ok, children = pcall(function()
+                    return entry.container:GetChildren()
+                end)
+                entry.children = (ok and children) or {}
+                entry.index = 1
+            end
+            local children = entry.children
+            local index = entry.index
+            while index <= #children and visitedChildren < 80 do
+                local child = children[index]
+                index = index + 1
+                visitedChildren = visitedChildren + 1
+                if child and child.Parent then
+                    if child:IsA("Model") and not child:IsA("Player") then
+                        if child:FindFirstChildOfClass("Humanoid") then
+                            enqueueCustomBodyModel(child)
+                        elseif entry.depth < 6 then
+                            pushCustomBodyScan(child, entry.depth + 1)
+                        end
+                    elseif child:IsA("Folder") or child:IsA("Configuration") or child:IsA("Actor") then
+                        if entry.depth < 6 then
+                            pushCustomBodyScan(child, entry.depth + 1)
+                        end
+                    end
+                end
+            end
+            entry.index = index
+            if index > #children then
+                customBodyScanQueue[customBodyScanHead] = nil
+                customBodyScanHead = customBodyScanHead + 1
+            end
+        end
+    end
+    if customBodyScanHead > customBodyScanTail then
+        customBodyScanQueue = {}
+        customBodyScanHead = 1
+        customBodyScanTail = 0
+    end
+
+    local processed = 0
+    local deadline = now + 0.0015
+    while customBodyQueueHead <= customBodyQueueTail and processed < 3 and os.clock() < deadline do
+        local model = customBodyQueue[customBodyQueueHead]
+        customBodyQueue[customBodyQueueHead] = nil
+        customBodyQueueHead = customBodyQueueHead + 1
+        processed = processed + 1
+        if model then
+            customBodyQueued[model] = nil
+            if model.Parent then
+                inspectCustomBodyModel(model)
+            end
+        end
+    end
+    if customBodyQueueHead > customBodyQueueTail then
+        customBodyQueue = {}
+        customBodyQueueHead = 1
+        customBodyQueueTail = 0
+    end
+end
+
+local function refreshCustomBodies(force)
+    local now = os.clock()
+    if now - customBodyLastCleanup >= CUSTOM_BODY_CLEANUP_INTERVAL then
+        customBodyLastCleanup = now
+        validateCustomBodies()
+    end
+    if not force and now - customBodyLastPump < CUSTOM_BODY_PUMP_INTERVAL then
+        return
+    end
+    customBodyLastPump = now
+    pumpCustomBodies(now)
+end
+
+workspace.DescendantAdded:Connect(function(instance)
+    if instance:IsA("Model") and not instance:IsA("Player") then
+        enqueueCustomBodyModel(instance)
+    elseif instance:IsA("Humanoid") then
+        local model = instance.Parent
+        while model and model ~= workspace and not model:IsA("Model") do
+            model = model.Parent
+        end
+        if model and model ~= workspace then
+            enqueueCustomBodyModel(model)
+        end
+    end
+end)
+
+workspace.DescendantRemoving:Connect(function(instance)
+    local model
+    if instance:IsA("Model") then
+        model = instance
+    elseif instance:IsA("Humanoid") then
+        model = instance.Parent
+        while model and model ~= workspace and not model:IsA("Model") do
+            model = model.Parent
+        end
+    end
+    if not model or model == workspace then return end
+    customBodyRetry[model] = nil
+    local owner = customBodyOwners[model]
+    if owner then
+        customBodyOwners[model] = nil
+        if customBodyCache[owner] == model then
+            customBodyCache[owner] = nil
+            customBodyStrong[owner] = nil
+        end
+    end
+end)
+
+customBodyPlayers.PlayerAdded:Connect(function(player)
+    clearCustomBodyForPlayer(player)
+    local orphan = customBodyOrphans[player]
+    if orphan and orphan.Parent and isUsableCharacter(orphan) then
+        customBodyOrphans[player] = nil
+        setCustomBodyForPlayer(player, orphan, true)
+    end
+end)
+
+customBodyPlayers.PlayerRemoving:Connect(function(player)
+    clearCustomBodyForPlayer(player)
+    customBodyOrphans[player] = nil
+end)
+
+pushCustomBodyScan(workspace, 1)
+
+local function isPlayerSameTeam(player, otherPlayer)
+    if not player or not otherPlayer then return false end
+    local team = player.Team
+    local otherTeam = otherPlayer.Team
+    if team ~= nil and otherTeam ~= nil then
+        return team == otherTeam
+    end
+    return false
+end
+
+local function isCustomPlayerBody(model)
+    return customBodyOwners[model] ~= nil
+end
+
+local function resolvePlayerCharacter(player)
+    if not player then return nil end
+    refreshCustomBodies(false)
+    local customBody = customBodyCache[player]
+    if customBody and (not customBody.Parent or not isUsableCharacter(customBody)) then
+        if customBody.Parent then
+            scheduleCustomBodyRetry(customBody)
+        end
+        clearCustomBodyForPlayer(player)
+        customBody = nil
+    end
+
+    local character = player.Character
+    local usableStandard = isUsableCharacter(character)
+    if usableStandard then
+        -- Настоящий персонаж из Player.Character всегда приоритетнее кастомного тела:
+        -- раньше «сильная» привязка по network owner могла подменить игрока
+        -- рэгдоллом/петом/клоном, и ESP рисовался не на игроке.
+        if customBody and customBody ~= character and isUsableCharacter(customBody) then
+            local standardHumanoid = getCharacterHumanoid(character)
+            local customHumanoid = getCharacterHumanoid(customBody)
+            if standardHumanoid and customHumanoid
+                and standardHumanoid.Health <= 0 and customHumanoid.Health > 0 then
+                return customBody
+            end
+        end
+        return character
+    end
+    if customBody and customBody ~= character and customBody.Parent and isUsableCharacter(customBody) then
+        return customBody
+    end
+    return character
+end
+
+local skeletonBoneAliases = {
+    {"Head", {"head"}},
+    {"Torso", {"uppertorso", "torso", "body", "chest", "trunk", "humanoidrootpart", "root"}},
+    {"LowerTorso", {"lowertorso", "hips", "pelvis"}},
+    {"LeftArm", {"leftupperarm", "leftarm", "armleft", "arml", "larm"}},
+    {"LeftLowerArm", {"leftlowerarm", "leftforearm"}},
+    {"LeftHand", {"lefthand"}},
+    {"RightArm", {"rightupperarm", "rightarm", "armright", "armr", "rarm"}},
+    {"RightLowerArm", {"rightlowerarm", "rightforearm"}},
+    {"RightHand", {"righthand"}},
+    {"LeftLeg", {"leftupperleg", "leftleg", "legleft", "legl", "lleg"}},
+    {"LeftLowerLeg", {"leftlowerleg", "leftcalf", "leftshin"}},
+    {"LeftFoot", {"leftfoot"}},
+    {"RightLeg", {"rightupperleg", "rightleg", "legright", "legr", "rleg"}},
+    {"RightLowerLeg", {"rightlowerleg", "rightcalf", "rightshin"}},
+    {"RightFoot", {"rightfoot"}},
 }
 
 --// Settings
@@ -33,7 +595,15 @@ local ESP_SETTINGS = {
     HealthLowColor = Color3.new(1, 0, 0),
     CharSize = Vector2.new(4, 6),
     Teamcheck = false,
+    IgnoreBots = false,
     WallCheck = false,
+    Chams = false,
+    ChamsVisible = true,
+    ChamsVisibleColor = Color3.fromRGB(255, 0, 0),
+    ChamsHidden = false,
+    ChamsHiddenColor = Color3.fromRGB(0, 170, 255),
+    ChamsTransparency = 0.5,
+    InstanceESP = false,
     Enabled = false,
     ShowBox = false,
     BoxType = "2D",
@@ -42,7 +612,7 @@ local ESP_SETTINGS = {
     ShowDistance = false,
     ShowSkeletons = false,
     ShowTracer = false,
-    TracerColor = Color3.new(1, 1, 1), 
+    TracerColor = Color3.new(1, 1, 1),
     TracerThickness = 2,
     SkeletonsColor = Color3.new(1, 1, 1),
     TracerPosition = "Bottom",
@@ -50,341 +620,1052 @@ local ESP_SETTINGS = {
 
 local function create(class, properties)
     local drawing = Drawing.new(class)
+    drawing.Visible = false
     for property, value in pairs(properties) do
         drawing[property] = value
     end
     return drawing
 end
 
-local function createEsp(player)
+local function createEsp(target)
     local esp = {
-        tracer = create("Line", {
-            Thickness = ESP_SETTINGS.TracerThickness,
-            Color = ESP_SETTINGS.TracerColor,
-            Transparency = 0.5
-        }),
-        boxOutline = create("Square", {
-            Color = ESP_SETTINGS.BoxOutlineColor,
-            Thickness = 3,
-            Filled = false
-        }),
-        box = create("Square", {
-            Color = ESP_SETTINGS.BoxColor,
-            Thickness = 1,
-            Filled = false
-        }),
-        name = create("Text", {
-            Color = ESP_SETTINGS.NameColor,
-            Outline = true,
-            Center = true,
-            Size = 13
-        }),
-        healthOutline = create("Line", {
-            Thickness = 3,
-            Color = ESP_SETTINGS.HealthOutlineColor
-        }),
-        health = create("Line", {
-            Thickness = 1
-        }),
-        distance = create("Text", {
-            Color = Color3.new(1, 1, 1),
-            Size = 12,
-            Outline = true,
-            Center = true
-        }),
-        tracer = create("Line", {
-            Thickness = ESP_SETTINGS.TracerThickness,
-            Color = ESP_SETTINGS.TracerColor,
-            Transparency = 1
-        }),
+        target = target,
+        isPlayer = target:IsA("Player"),
+        visible = false,
+        nameOn = false,
+        boxOn = false,
+        cornerOn = false,
+        healthOn = false,
+        distanceOn = false,
+        tracerOn = false,
+        skeletonOn = false,
+        chamsOn = false,
+        chams = nil,
+        chamsCharacter = nil,
+        chamsColor = nil,
+        chamsTransparency = nil,
+        chamsDepthMode = nil,
         boxLines = {},
+        skeletonLines = {},
+        cachedCharacter = nil,
+        skeletonCharacter = nil,
+        rootPart = nil,
+        head = nil,
+        humanoid = nil,
     }
 
-    cache[player] = esp
-    cache[player]["skeletonlines"] = {}
+    esp.name = create("Text", {
+        Color = ESP_SETTINGS.NameColor,
+        Outline = true,
+        Center = true,
+        Size = 13
+    })
+    esp.boxOutline = create("Square", {
+        Color = ESP_SETTINGS.BoxOutlineColor,
+        Thickness = 3,
+        Filled = false
+    })
+    esp.box = create("Square", {
+        Color = ESP_SETTINGS.BoxColor,
+        Thickness = 1,
+        Filled = false
+    })
+    esp.healthOutline = create("Line", {
+        Thickness = 3,
+        Color = ESP_SETTINGS.HealthOutlineColor
+    })
+    esp.health = create("Line", {
+        Thickness = 1
+    })
+    esp.distance = create("Text", {
+        Color = Color3.new(1, 1, 1),
+        Size = 12,
+        Outline = true,
+        Center = true
+    })
+    esp.tracer = create("Line", {
+        Thickness = ESP_SETTINGS.TracerThickness,
+        Color = ESP_SETTINGS.TracerColor,
+        Transparency = 1
+    })
+
+    cache[target] = esp
 end
 
-local function isPlayerBehindWall(player)
-    local character = player.Character
-    if not character then
-        return false
+    local function createInstanceEspObjects(esp, rootPart)
+        if esp.bb then return esp.bb end
+        local ok, gui = pcall(function()
+            local bb = Instance.new("BillboardGui")
+            bb.Name = "SpleIII_WH"
+            bb.AlwaysOnTop = true
+            bb.ResetOnSpawn = false
+            bb.LightInfluence = 0
+            bb.ClipsDescendants = false
+            bb.Enabled = false
+            bb.Size = UDim2.new(0, 60, 0, 90)
+            bb.StudsOffsetWorldSpace = Vector3.new(0, 0.3, 0)
+
+            local outline = Instance.new("Frame")
+            outline.Name = "Outline"
+            outline.BackgroundTransparency = 1
+            outline.Size = UDim2.new(1, 0, 1, 0)
+            outline.Position = UDim2.new(0, 0, 0, 0)
+            outline.BorderSizePixel = 0
+            outline.ZIndex = 1
+            local stroke = Instance.new("UIStroke")
+            stroke.Color = ESP_SETTINGS.BoxColor
+            stroke.Thickness = 1.5
+            stroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+            stroke.Parent = outline
+
+            local nameLabel = Instance.new("TextLabel")
+            nameLabel.Name = "Name"
+            nameLabel.BackgroundTransparency = 1
+            nameLabel.AnchorPoint = Vector2.new(0.5, 1)
+            nameLabel.Position = UDim2.new(0.5, 0, 0, -2)
+            nameLabel.Size = UDim2.new(1, 120, 0, 16)
+            nameLabel.Font = Enum.Font.SourceSansSemibold
+            nameLabel.TextSize = 14
+            nameLabel.TextColor3 = ESP_SETTINGS.NameColor
+            nameLabel.TextStrokeTransparency = 0
+            nameLabel.TextStrokeColor3 = Color3.new(0, 0, 0)
+            nameLabel.Text = ""
+            nameLabel.Visible = false
+            nameLabel.ZIndex = 3
+
+            local distLabel = Instance.new("TextLabel")
+            distLabel.Name = "Distance"
+            distLabel.BackgroundTransparency = 1
+            distLabel.AnchorPoint = Vector2.new(0.5, 0)
+            distLabel.Position = UDim2.new(0.5, 0, 1, 2)
+            distLabel.Size = UDim2.new(1, 120, 0, 14)
+            distLabel.Font = Enum.Font.SourceSans
+            distLabel.TextSize = 12
+            distLabel.TextColor3 = Color3.new(1, 1, 1)
+            distLabel.TextStrokeTransparency = 0
+            distLabel.TextStrokeColor3 = Color3.new(0, 0, 0)
+            distLabel.Text = ""
+            distLabel.Visible = false
+            distLabel.ZIndex = 3
+
+            local healthBg = Instance.new("Frame")
+            healthBg.Name = "HealthBg"
+            healthBg.BackgroundColor3 = Color3.new(0, 0, 0)
+            healthBg.BorderSizePixel = 0
+            healthBg.AnchorPoint = Vector2.new(1, 0)
+            healthBg.Position = UDim2.new(0, -4, 0, 0)
+            healthBg.Size = UDim2.new(0, 4, 1, 0)
+            healthBg.Visible = false
+            healthBg.ZIndex = 2
+
+            local healthFill = Instance.new("Frame")
+            healthFill.Name = "HealthFill"
+            healthFill.BackgroundColor3 = ESP_SETTINGS.HealthHighColor
+            healthFill.BorderSizePixel = 0
+            healthFill.AnchorPoint = Vector2.new(0, 1)
+            healthFill.Position = UDim2.new(0, 0, 1, 0)
+            healthFill.Size = UDim2.new(1, 0, 1, 0)
+            healthFill.ZIndex = 3
+            healthFill.Parent = healthBg
+
+            outline.Parent = bb
+            nameLabel.Parent = bb
+            distLabel.Parent = bb
+            healthBg.Parent = bb
+            return bb
+        end)
+        if not ok or not gui then return nil end
+        local parented = false
+        pcall(function()
+            gui.Parent = game:GetService("CoreGui")
+            parented = gui.Parent ~= nil
+        end)
+        if not parented then
+            pcall(function()
+                local playerGui = localPlayer:FindFirstChildOfClass("PlayerGui")
+                if playerGui then
+                    gui.Parent = playerGui
+                    parented = gui.Parent ~= nil
+                end
+            end)
+        end
+        if not parented and rootPart then
+            pcall(function()
+                gui.Parent = rootPart
+            end)
+        end
+        esp.bb = gui
+        esp.bbOutline = gui:FindFirstChild("Outline")
+        esp.bbStroke = esp.bbOutline and esp.bbOutline:FindFirstChildOfClass("UIStroke")
+        esp.bbNameLabel = gui:FindFirstChild("Name")
+        esp.bbDistLabel = gui:FindFirstChild("Distance")
+        esp.bbHealthBg = gui:FindFirstChild("HealthBg")
+        esp.bbHealthFill = esp.bbHealthBg and esp.bbHealthBg:FindFirstChild("HealthFill")
+        esp.bbOn = false
+        esp.bbAdornee = nil
+        esp.bbW = 0
+        esp.bbH = 0
+        esp.bbNameText = nil
+        esp.bbDistText = nil
+        esp.bbHealthPct = nil
+        esp.bbOutlineVisible = nil
+        return gui
     end
 
-    local rootPart = character:FindFirstChild("HumanoidRootPart")
-    if not rootPart then
-        return false
+    local function updateInstanceEsp(esp, rootPart, humanoid, target, isPlayer, cameraPosition,
+        pixelsPerStudAtUnit, showBox, showName, showHealth, showDistance)
+        local bb = esp.bb or createInstanceEspObjects(esp, rootPart)
+        if not bb then return end
+        if not bb.Parent then
+            local reparented = false
+            pcall(function()
+                bb.Parent = game:GetService("CoreGui")
+                reparented = bb.Parent ~= nil
+            end)
+            if not reparented then
+                pcall(function() bb.Parent = rootPart end)
+            end
+        end
+        if esp.bbAdornee ~= rootPart then
+            esp.bbAdornee = rootPart
+            pcall(function() bb.Adornee = rootPart end)
+        end
+        if not esp.bbOn then
+            esp.bbOn = true
+            pcall(function() bb.Enabled = true end)
+        end
+
+        local rootPos = rootPart.Position
+        local dx = cameraPosition.X - rootPos.X
+        local dy = cameraPosition.Y - rootPos.Y
+        local dz = cameraPosition.Z - rootPos.Z
+        local distance = math.sqrt(dx * dx + dy * dy + dz * dz)
+        local pixelsPerStud = pixelsPerStudAtUnit / math.max(distance, 0.5)
+        local width = math.clamp(math.floor(5.04 * pixelsPerStud), 12, 520)
+        local height = math.clamp(math.floor(5.32 * pixelsPerStud), 14, 560)
+        if esp.bbW ~= width or esp.bbH ~= height then
+            esp.bbW, esp.bbH = width, height
+            pcall(function()
+                bb.Size = UDim2.new(0, width, 0, height)
+            end)
+        end
+
+        local outline = esp.bbOutline
+        if outline then
+            if esp.bbOutlineVisible ~= showBox then
+                esp.bbOutlineVisible = showBox
+                pcall(function()
+                    outline.Visible = showBox
+                end)
+            end
+        end
+
+        local nameLabel = esp.bbNameLabel
+        if nameLabel then
+            local displayName = nil
+            if showName then
+                displayName = target.Name
+                if not isPlayer and humanoid then
+                    local humanoidName = humanoid.DisplayName
+                    if humanoidName and humanoidName ~= "" and humanoidName ~= "Humanoid" then
+                        displayName = humanoidName
+                    end
+                end
+                displayName = string.lower(displayName)
+            end
+            if esp.bbNameText ~= displayName then
+                esp.bbNameText = displayName
+                pcall(function()
+                    nameLabel.Visible = displayName ~= nil
+                    nameLabel.Text = displayName or ""
+                end)
+            end
+        end
+
+        local distLabel = esp.bbDistLabel
+        if distLabel then
+            local distText = nil
+            if showDistance then
+                local distanceTenth = math.floor(distance * 10 + 0.5)
+                distText = string.format("%.1f studs", distanceTenth / 10)
+            end
+            if esp.bbDistText ~= distText then
+                esp.bbDistText = distText
+                pcall(function()
+                    distLabel.Visible = distText ~= nil
+                    distLabel.Text = distText or ""
+                end)
+            end
+        end
+
+        local healthBg = esp.bbHealthBg
+        if healthBg then
+            local pct = nil
+            if showHealth and humanoid then
+                local maxHealth = humanoid.MaxHealth
+                pct = maxHealth > 0 and math.clamp(humanoid.Health / maxHealth, 0, 1) or 0
+            end
+            local pctKey = pct and math.floor(pct * 100 + 0.5) or -1
+            if esp.bbHealthPct ~= pctKey then
+                esp.bbHealthPct = pctKey
+                pcall(function()
+                    healthBg.Visible = pct ~= nil
+                    if pct then
+                        esp.bbHealthFill.Size = UDim2.new(1, 0, pct, 0)
+                        esp.bbHealthFill.BackgroundColor3 = ESP_SETTINGS.HealthLowColor:Lerp(ESP_SETTINGS.HealthHighColor, pct)
+                    end
+                end)
+            end
+        end
     end
 
-    local ray = Ray.new(camera.CFrame.Position, (rootPart.Position - camera.CFrame.Position).Unit * (rootPart.Position - camera.CFrame.Position).Magnitude)
-    local hit, position = workspace:FindPartOnRayWithIgnoreList(ray, {localPlayer.Character, character})
-    
-    return hit and hit:IsA("Part")
+    local function hideInstanceEsp(esp)
+        if esp.bb and esp.bbOn then
+            esp.bbOn = false
+            pcall(function()
+                esp.bb.Enabled = false
+            end)
+        end
+    end
+
+local function hideChams(esp)
+    if esp.chams and esp.chamsOn then
+        esp.chamsOn = false
+        pcall(function()
+            esp.chams.Enabled = false
+        end)
+    end
 end
 
-local function removeEsp(player)
-    local esp = cache[player]
+local function ensureChams(esp, character, transparency, depthMode)
+    if esp.chams and esp.chams.Parent then
+        return esp.chams
+    end
+    local ok, highlight = pcall(function()
+        local instance = Instance.new("Highlight")
+        instance.FillTransparency = transparency
+        instance.OutlineTransparency = 1
+        instance.DepthMode = depthMode
+        instance.Adornee = character
+        instance.Parent = workspace
+        return instance
+    end)
+    if ok and highlight then
+        esp.chams = highlight
+        esp.chamsOn = false
+        esp.chamsCharacter = nil
+        esp.chamsColor = nil
+        esp.chamsTransparency = nil
+        esp.chamsDepthMode = nil
+        return highlight
+    end
+    return nil
+end
+
+local function updateChams(esp, character, enabled, color, transparency, depthMode)
+    if not enabled or not character or not character.Parent then
+        hideChams(esp)
+        return
+    end
+    if transparency == nil then
+        transparency = 0.5
+    end
+    if depthMode == nil then
+        depthMode = Enum.HighlightDepthMode.AlwaysOnTop
+    end
+    local highlight = ensureChams(esp, character, transparency, depthMode)
+    if not highlight then return end
+    if esp.chamsCharacter ~= character then
+        esp.chamsCharacter = character
+        pcall(function()
+            highlight.Adornee = character
+        end)
+    end
+    if esp.chamsColor ~= color then
+        esp.chamsColor = color
+        pcall(function()
+            highlight.FillColor = color
+        end)
+    end
+    if esp.chamsTransparency ~= transparency then
+        esp.chamsTransparency = transparency
+        pcall(function()
+            highlight.FillTransparency = transparency
+        end)
+    end
+    if esp.chamsDepthMode ~= depthMode then
+        esp.chamsDepthMode = depthMode
+        pcall(function()
+            highlight.DepthMode = depthMode
+        end)
+    end
+    if not esp.chamsOn then
+        esp.chamsOn = true
+        pcall(function()
+            highlight.Enabled = true
+        end)
+    end
+end
+
+local function applyTargetChams(esp, character, showVisible, showHidden, fullyHidden, wallBlocked,
+    visibleColor, hiddenColor, transparency)
+    if showHidden and fullyHidden then
+        updateChams(esp, character, true, hiddenColor, transparency, Enum.HighlightDepthMode.AlwaysOnTop)
+    elseif showVisible then
+        -- Occluded красит только реально видимую часть тела, даже если часть модели за стеной.
+        updateChams(esp, character, true, visibleColor, transparency, Enum.HighlightDepthMode.Occluded)
+    elseif showHidden and wallBlocked then
+        updateChams(esp, character, true, hiddenColor, transparency, Enum.HighlightDepthMode.AlwaysOnTop)
+    else
+        hideChams(esp)
+    end
+end
+
+local function hideDrawings(esp)
+    if not esp.visible then
+        return
+    end
+
+    if esp.nameOn then
+        esp.name.Visible = false
+        esp.nameOn = false
+    end
+    if esp.boxOn then
+        esp.box.Visible = false
+        esp.boxOutline.Visible = false
+        esp.boxOn = false
+    end
+    if esp.cornerOn then
+        for i = 1, #esp.boxLines do
+            esp.boxLines[i].Visible = false
+        end
+        esp.cornerOn = false
+    end
+    if esp.healthOn then
+        esp.healthOutline.Visible = false
+        esp.health.Visible = false
+        esp.healthOn = false
+    end
+    if esp.distanceOn then
+        esp.distance.Visible = false
+        esp.distanceOn = false
+    end
+    if esp.tracerOn then
+        esp.tracer.Visible = false
+        esp.tracerOn = false
+    end
+    if esp.skeletonOn then
+        for i = 1, #esp.skeletonLines do
+            esp.skeletonLines[i][1].Visible = false
+        end
+        esp.skeletonOn = false
+    end
+
+    esp.visible = false
+end
+
+local function hideAll(esp)
+    hideDrawings(esp)
+    hideInstanceEsp(esp)
+    hideChams(esp)
+end
+
+local function removeEsp(target)
+    local esp = cache[target]
     if not esp then return end
 
-    for _, drawing in pairs(esp) do
-        drawing:Remove()
+    local function safeRemove(drawing)
+        pcall(function()
+            drawing:Remove()
+        end)
     end
 
-    cache[player] = nil
+    safeRemove(esp.name)
+    safeRemove(esp.box)
+    safeRemove(esp.boxOutline)
+    safeRemove(esp.healthOutline)
+    safeRemove(esp.health)
+    safeRemove(esp.distance)
+    safeRemove(esp.tracer)
+
+    for i = 1, #esp.boxLines do
+        safeRemove(esp.boxLines[i])
+    end
+    for i = 1, #esp.skeletonLines do
+        safeRemove(esp.skeletonLines[i][1])
+    end
+
+    if esp.chams then
+        safeRemove(esp.chams)
+        esp.chams = nil
+    end
+
+    if esp.bb then
+        pcall(function()
+            esp.bb:Destroy()
+        end)
+        esp.bb = nil
+        esp.bbOn = false
+    end
+
+    cache[target] = nil
 end
 
+-- Кэшируем ссылки на части персонажа, чтобы не искать их каждый кадр.
+local function getCharacterParts(esp, character)
+    if esp.cachedCharacter ~= character
+        or not esp.rootPart or not esp.rootPart.Parent
+        or not esp.head or not esp.head.Parent
+        or not esp.humanoid or not esp.humanoid.Parent then
+        esp.cachedCharacter = character
+        esp.rootPart = getCharacterRoot(character)
+        esp.head = getCharacterHead(character)
+        esp.humanoid = getCharacterHumanoid(character)
+    end
+    return esp.rootPart, esp.head, esp.humanoid
+end
+
+local function ensureCornerLines(esp)
+    if #esp.boxLines > 0 then
+        return
+    end
+    for i = 1, 16 do
+        local isInner = i >= 9
+        local line = create("Line", {
+            Thickness = isInner and 2 or 1,
+            Color = isInner and ESP_SETTINGS.BoxOutlineColor or ESP_SETTINGS.BoxColor,
+            Transparency = 1
+        })
+        esp.boxLines[#esp.boxLines + 1] = line
+    end
+end
+
+local function normalizeBoneName(name)
+    return string.lower(name):gsub("[%s_%-]", "")
+end
+
+local function clearSkeletonLines(esp)
+    for i = 1, #esp.skeletonLines do
+        local lineData = esp.skeletonLines[i]
+        pcall(function()
+            lineData[1]:Remove()
+        end)
+    end
+    esp.skeletonLines = {}
+end
+
+local function ensureSkeletonLines(esp, character)
+    local needRebuild = esp.skeletonCharacter ~= character
+    if not needRebuild and #esp.skeletonLines > 0 then
+        for i = 1, #esp.skeletonLines do
+            local lineData = esp.skeletonLines[i]
+            if not lineData[2].Parent or not lineData[3].Parent then
+                needRebuild = true
+                break
+            end
+        end
+    end
+    if needRebuild then
+        if #esp.skeletonLines > 0 then
+            clearSkeletonLines(esp)
+        end
+        esp.skeletonCharacter = character
+    elseif #esp.skeletonLines > 0 then
+        return
+    end
+
+    local parts = {}
+    for _, child in ipairs(character:GetChildren()) do
+        if child:IsA("BasePart") then
+            local key = normalizeBoneName(child.Name)
+            if not parts[key] then
+                parts[key] = child
+            end
+        end
+    end
+
+    local resolved = {}
+    for i = 1, #skeletonBoneAliases do
+        local entry = skeletonBoneAliases[i]
+        local key = entry[1]
+        local aliases = entry[2]
+        for j = 1, #aliases do
+            local part = parts[aliases[j]]
+            if part then
+                resolved[key] = part
+                break
+            end
+        end
+    end
+
+    local function addPair(parentKey, childKey)
+        local parentPart = resolved[parentKey]
+        local childPart = resolved[childKey]
+        if parentPart and childPart then
+            local skeletonLine = create("Line", {
+                Thickness = 1,
+                Color = ESP_SETTINGS.SkeletonsColor,
+                Transparency = 1
+            })
+            esp.skeletonLines[#esp.skeletonLines + 1] = {skeletonLine, parentPart, childPart}
+        end
+    end
+
+    addPair("Head", "Torso")
+    addPair("Torso", "LowerTorso")
+    addPair("Torso", "LeftArm")
+    addPair("LeftArm", "LeftLowerArm")
+    addPair("LeftLowerArm", "LeftHand")
+    addPair("Torso", "RightArm")
+    addPair("RightArm", "RightLowerArm")
+    addPair("RightLowerArm", "RightHand")
+    if resolved.LowerTorso then
+        addPair("LowerTorso", "LeftLeg")
+        addPair("LowerTorso", "RightLeg")
+    else
+        addPair("Torso", "LeftLeg")
+        addPair("Torso", "RightLeg")
+    end
+    addPair("LeftLeg", "LeftLowerLeg")
+    addPair("LeftLowerLeg", "LeftFoot")
+    addPair("RightLeg", "RightLowerLeg")
+    addPair("RightLowerLeg", "RightFoot")
+end
+
+local wallRaycastParams = RaycastParams.new()
+wallRaycastParams.FilterType = Enum.RaycastFilterType.Exclude
+wallRaycastParams.IgnoreWater = true
+
+local visibilitySampleNames = {
+    "UpperTorso", "Torso", "LowerTorso", "Chest", "Body", "Trunk",
+    "Left Arm", "Right Arm", "Left Leg", "Right Leg"
+}
+
+local function isPointVisible(cameraPosition, part, character)
+    if not part then return false end
+    local direction = part.Position - cameraPosition
+    if direction.Magnitude <= 0.01 then return true end
+    local result = workspace:Raycast(cameraPosition, direction, wallRaycastParams)
+    return result == nil or result.Instance:IsDescendantOf(character)
+end
+
+-- Проверяет, скрыта ли цель целиком. Если виден хотя бы один сэмпл тела,
+-- видимые чамсы должны красить только видимые части, а не отключаться полностью.
+local function isCharacterFullyHidden(character, rootPart, head, cameraPosition)
+    if isPointVisible(cameraPosition, rootPart, character) then return false end
+    if isPointVisible(cameraPosition, head, character) then return false end
+    for i = 1, #visibilitySampleNames do
+        local part = character:FindFirstChild(visibilitySampleNames[i])
+        if part and part:IsA("BasePart") and isPointVisible(cameraPosition, part, character) then
+            return false
+        end
+    end
+    return true
+end
+
+local espWasEnabled = false
+
 local function updateEsp()
-    for player, esp in pairs(cache) do
-        local character, team = player.Character, player.Team
-        if character and (not ESP_SETTINGS.Teamcheck or (team and team ~= localPlayer.Team)) then
-            local rootPart = character:FindFirstChild("HumanoidRootPart")
-            local head = character:FindFirstChild("Head")
-            local humanoid = character:FindFirstChild("Humanoid")
-            local isBehindWall = ESP_SETTINGS.WallCheck and isPlayerBehindWall(player)
-            local shouldShow = not isBehindWall and ESP_SETTINGS.Enabled
-            if rootPart and head and humanoid and shouldShow then
-                local position, onScreen = camera:WorldToViewportPoint(rootPart.Position)
-                if onScreen then
-                    local hrp2D = camera:WorldToViewportPoint(rootPart.Position)
-                    local charSize = (camera:WorldToViewportPoint(rootPart.Position - Vector3.new(0, 3, 0)).Y - camera:WorldToViewportPoint(rootPart.Position + Vector3.new(0, 2.6, 0)).Y) / 2
-                    local boxSize = Vector2.new(math.floor(charSize * 1.8), math.floor(charSize * 1.9))
-                    local boxPosition = Vector2.new(math.floor(hrp2D.X - charSize * 1.8 / 2), math.floor(hrp2D.Y - charSize * 1.6 / 2))
+    -- ESP выключен: прячем рисунки один раз при переходе и выходим,
+    -- чтобы не крутить цикл по всем целям каждый кадр.
+    if not ESP_SETTINGS.Enabled then
+        if espWasEnabled then
+            for _, esp in pairs(cache) do
+                hideAll(esp)
+            end
+            espWasEnabled = false
+        end
+        return
+    end
+    espWasEnabled = true
 
-                    if ESP_SETTINGS.ShowName and ESP_SETTINGS.Enabled then
-                        esp.name.Visible = true
-                        esp.name.Text = string.lower(player.Name)
-                        esp.name.Position = Vector2.new(boxSize.X / 2 + boxPosition.X, boxPosition.Y - 16)
-                        esp.name.Color = ESP_SETTINGS.NameColor
-                    else
-                        esp.name.Visible = false
-                    end
+    local camera = workspace.CurrentCamera
+    if not camera then return end
 
-                    if ESP_SETTINGS.ShowBox and ESP_SETTINGS.Enabled then
-                        if ESP_SETTINGS.BoxType == "2D" then
-                            esp.boxOutline.Size = boxSize
-                            esp.boxOutline.Position = boxPosition
-                            esp.box.Size = boxSize
-                            esp.box.Position = boxPosition
-                            esp.box.Color = ESP_SETTINGS.BoxColor
-                            esp.box.Visible = true
-                            esp.boxOutline.Visible = true
-                            for _, line in ipairs(esp.boxLines) do
-                                line:Remove()
-                            end
-                        elseif ESP_SETTINGS.BoxType == "Corner Box Esp" then
-                            local lineW = (boxSize.X / 5)
-                            local lineH = (boxSize.Y / 6)
-                            local lineT = 1
-    
-                            if #esp.boxLines == 0 then
-                                for i = 1, 16 do
-                                    local boxLine = create("Line", {
-                                        Thickness = 1,
-                                        Color = ESP_SETTINGS.BoxColor,
-                                        Transparency = 1
-                                    })
-                                    esp.boxLines[#esp.boxLines + 1] = boxLine
-                                end
-                            end
-    
-                            local boxLines = esp.boxLines
-    
-                            -- top left
-                            boxLines[1].From = Vector2.new(boxPosition.X - lineT, boxPosition.Y - lineT)
-                            boxLines[1].To = Vector2.new(boxPosition.X + lineW, boxPosition.Y - lineT)
-    
-                            boxLines[2].From = Vector2.new(boxPosition.X - lineT, boxPosition.Y - lineT)
-                            boxLines[2].To = Vector2.new(boxPosition.X - lineT, boxPosition.Y + lineH)
-    
-                            -- top right
-                            boxLines[3].From = Vector2.new(boxPosition.X + boxSize.X - lineW, boxPosition.Y - lineT)
-                            boxLines[3].To = Vector2.new(boxPosition.X + boxSize.X + lineT, boxPosition.Y - lineT)
-    
-                            boxLines[4].From = Vector2.new(boxPosition.X + boxSize.X + lineT, boxPosition.Y - lineT)
-                            boxLines[4].To = Vector2.new(boxPosition.X + boxSize.X + lineT, boxPosition.Y + lineH)
-    
-                            -- bottom left
-                            boxLines[5].From = Vector2.new(boxPosition.X - lineT, boxPosition.Y + boxSize.Y - lineH)
-                            boxLines[5].To = Vector2.new(boxPosition.X - lineT, boxPosition.Y + boxSize.Y + lineT)
-    
-                            boxLines[6].From = Vector2.new(boxPosition.X - lineT, boxPosition.Y + boxSize.Y + lineT)
-                            boxLines[6].To = Vector2.new(boxPosition.X + lineW, boxPosition.Y + boxSize.Y + lineT)
-    
-                            -- bottom right
-                            boxLines[7].From = Vector2.new(boxPosition.X + boxSize.X - lineW, boxPosition.Y + boxSize.Y + lineT)
-                            boxLines[7].To = Vector2.new(boxPosition.X + boxSize.X + lineT, boxPosition.Y + boxSize.Y + lineT)
-    
-                            boxLines[8].From = Vector2.new(boxPosition.X + boxSize.X + lineT, boxPosition.Y + boxSize.Y - lineH)
-                            boxLines[8].To = Vector2.new(boxPosition.X + boxSize.X + lineT, boxPosition.Y + boxSize.Y + lineT)
-    
-                            -- inline
-                            for i = 9, 16 do
-                                boxLines[i].Thickness = 2
-                                boxLines[i].Color = ESP_SETTINGS.BoxOutlineColor
-                                boxLines[i].Transparency = 1
-                            end
-    
-                            boxLines[9].From = Vector2.new(boxPosition.X, boxPosition.Y)
-                            boxLines[9].To = Vector2.new(boxPosition.X, boxPosition.Y + lineH)
-    
-                            boxLines[10].From = Vector2.new(boxPosition.X, boxPosition.Y)
-                            boxLines[10].To = Vector2.new(boxPosition.X + lineW, boxPosition.Y)
-    
-                            boxLines[11].From = Vector2.new(boxPosition.X + boxSize.X - lineW, boxPosition.Y)
-                            boxLines[11].To = Vector2.new(boxPosition.X + boxSize.X, boxPosition.Y)
-    
-                            boxLines[12].From = Vector2.new(boxPosition.X + boxSize.X, boxPosition.Y)
-                            boxLines[12].To = Vector2.new(boxPosition.X + boxSize.X, boxPosition.Y + lineH)
-    
-                            boxLines[13].From = Vector2.new(boxPosition.X, boxPosition.Y + boxSize.Y - lineH)
-                            boxLines[13].To = Vector2.new(boxPosition.X, boxPosition.Y + boxSize.Y)
-    
-                            boxLines[14].From = Vector2.new(boxPosition.X, boxPosition.Y + boxSize.Y)
-                            boxLines[14].To = Vector2.new(boxPosition.X + lineW, boxPosition.Y + boxSize.Y)
-    
-                            boxLines[15].From = Vector2.new(boxPosition.X + boxSize.X - lineW, boxPosition.Y + boxSize.Y)
-                            boxLines[15].To = Vector2.new(boxPosition.X + boxSize.X, boxPosition.Y + boxSize.Y)
-    
-                            boxLines[16].From = Vector2.new(boxPosition.X + boxSize.X, boxPosition.Y + boxSize.Y - lineH)
-                            boxLines[16].To = Vector2.new(boxPosition.X + boxSize.X, boxPosition.Y + boxSize.Y)
-    
-                            for _, line in ipairs(boxLines) do
-                                line.Visible = true
-                            end
-                            esp.box.Visible = false
-                            esp.boxOutline.Visible = false
-                        end
-                    else
-                        esp.box.Visible = false
-                        esp.boxOutline.Visible = false
-                        for _, line in ipairs(esp.boxLines) do
-                            line:Remove()
-                        end
-                        esp.boxLines = {}
-                    end
+    local showName = ESP_SETTINGS.ShowName
+    local showBox = ESP_SETTINGS.ShowBox
+    local boxType = ESP_SETTINGS.BoxType
+    local showHealth = ESP_SETTINGS.ShowHealth
+    local showDistance = ESP_SETTINGS.ShowDistance
+    local showSkeletons = ESP_SETTINGS.ShowSkeletons
+    local showChams = ESP_SETTINGS.Chams
+    local showChamsVisible = showChams and ESP_SETTINGS.ChamsVisible
+    local showChamsHidden = showChams and ESP_SETTINGS.ChamsHidden
+    local chamsVisibleColor = ESP_SETTINGS.ChamsVisibleColor
+    local chamsHiddenColor = ESP_SETTINGS.ChamsHiddenColor
+    local chamsTransparency = ESP_SETTINGS.ChamsTransparency
+    local showTracer = ESP_SETTINGS.ShowTracer
+    local teamCheck = ESP_SETTINGS.Teamcheck
+    local wallCheck = ESP_SETTINGS.WallCheck
+    -- Проверка видимости нужна для проверки стен или для окраски чамсов
+    -- за стеной. Если включены только видимые чамсы, Highlight.Occluded
+    -- сам скрывает их за геометрией карты.
+    local checkVisibility = wallCheck or showChamsHidden
+    local ignoreBots = ESP_SETTINGS.IgnoreBots
+    local viewportSize = camera.ViewportSize
+    local cameraPosition = camera.CFrame.Position
+    local pixelsPerStudAtUnit = (viewportSize.Y * 0.5) / math.tan(math.rad(camera.FieldOfView) * 0.5)
+    refreshCustomBodies(false)
 
-                    if ESP_SETTINGS.ShowHealth and ESP_SETTINGS.Enabled then
-                        esp.healthOutline.Visible = true
-                        esp.health.Visible = true
-                        local healthPercentage = player.Character.Humanoid.Health / player.Character.Humanoid.MaxHealth
-                        esp.healthOutline.From = Vector2.new(boxPosition.X - 6, boxPosition.Y + boxSize.Y)
-                        esp.healthOutline.To = Vector2.new(esp.healthOutline.From.X, esp.healthOutline.From.Y - boxSize.Y)
-                        esp.health.From = Vector2.new((boxPosition.X - 5), boxPosition.Y + boxSize.Y)
-                        esp.health.To = Vector2.new(esp.health.From.X, esp.health.From.Y - (player.Character.Humanoid.Health / player.Character.Humanoid.MaxHealth) * boxSize.Y)
-                        esp.health.Color = ESP_SETTINGS.HealthLowColor:Lerp(ESP_SETTINGS.HealthHighColor, healthPercentage)
-                    else
-                        esp.healthOutline.Visible = false
-                        esp.health.Visible = false
-                    end
+    if checkVisibility then
+        local localCharacter = resolvePlayerCharacter(localPlayer) or localPlayer.Character
+        if localCharacter then
+            wallRaycastParams.FilterDescendantsInstances = {localCharacter}
+        else
+            wallRaycastParams.FilterDescendantsInstances = {}
+        end
+    end
 
-                    if ESP_SETTINGS.ShowDistance and ESP_SETTINGS.Enabled then
-                        local distance = (camera.CFrame.p - rootPart.Position).Magnitude
-                        esp.distance.Text = string.format("%.1f studs", distance)
-                        esp.distance.Position = Vector2.new(boxPosition.X + boxSize.X / 2, boxPosition.Y + boxSize.Y + 5)
-                        esp.distance.Visible = true
-                    else
-                        esp.distance.Visible = false
-                    end
+    for target, esp in pairs(cache) do
+        local isPlayer = esp.isPlayer
+        local character
+        if isPlayer then
+            character = resolvePlayerCharacter(target)
+        else
+            character = target
+        end
+        local allowed = character ~= nil
+        if allowed and not isPlayer and ignoreBots then
+            allowed = false
+        end
+        if allowed and not isPlayer and customBodyOwners[target] ~= nil then
+            -- Кастомное тело игрока рисует запись самого игрока, а не «бот».
+            allowed = false
+        end
+        if allowed and isPlayer and teamCheck and isPlayerSameTeam(target, localPlayer) then
+            allowed = false
+        end
 
-                    if ESP_SETTINGS.ShowSkeletons and ESP_SETTINGS.Enabled then
-                        if #esp["skeletonlines"] == 0 then
-                            for _, bonePair in ipairs(bones) do
-                                local parentBone, childBone = bonePair[1], bonePair[2]
-                                
-                                if player.Character and player.Character[parentBone] and player.Character[childBone] then
-                                    local skeletonLine = create("Line", {
-                                        Thickness = 1,
-                                        Color = ESP_SETTINGS.SkeletonsColor,
-                                        Transparency = 1
-                                    })
-                                    esp["skeletonlines"][#esp["skeletonlines"] + 1] = {skeletonLine, parentBone, childBone}
-                                end
-                            end
-                        end
-                    
-                        for _, lineData in ipairs(esp["skeletonlines"]) do
-                            local skeletonLine = lineData[1]
-                            local parentBone, childBone = lineData[2], lineData[3]
-                    
-                            if player.Character and player.Character[parentBone] and player.Character[childBone] then
-                                local parentPosition = camera:WorldToViewportPoint(player.Character[parentBone].Position)
-                                local childPosition = camera:WorldToViewportPoint(player.Character[childBone].Position)
-                    
-                                skeletonLine.From = Vector2.new(parentPosition.X, parentPosition.Y)
-                                skeletonLine.To = Vector2.new(childPosition.X, childPosition.Y)
-                                skeletonLine.Color = ESP_SETTINGS.SkeletonsColor
-                                skeletonLine.Visible = true
-                            else
-                                skeletonLine:Remove()
-                            end
-                        end
-                    else
-                        for _, lineData in ipairs(esp["skeletonlines"]) do
-                            local skeletonLine = lineData[1]
-                            skeletonLine:Remove()
-                        end
-                        esp["skeletonlines"] = {}
-                    end                    
+        if not allowed then
+            hideAll(esp)
+            continue
+        end
 
-                    if ESP_SETTINGS.ShowTracer and ESP_SETTINGS.Enabled then
-                        local tracerY
-                        if ESP_SETTINGS.TracerPosition == "Top" then
-                            tracerY = 0
-                        elseif ESP_SETTINGS.TracerPosition == "Middle" then
-                            tracerY = camera.ViewportSize.Y / 2
-                        else
-                            tracerY = camera.ViewportSize.Y
-                        end
-                        if ESP_SETTINGS.Teamcheck and player.TeamColor == localPlayer.TeamColor then
-                            esp.tracer.Visible = false
-                        else
-                            esp.tracer.Visible = true
-                            esp.tracer.From = Vector2.new(camera.ViewportSize.X / 2, tracerY)
-                            esp.tracer.To = Vector2.new(hrp2D.X, hrp2D.Y)            
-                        end
-                    else
-                        esp.tracer.Visible = false
+        local rootPart, head, humanoid = getCharacterParts(esp, character)
+        if not (rootPart and head) then
+            hideAll(esp)
+            continue
+        end
+
+        local rootPos = rootPart.Position
+
+        local wallBlocked = false
+        if checkVisibility then
+            local direction = rootPos - cameraPosition
+            if direction.Magnitude > 0.01 then
+                local result = workspace:Raycast(cameraPosition, direction, wallRaycastParams)
+                if result and not result.Instance:IsDescendantOf(character) then
+                    wallBlocked = true
+                end
+            end
+        end
+
+        -- Полностью ли цель за стеной: если видна только часть тела,
+        -- видимые чамсы красят лишь видимые участки через DepthMode.Occluded.
+        local fullyHidden = false
+        if showChamsHidden and wallBlocked then
+            fullyHidden = isCharacterFullyHidden(character, rootPart, head, cameraPosition)
+        end
+
+        local screenPoint = camera:WorldToViewportPoint(rootPos)
+        local depth = screenPoint.Z
+        if depth <= 0.15
+            or screenPoint.X < -160 or screenPoint.X > viewportSize.X + 160
+            or screenPoint.Y < -160 or screenPoint.Y > viewportSize.Y + 160 then
+            hideAll(esp)
+            continue
+        end
+
+        if wallBlocked and wallCheck then
+            -- Цель за стеной: рисунки ESP скрываем, но чамсы обрабатываем отдельно,
+            -- чтобы видимая часть тела оставалась подсвеченной.
+            hideDrawings(esp)
+            hideInstanceEsp(esp)
+            applyTargetChams(esp, character, showChamsVisible, showChamsHidden, fullyHidden, wallBlocked,
+                chamsVisibleColor, chamsHiddenColor, chamsTransparency)
+            continue
+        end
+
+        applyTargetChams(esp, character, showChamsVisible, showChamsHidden, fullyHidden, wallBlocked,
+            chamsVisibleColor, chamsHiddenColor, chamsTransparency)
+        if ESP_SETTINGS.InstanceESP then
+            -- Обход №2: ESP через BillboardGui на самом персонаже (AlwaysOnTop).
+            -- Не зависит от Drawing/WorldToViewportPoint и виден через стены.
+            hideDrawings(esp)
+            updateInstanceEsp(esp, rootPart, humanoid, target, isPlayer, cameraPosition,
+                pixelsPerStudAtUnit, showBox, showName, showHealth, showDistance)
+        else
+        if esp.bbOn then hideInstanceEsp(esp) end
+        esp.visible = true
+
+        -- Размер бокса считаем через перспективу: 1 WorldToViewportPoint вместо 3.
+        local pixelsPerStud = pixelsPerStudAtUnit / depth
+        if pixelsPerStud > 400 then
+            pixelsPerStud = 400
+        end
+        local charSize = 2.8 * pixelsPerStud
+        local boxWidth = math.max(6, math.floor(charSize * 1.8))
+        local boxHeight = math.max(8, math.floor(charSize * 1.9))
+        local boxX = math.floor(screenPoint.X - boxWidth * 0.5)
+        local boxY = math.floor(screenPoint.Y - charSize * 0.8)
+
+        if showName then
+            local displayName = target.Name
+            if not isPlayer and humanoid then
+                local humanoidName = humanoid.DisplayName
+                if humanoidName and humanoidName ~= "" and humanoidName ~= "Humanoid" then
+                    displayName = humanoidName
+                end
+            end
+            displayName = string.lower(displayName)
+            local nameX = boxX + boxWidth / 2
+            local nameY = boxY - 16
+            if not esp.nameOn then
+                esp.name.Text = displayName
+                esp.lastNameText = displayName
+                esp.name.Position = Vector2.new(nameX, nameY)
+                esp.namePosX, esp.namePosY = nameX, nameY
+                esp.name.Color = ESP_SETTINGS.NameColor
+                esp.name.Visible = true
+                esp.nameOn = true
+            else
+                if esp.lastNameText ~= displayName then
+                    esp.lastNameText = displayName
+                    esp.name.Text = displayName
+                end
+                if esp.namePosX ~= nameX or esp.namePosY ~= nameY then
+                    esp.namePosX, esp.namePosY = nameX, nameY
+                    esp.name.Position = Vector2.new(nameX, nameY)
+                end
+            end
+        elseif esp.nameOn then
+            esp.name.Visible = false
+            esp.nameOn = false
+        end
+
+        if showBox then
+            if boxType == "2D" then
+                if esp.cornerOn then
+                    for i = 1, #esp.boxLines do
+                        esp.boxLines[i].Visible = false
                     end
-                else
-                    for _, drawing in pairs(esp) do
-                        drawing.Visible = false
-                    end
-                    for _, lineData in ipairs(esp["skeletonlines"]) do
-                        local skeletonLine = lineData[1]
-                        skeletonLine:Remove()
-                    end
-                    esp["skeletonlines"] = {}
-                    for _, line in ipairs(esp.boxLines) do
-                        line:Remove()
-                    end
-                    esp.boxLines = {}
+                    esp.cornerOn = false
+                end
+                -- Белый бокс чуть внутри чёрной обводки: при одинаковом размере
+                -- обводка толщиной 3 полностью перекрывала белый бокс (чёрные боксы).
+                local boxInset = 2
+                if esp.lastBoxX ~= boxX or esp.lastBoxY ~= boxY
+                    or esp.lastBoxW ~= boxWidth or esp.lastBoxH ~= boxHeight then
+                    esp.lastBoxX, esp.lastBoxY = boxX, boxY
+                    esp.lastBoxW, esp.lastBoxH = boxWidth, boxHeight
+                    esp.boxOutline.Size = Vector2.new(boxWidth, boxHeight)
+                    esp.boxOutline.Position = Vector2.new(boxX, boxY)
+                    esp.box.Size = Vector2.new(math.max(2, boxWidth - boxInset * 2), math.max(2, boxHeight - boxInset * 2))
+                    esp.box.Position = Vector2.new(boxX + boxInset, boxY + boxInset)
+                end
+                if not esp.boxOn then
+                    esp.box.Color = ESP_SETTINGS.BoxColor
+                    esp.boxOutline.Color = ESP_SETTINGS.BoxOutlineColor
+                    esp.box.Visible = true
+                    esp.boxOutline.Visible = true
+                    esp.boxOn = true
                 end
             else
-                for _, drawing in pairs(esp) do
-                    drawing.Visible = false
+                if esp.boxOn then
+                    esp.box.Visible = false
+                    esp.boxOutline.Visible = false
+                    esp.boxOn = false
                 end
-                for _, lineData in ipairs(esp["skeletonlines"]) do
-                    local skeletonLine = lineData[1]
-                    skeletonLine:Remove()
+                ensureCornerLines(esp)
+                local boxLines = esp.boxLines
+                if esp.lastCornerX ~= boxX or esp.lastCornerY ~= boxY
+                    or esp.lastCornerW ~= boxWidth or esp.lastCornerH ~= boxHeight then
+                    esp.lastCornerX, esp.lastCornerY = boxX, boxY
+                    esp.lastCornerW, esp.lastCornerH = boxWidth, boxHeight
+                    local lineW = boxWidth / 5
+                    local lineH = boxHeight / 6
+                    local lineT = 1
+                    -- top left
+                    boxLines[1].From = Vector2.new(boxX - lineT, boxY - lineT)
+                    boxLines[1].To = Vector2.new(boxX + lineW, boxY - lineT)
+                    boxLines[2].From = Vector2.new(boxX - lineT, boxY - lineT)
+                    boxLines[2].To = Vector2.new(boxX - lineT, boxY + lineH)
+                    -- top right
+                    boxLines[3].From = Vector2.new(boxX + boxWidth - lineW, boxY - lineT)
+                    boxLines[3].To = Vector2.new(boxX + boxWidth + lineT, boxY - lineT)
+                    boxLines[4].From = Vector2.new(boxX + boxWidth + lineT, boxY - lineT)
+                    boxLines[4].To = Vector2.new(boxX + boxWidth + lineT, boxY + lineH)
+                    -- bottom left
+                    boxLines[5].From = Vector2.new(boxX - lineT, boxY + boxHeight - lineH)
+                    boxLines[5].To = Vector2.new(boxX - lineT, boxY + boxHeight + lineT)
+                    boxLines[6].From = Vector2.new(boxX - lineT, boxY + boxHeight + lineT)
+                    boxLines[6].To = Vector2.new(boxX + lineW, boxY + boxHeight + lineT)
+                    -- bottom right
+                    boxLines[7].From = Vector2.new(boxX + boxWidth - lineW, boxY + boxHeight + lineT)
+                    boxLines[7].To = Vector2.new(boxX + boxWidth + lineT, boxY + boxHeight + lineT)
+                    boxLines[8].From = Vector2.new(boxX + boxWidth + lineT, boxY + boxHeight - lineH)
+                    boxLines[8].To = Vector2.new(boxX + boxWidth + lineT, boxY + boxHeight + lineT)
+                    -- inline
+                    boxLines[9].From = Vector2.new(boxX, boxY)
+                    boxLines[9].To = Vector2.new(boxX, boxY + lineH)
+                    boxLines[10].From = Vector2.new(boxX, boxY)
+                    boxLines[10].To = Vector2.new(boxX + lineW, boxY)
+                    boxLines[11].From = Vector2.new(boxX + boxWidth - lineW, boxY)
+                    boxLines[11].To = Vector2.new(boxX + boxWidth, boxY)
+                    boxLines[12].From = Vector2.new(boxX + boxWidth, boxY)
+                    boxLines[12].To = Vector2.new(boxX + boxWidth, boxY + lineH)
+                    boxLines[13].From = Vector2.new(boxX, boxY + boxHeight - lineH)
+                    boxLines[13].To = Vector2.new(boxX, boxY + boxHeight)
+                    boxLines[14].From = Vector2.new(boxX, boxY + boxHeight)
+                    boxLines[14].To = Vector2.new(boxX + lineW, boxY + boxHeight)
+                    boxLines[15].From = Vector2.new(boxX + boxWidth - lineW, boxY + boxHeight)
+                    boxLines[15].To = Vector2.new(boxX + boxWidth, boxY + boxHeight)
+                    boxLines[16].From = Vector2.new(boxX + boxWidth, boxY + boxHeight)
+                    boxLines[16].To = Vector2.new(boxX + boxWidth, boxY + boxHeight - lineH)
                 end
-                esp["skeletonlines"] = {}
-                for _, line in ipairs(esp.boxLines) do
-                    line:Remove()
+                if not esp.cornerOn then
+                    for i = 1, #boxLines do
+                        boxLines[i].Visible = true
+                    end
+                    esp.cornerOn = true
                 end
-                esp.boxLines = {}
             end
         else
-            for _, drawing in pairs(esp) do
-                drawing.Visible = false
+            if esp.boxOn then
+                esp.box.Visible = false
+                esp.boxOutline.Visible = false
+                esp.boxOn = false
             end
-            for _, lineData in ipairs(esp["skeletonlines"]) do
+            if esp.cornerOn then
+                for i = 1, #esp.boxLines do
+                    esp.boxLines[i].Visible = false
+                end
+                esp.cornerOn = false
+            end
+        end
+
+        if showHealth and humanoid then
+            local maxHealth = humanoid.MaxHealth
+            local healthPercentage = maxHealth > 0 and math.clamp(humanoid.Health / maxHealth, 0, 1) or 0
+            local healthPctInt = math.floor(healthPercentage * 100 + 0.5)
+            if not esp.healthOn or esp.healthPctInt ~= healthPctInt
+                or esp.healthBoxX ~= boxX or esp.healthBoxY ~= boxY or esp.healthBoxH ~= boxHeight then
+                esp.healthBoxX, esp.healthBoxY, esp.healthBoxH = boxX, boxY, boxHeight
+                esp.healthPctInt = healthPctInt
+                esp.healthOutline.From = Vector2.new(boxX - 6, boxY + boxHeight)
+                esp.healthOutline.To = Vector2.new(boxX - 6, boxY)
+                esp.health.From = Vector2.new(boxX - 5, boxY + boxHeight)
+                esp.health.To = Vector2.new(boxX - 5, boxY + boxHeight - healthPercentage * boxHeight)
+                esp.health.Color = ESP_SETTINGS.HealthLowColor:Lerp(ESP_SETTINGS.HealthHighColor, healthPercentage)
+                if not esp.healthOn then
+                    esp.healthOutline.Visible = true
+                    esp.health.Visible = true
+                    esp.healthOn = true
+                end
+            end
+        elseif esp.healthOn then
+            esp.healthOutline.Visible = false
+            esp.health.Visible = false
+            esp.healthOn = false
+        end
+
+        if showDistance then
+            local dx = cameraPosition.X - rootPos.X
+            local dy = cameraPosition.Y - rootPos.Y
+            local dz = cameraPosition.Z - rootPos.Z
+            local distance = math.sqrt(dx * dx + dy * dy + dz * dz)
+            local distanceTenth = math.floor(distance * 10 + 0.5)
+            local distanceX = boxX + boxWidth / 2
+            local distanceY = boxY + boxHeight + 5
+            if not esp.distanceOn then
+                esp.distance.Text = string.format("%.1f studs", distanceTenth / 10)
+                esp.distance.Position = Vector2.new(distanceX, distanceY)
+                esp.distance.Visible = true
+                esp.distanceOn = true
+                esp.distanceTenth = distanceTenth
+                esp.distancePosX, esp.distancePosY = distanceX, distanceY
+            else
+                if esp.distanceTenth ~= distanceTenth then
+                    esp.distanceTenth = distanceTenth
+                    esp.distance.Text = string.format("%.1f studs", distanceTenth / 10)
+                end
+                if esp.distancePosX ~= distanceX or esp.distancePosY ~= distanceY then
+                    esp.distancePosX, esp.distancePosY = distanceX, distanceY
+                    esp.distance.Position = Vector2.new(distanceX, distanceY)
+                end
+            end
+        elseif esp.distanceOn then
+            esp.distance.Visible = false
+            esp.distanceOn = false
+        end
+
+        if showSkeletons then
+            ensureSkeletonLines(esp, character)
+            for i = 1, #esp.skeletonLines do
+                local lineData = esp.skeletonLines[i]
                 local skeletonLine = lineData[1]
-                skeletonLine:Remove()
+                local parentPart = lineData[2]
+                local childPart = lineData[3]
+                if parentPart and parentPart.Parent and childPart and childPart.Parent then
+                    local parentPosition = camera:WorldToViewportPoint(parentPart.Position)
+                    local childPosition = camera:WorldToViewportPoint(childPart.Position)
+                    skeletonLine.From = Vector2.new(parentPosition.X, parentPosition.Y)
+                    skeletonLine.To = Vector2.new(childPosition.X, childPosition.Y)
+                    if not skeletonLine.Visible then
+                        skeletonLine.Visible = true
+                    end
+                elseif skeletonLine.Visible then
+                    skeletonLine.Visible = false
+                end
             end
-            esp["skeletonlines"] = {}
-            for _, line in ipairs(esp.boxLines) do
-                line:Remove()
+            esp.skeletonOn = true
+        elseif esp.skeletonOn then
+            for i = 1, #esp.skeletonLines do
+                esp.skeletonLines[i][1].Visible = false
             end
-            esp.boxLines = {}
+            esp.skeletonOn = false
+        end
+
+        if showTracer then
+            local hideTracer = teamCheck and isPlayer and isPlayerSameTeam(target, localPlayer)
+            if hideTracer then
+                if esp.tracerOn then
+                    esp.tracer.Visible = false
+                    esp.tracerOn = false
+                end
+            else
+                local tracerY
+                local tracerPosition = ESP_SETTINGS.TracerPosition
+                if tracerPosition == "Top" then
+                    tracerY = 0
+                elseif tracerPosition == "Middle" then
+                    tracerY = viewportSize.Y / 2
+                else
+                    tracerY = viewportSize.Y
+                end
+                local fromX, fromY = viewportSize.X / 2, tracerY
+                local toX, toY = screenPoint.X, screenPoint.Y
+                if not esp.tracerOn then
+                    esp.tracer.Color = ESP_SETTINGS.TracerColor
+                    esp.tracer.Thickness = ESP_SETTINGS.TracerThickness
+                    esp.tracer.From = Vector2.new(fromX, fromY)
+                    esp.tracer.To = Vector2.new(toX, toY)
+                    esp.tracerFX, esp.tracerFY = fromX, fromY
+                    esp.tracerTX, esp.tracerTY = toX, toY
+                    esp.tracer.Visible = true
+                    esp.tracerOn = true
+                elseif esp.tracerFX ~= fromX or esp.tracerFY ~= fromY
+                    or esp.tracerTX ~= toX or esp.tracerTY ~= toY then
+                    esp.tracer.From = Vector2.new(fromX, fromY)
+                    esp.tracer.To = Vector2.new(toX, toY)
+                    esp.tracerFX, esp.tracerFY = fromX, fromY
+                    esp.tracerTX, esp.tracerTY = toX, toY
+                end
+            end
+        elseif esp.tracerOn then
+            esp.tracer.Visible = false
+            esp.tracerOn = false
+        end
         end
     end
 end
@@ -396,13 +1677,57 @@ for _, player in ipairs(Players:GetPlayers()) do
 end
 
 Players.PlayerAdded:Connect(function(player)
-    if player ~= localPlayer then
+    if player ~= localPlayer and not cache[player] then
         createEsp(player)
     end
 end)
 
 Players.PlayerRemoving:Connect(function(player)
     removeEsp(player)
+end)
+
+--// Боты/НПС: модели в workspace с Humanoid, не привязанные к игрокам
+local function isNpcModel(model)
+    if not model or not model:IsA("Model") then return false end
+    if model == localPlayer.Character or model == resolvePlayerCharacter(localPlayer) then return false end
+    if Players:GetPlayerFromCharacter(model) then return false end
+    -- Кастомные тела игроков не должны считаться ботами.
+    if isCustomPlayerBody(model) then return false end
+    return getCharacterHumanoid(model) ~= nil
+end
+
+local function addNpcFromInstance(instance)
+    if instance:IsA("Model") then
+        if isNpcModel(instance) and not cache[instance] then
+            createEsp(instance)
+        end
+    elseif instance:IsA("Humanoid") then
+        local model = instance.Parent
+        while model and model ~= workspace and not model:IsA("Model") do
+            model = model.Parent
+        end
+        if model and model ~= workspace and isNpcModel(model) and not cache[model] then
+            createEsp(model)
+        end
+    end
+end
+
+forEachCharacterModel(workspace, function(model)
+    addNpcFromInstance(model)
+end)
+
+workspace.DescendantAdded:Connect(addNpcFromInstance)
+
+workspace.DescendantRemoving:Connect(function(instance)
+    if instance:IsA("Model") then
+        if cache[instance] then removeEsp(instance) end
+    elseif instance:IsA("Humanoid") then
+        local model = instance.Parent
+        while model and model ~= workspace and not model:IsA("Model") do
+            model = model.Parent
+        end
+        if model and cache[model] then removeEsp(model) end
+    end
 end)
 
 RunService.RenderStepped:Connect(updateEsp)
