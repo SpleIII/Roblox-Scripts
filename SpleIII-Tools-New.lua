@@ -153,11 +153,35 @@ local function getCharacterRoot(character)
         or character:FindFirstChild("RootPart")
         or character:FindFirstChild("Root")
         or character:FindFirstChild("Body")
-        or character.PrimaryPart
     if root and root:IsA("BasePart") then
         return root
     end
-    return nil
+    root = character.PrimaryPart
+    if root and root:IsA("BasePart") then
+        return root
+    end
+    -- Обход для кастомных ригов: ищем часть с именем корня, иначе самую крупную часть.
+    local bestPart, bestVolume = nil, -1
+    local scanned = 0
+    for _, descendant in ipairs(character:GetDescendants()) do
+        scanned = scanned + 1
+        if scanned > 300 then break end
+        if descendant:IsA("BasePart") then
+            local lowerName = string.lower(descendant.Name)
+            if string.find(lowerName, "root", 1, true)
+                or string.find(lowerName, "hip", 1, true)
+                or string.find(lowerName, "torso", 1, true)
+                or string.find(lowerName, "body", 1, true) then
+                return descendant
+            end
+            local volume = descendant.Size.X * descendant.Size.Y * descendant.Size.Z
+            if volume > bestVolume then
+                bestVolume = volume
+                bestPart = descendant
+            end
+        end
+    end
+    return bestPart
 end
 
 local function getCharacterHead(character)
@@ -166,7 +190,25 @@ local function getCharacterHead(character)
     if head and head:IsA("BasePart") then
         return head
     end
-    return nil
+    -- Обход для кастомных ригов: часть с "head" в имени, иначе самая верхняя часть.
+    local bestPart, bestY = nil, -math.huge
+    local scanned = 0
+    for _, descendant in ipairs(character:GetDescendants()) do
+        scanned = scanned + 1
+        if scanned > 300 then break end
+        if descendant:IsA("BasePart") then
+            local lowerName = string.lower(descendant.Name)
+            if string.find(lowerName, "head", 1, true) then
+                return descendant
+            end
+            local y = descendant.Position.Y
+            if y > bestY then
+                bestY = y
+                bestPart = descendant
+            end
+        end
+    end
+    return bestPart
 end
 
 local function isUsableCharacter(character)
@@ -372,11 +414,16 @@ local function inspectCustomBodyModel(model)
     if directPlayer then
         if directPlayer.Parent == customBodyPlayers then
             local existing = customBodyCache[directPlayer]
+            -- Явная привязка (атрибут/ObjectValue) считается сильной, network owner — слабой:
+            -- иначе рэгдолл/пет/клон игрока мог занять место его настоящего персонажа.
+            local newStrong = linked ~= nil
             if existing ~= model then
                 local oldHum = existing and getCharacterHumanoid(existing)
-                if not existing or not existing.Parent or not customBodyStrong[directPlayer]
-                    or (oldHum and oldHum.Health <= 0) then
-                    setCustomBodyForPlayer(directPlayer, model, true)
+                local existingAlive = existing and existing.Parent
+                    and customBodyStrong[directPlayer]
+                    and not (oldHum and oldHum.Health <= 0)
+                if not existingAlive or (newStrong and not customBodyStrong[directPlayer]) then
+                    setCustomBodyForPlayer(directPlayer, model, newStrong)
                 end
             end
         else
@@ -397,9 +444,11 @@ local function inspectCustomBodyModel(model)
         local existing = customBodyCache[bestPlayer]
         if existing ~= model then
             local oldHum = existing and getCharacterHumanoid(existing)
-            if not existing or not existing.Parent or not customBodyStrong[bestPlayer]
-                or (oldHum and oldHum.Health <= 0) then
-                setCustomBodyForPlayer(bestPlayer, model, false)
+            local existingAlive = existing and existing.Parent
+                and customBodyStrong[bestPlayer]
+                and not (oldHum and oldHum.Health <= 0)
+            if not existingAlive then
+                setCustomBodyForPlayer(bestPlayer, model, true)
             end
         end
     end
@@ -601,9 +650,9 @@ local function resolvePlayerCharacter(player)
     if not player then return nil end
     refreshCustomBodies(false)
     local customBody = customBodyCache[player]
-    if customBody and customBody.Parent and customBodyStrong[player] then
-        if isUsableCharacter(customBody) then
-            return customBody
+    if customBody and (not customBody.Parent or not isUsableCharacter(customBody)) then
+        if customBody.Parent then
+            scheduleCustomBodyRetry(customBody)
         end
         clearCustomBodyForPlayer(player)
         customBody = nil
@@ -611,21 +660,22 @@ local function resolvePlayerCharacter(player)
 
     local character = player.Character
     local usableStandard = isUsableCharacter(character)
-    if customBody and customBody ~= character and customBody.Parent and isUsableCharacter(customBody) then
-        if usableStandard then
+    if usableStandard then
+        -- Настоящий персонаж из Player.Character всегда приоритетнее кастомного тела:
+        -- раньше «сильная» привязка по network owner могла подменить игрока
+        -- рэгдоллом/петом/клоном, и ESP рисовался не на игроке.
+        if customBody and customBody ~= character and isUsableCharacter(customBody) then
             local standardHumanoid = getCharacterHumanoid(character)
             local customHumanoid = getCharacterHumanoid(customBody)
             if standardHumanoid and customHumanoid
                 and standardHumanoid.Health <= 0 and customHumanoid.Health > 0 then
                 return customBody
             end
-            return character
         end
-        return customBody
+        return character
     end
-    if usableStandard then return character end
-    if customBody and (not customBody.Parent or not isUsableCharacter(customBody)) then
-        clearCustomBodyForPlayer(player)
+    if customBody and customBody ~= character and customBody.Parent and isUsableCharacter(customBody) then
+        return customBody
     end
     return character
 end
@@ -637,7 +687,7 @@ local function createESPManager()
     local Players = game:GetService("Players")
     local RunService = game:GetService("RunService")
     local localPlayer = Players.LocalPlayer
-    local camera = workspace.CurrentCamera
+    -- camera берём каждый кадр в updateEsp: некоторые игры подменяют CurrentCamera.
     local cache = {}
 
     local skeletonBoneAliases = {
@@ -676,6 +726,7 @@ local function createESPManager()
         ChamsHidden = false,
         ChamsHiddenColor = Color3.fromRGB(0, 170, 255),
         ChamsTransparency = 0.5,
+        InstanceESP = false,
         Enabled = false,
         ShowBox = false,
         BoxType = "2D",
@@ -763,6 +814,242 @@ local function createESPManager()
 
         cache[target] = esp
     end
+
+        local function createInstanceEspObjects(esp, rootPart)
+            if esp.bb then return esp.bb end
+            local ok, gui = pcall(function()
+                local bb = Instance.new("BillboardGui")
+                bb.Name = "SpleIII_WH"
+                bb.AlwaysOnTop = true
+                bb.ResetOnSpawn = false
+                bb.LightInfluence = 0
+                bb.ClipsDescendants = false
+                bb.Enabled = false
+                bb.Size = UDim2.new(0, 60, 0, 90)
+                bb.StudsOffsetWorldSpace = Vector3.new(0, 0.3, 0)
+
+                local outline = Instance.new("Frame")
+                outline.Name = "Outline"
+                outline.BackgroundTransparency = 1
+                outline.Size = UDim2.new(1, 0, 1, 0)
+                outline.Position = UDim2.new(0, 0, 0, 0)
+                outline.BorderSizePixel = 0
+                outline.ZIndex = 1
+                local stroke = Instance.new("UIStroke")
+                stroke.Color = ESP_SETTINGS.BoxColor
+                stroke.Thickness = 1.5
+                stroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+                stroke.Parent = outline
+
+                local nameLabel = Instance.new("TextLabel")
+                nameLabel.Name = "Name"
+                nameLabel.BackgroundTransparency = 1
+                nameLabel.AnchorPoint = Vector2.new(0.5, 1)
+                nameLabel.Position = UDim2.new(0.5, 0, 0, -2)
+                nameLabel.Size = UDim2.new(1, 120, 0, 16)
+                nameLabel.Font = Enum.Font.SourceSansSemibold
+                nameLabel.TextSize = 14
+                nameLabel.TextColor3 = ESP_SETTINGS.NameColor
+                nameLabel.TextStrokeTransparency = 0
+                nameLabel.TextStrokeColor3 = Color3.new(0, 0, 0)
+                nameLabel.Text = ""
+                nameLabel.Visible = false
+                nameLabel.ZIndex = 3
+
+                local distLabel = Instance.new("TextLabel")
+                distLabel.Name = "Distance"
+                distLabel.BackgroundTransparency = 1
+                distLabel.AnchorPoint = Vector2.new(0.5, 0)
+                distLabel.Position = UDim2.new(0.5, 0, 1, 2)
+                distLabel.Size = UDim2.new(1, 120, 0, 14)
+                distLabel.Font = Enum.Font.SourceSans
+                distLabel.TextSize = 12
+                distLabel.TextColor3 = Color3.new(1, 1, 1)
+                distLabel.TextStrokeTransparency = 0
+                distLabel.TextStrokeColor3 = Color3.new(0, 0, 0)
+                distLabel.Text = ""
+                distLabel.Visible = false
+                distLabel.ZIndex = 3
+
+                local healthBg = Instance.new("Frame")
+                healthBg.Name = "HealthBg"
+                healthBg.BackgroundColor3 = Color3.new(0, 0, 0)
+                healthBg.BorderSizePixel = 0
+                healthBg.AnchorPoint = Vector2.new(1, 0)
+                healthBg.Position = UDim2.new(0, -4, 0, 0)
+                healthBg.Size = UDim2.new(0, 4, 1, 0)
+                healthBg.Visible = false
+                healthBg.ZIndex = 2
+
+                local healthFill = Instance.new("Frame")
+                healthFill.Name = "HealthFill"
+                healthFill.BackgroundColor3 = ESP_SETTINGS.HealthHighColor
+                healthFill.BorderSizePixel = 0
+                healthFill.AnchorPoint = Vector2.new(0, 1)
+                healthFill.Position = UDim2.new(0, 0, 1, 0)
+                healthFill.Size = UDim2.new(1, 0, 1, 0)
+                healthFill.ZIndex = 3
+                healthFill.Parent = healthBg
+
+                outline.Parent = bb
+                nameLabel.Parent = bb
+                distLabel.Parent = bb
+                healthBg.Parent = bb
+                return bb
+            end)
+            if not ok or not gui then return nil end
+            local parented = false
+            pcall(function()
+                gui.Parent = game:GetService("CoreGui")
+                parented = gui.Parent ~= nil
+            end)
+            if not parented then
+                pcall(function()
+                    local playerGui = localPlayer:FindFirstChildOfClass("PlayerGui")
+                    if playerGui then
+                        gui.Parent = playerGui
+                        parented = gui.Parent ~= nil
+                    end
+                end)
+            end
+            if not parented and rootPart then
+                pcall(function()
+                    gui.Parent = rootPart
+                end)
+            end
+            esp.bb = gui
+            esp.bbOutline = gui:FindFirstChild("Outline")
+            esp.bbStroke = esp.bbOutline and esp.bbOutline:FindFirstChildOfClass("UIStroke")
+            esp.bbNameLabel = gui:FindFirstChild("Name")
+            esp.bbDistLabel = gui:FindFirstChild("Distance")
+            esp.bbHealthBg = gui:FindFirstChild("HealthBg")
+            esp.bbHealthFill = esp.bbHealthBg and esp.bbHealthBg:FindFirstChild("HealthFill")
+            esp.bbOn = false
+            esp.bbAdornee = nil
+            esp.bbW = 0
+            esp.bbH = 0
+            esp.bbNameText = nil
+            esp.bbDistText = nil
+            esp.bbHealthPct = nil
+            esp.bbOutlineVisible = nil
+            return gui
+        end
+
+        local function updateInstanceEsp(esp, rootPart, humanoid, target, isPlayer, cameraPosition,
+            pixelsPerStudAtUnit, showBox, showName, showHealth, showDistance)
+            local bb = esp.bb or createInstanceEspObjects(esp, rootPart)
+            if not bb then return end
+            if not bb.Parent then
+                local reparented = false
+                pcall(function()
+                    bb.Parent = game:GetService("CoreGui")
+                    reparented = bb.Parent ~= nil
+                end)
+                if not reparented then
+                    pcall(function() bb.Parent = rootPart end)
+                end
+            end
+            if esp.bbAdornee ~= rootPart then
+                esp.bbAdornee = rootPart
+                pcall(function() bb.Adornee = rootPart end)
+            end
+            if not esp.bbOn then
+                esp.bbOn = true
+                pcall(function() bb.Enabled = true end)
+            end
+
+            local rootPos = rootPart.Position
+            local dx = cameraPosition.X - rootPos.X
+            local dy = cameraPosition.Y - rootPos.Y
+            local dz = cameraPosition.Z - rootPos.Z
+            local distance = math.sqrt(dx * dx + dy * dy + dz * dz)
+            local pixelsPerStud = pixelsPerStudAtUnit / math.max(distance, 0.5)
+            local width = math.clamp(math.floor(5.04 * pixelsPerStud), 12, 520)
+            local height = math.clamp(math.floor(5.32 * pixelsPerStud), 14, 560)
+            if esp.bbW ~= width or esp.bbH ~= height then
+                esp.bbW, esp.bbH = width, height
+                pcall(function()
+                    bb.Size = UDim2.new(0, width, 0, height)
+                end)
+            end
+
+            local outline = esp.bbOutline
+            if outline then
+                if esp.bbOutlineVisible ~= showBox then
+                    esp.bbOutlineVisible = showBox
+                    pcall(function()
+                        outline.Visible = showBox
+                    end)
+                end
+            end
+
+            local nameLabel = esp.bbNameLabel
+            if nameLabel then
+                local displayName = nil
+                if showName then
+                    displayName = target.Name
+                    if not isPlayer and humanoid then
+                        local humanoidName = humanoid.DisplayName
+                        if humanoidName and humanoidName ~= "" and humanoidName ~= "Humanoid" then
+                            displayName = humanoidName
+                        end
+                    end
+                    displayName = string.lower(displayName)
+                end
+                if esp.bbNameText ~= displayName then
+                    esp.bbNameText = displayName
+                    pcall(function()
+                        nameLabel.Visible = displayName ~= nil
+                        nameLabel.Text = displayName or ""
+                    end)
+                end
+            end
+
+            local distLabel = esp.bbDistLabel
+            if distLabel then
+                local distText = nil
+                if showDistance then
+                    local distanceTenth = math.floor(distance * 10 + 0.5)
+                    distText = string.format("%.1f studs", distanceTenth / 10)
+                end
+                if esp.bbDistText ~= distText then
+                    esp.bbDistText = distText
+                    pcall(function()
+                        distLabel.Visible = distText ~= nil
+                        distLabel.Text = distText or ""
+                    end)
+                end
+            end
+
+            local healthBg = esp.bbHealthBg
+            if healthBg then
+                local pct = nil
+                if showHealth and humanoid then
+                    local maxHealth = humanoid.MaxHealth
+                    pct = maxHealth > 0 and math.clamp(humanoid.Health / maxHealth, 0, 1) or 0
+                end
+                local pctKey = pct and math.floor(pct * 100 + 0.5) or -1
+                if esp.bbHealthPct ~= pctKey then
+                    esp.bbHealthPct = pctKey
+                    pcall(function()
+                        healthBg.Visible = pct ~= nil
+                        if pct then
+                            esp.bbHealthFill.Size = UDim2.new(1, 0, pct, 0)
+                            esp.bbHealthFill.BackgroundColor3 = ESP_SETTINGS.HealthLowColor:Lerp(ESP_SETTINGS.HealthHighColor, pct)
+                        end
+                    end)
+                end
+            end
+        end
+
+        local function hideInstanceEsp(esp)
+            if esp.bb and esp.bbOn then
+                esp.bbOn = false
+                pcall(function()
+                    esp.bb.Enabled = false
+                end)
+            end
+        end
 
     local function hideChams(esp)
         if esp.chams and esp.chamsOn then
@@ -902,6 +1189,7 @@ local function createESPManager()
 
     local function hideAll(esp)
         hideDrawings(esp)
+        hideInstanceEsp(esp)
         hideChams(esp)
     end
 
@@ -933,6 +1221,14 @@ local function createESPManager()
         if esp.chams then
             safeRemove(esp.chams)
             esp.chams = nil
+        end
+
+        if esp.bb then
+            pcall(function()
+                esp.bb:Destroy()
+            end)
+            esp.bb = nil
+            esp.bbOn = false
         end
 
         cache[target] = nil
@@ -1106,6 +1402,9 @@ local function createESPManager()
         end
         espWasEnabled = true
 
+        local camera = workspace.CurrentCamera
+        if not camera then return end
+
         local showName = ESP_SETTINGS.ShowName
         local showBox = ESP_SETTINGS.ShowBox
         local boxType = ESP_SETTINGS.BoxType
@@ -1142,7 +1441,12 @@ local function createESPManager()
 
         for target, esp in pairs(cache) do
             local isPlayer = esp.isPlayer
-            local character = isPlayer and resolvePlayerCharacter(target) or target
+            local character
+            if isPlayer then
+                character = resolvePlayerCharacter(target)
+            else
+                character = target
+            end
             local allowed = character ~= nil
             if allowed and not isPlayer and ignoreBots then
                 allowed = false
@@ -1161,7 +1465,7 @@ local function createESPManager()
             end
 
             local rootPart, head, humanoid = getCharacterParts(esp, character)
-            if not (rootPart and head and humanoid) then
+            if not (rootPart and head) then
                 hideAll(esp)
                 continue
             end
@@ -1199,6 +1503,7 @@ local function createESPManager()
                 -- Цель за стеной: рисунки ESP скрываем, но чамсы обрабатываем отдельно,
                 -- чтобы видимая часть тела оставалась подсвеченной.
                 hideDrawings(esp)
+                hideInstanceEsp(esp)
                 applyTargetChams(esp, character, showChamsVisible, showChamsHidden, fullyHidden, wallBlocked,
                     chamsVisibleColor, chamsHiddenColor, chamsTransparency)
                 continue
@@ -1206,6 +1511,14 @@ local function createESPManager()
 
             applyTargetChams(esp, character, showChamsVisible, showChamsHidden, fullyHidden, wallBlocked,
                 chamsVisibleColor, chamsHiddenColor, chamsTransparency)
+            if ESP_SETTINGS.InstanceESP then
+                -- Обход №2: ESP через BillboardGui на самом персонаже (AlwaysOnTop).
+                -- Не зависит от Drawing/WorldToViewportPoint и виден через стены.
+                hideDrawings(esp)
+                updateInstanceEsp(esp, rootPart, humanoid, target, isPlayer, cameraPosition,
+                    pixelsPerStudAtUnit, showBox, showName, showHealth, showDistance)
+            else
+            if esp.bbOn then hideInstanceEsp(esp) end
             esp.visible = true
 
             -- Размер бокса считаем через перспективу: 1 WorldToViewportPoint вместо 3.
@@ -1221,7 +1534,7 @@ local function createESPManager()
 
             if showName then
                 local displayName = target.Name
-                if not isPlayer then
+                if not isPlayer and humanoid then
                     local humanoidName = humanoid.DisplayName
                     if humanoidName and humanoidName ~= "" and humanoidName ~= "Humanoid" then
                         displayName = humanoidName
@@ -1354,7 +1667,7 @@ local function createESPManager()
                 end
             end
 
-            if showHealth then
+            if showHealth and humanoid then
                 local maxHealth = humanoid.MaxHealth
                 local healthPercentage = maxHealth > 0 and math.clamp(humanoid.Health / maxHealth, 0, 1) or 0
                 local healthPctInt = math.floor(healthPercentage * 100 + 0.5)
@@ -1475,6 +1788,7 @@ local function createESPManager()
             elseif esp.tracerOn then
                 esp.tracer.Visible = false
                 esp.tracerOn = false
+            end
             end
         end
     end
@@ -1606,6 +1920,11 @@ end)
 WallHackChannel:Toggle("Скелет", false, function(state)
     local esp = initializeESP()
     esp.ShowSkeletons = state
+end)
+
+WallHackChannel:Toggle("Обход №2: ESP объектами", false, function(state)
+    local esp = initializeESP()
+    esp.InstanceESP = state
 end)
 
 WallHackChannel:Toggle("Чамсы", false, function(state)
@@ -2469,7 +2788,7 @@ local function aimCameraAt(camera, targetPosition)
 
     if (targetPosition - cameraPosition).Magnitude > 0.01 then
         local targetCFrame = CFrame.lookAt(cameraPosition, targetPosition)
-        camera.CFrame = camera.CFrame:Lerp(targetCFrame, aimbotSmoothing)
+        camera.CFrame = camera.CFrame:Lerp(targetCFrame, math.clamp(aimbotSmoothing, 0.05, 1))
     end
 end
 
@@ -2575,9 +2894,9 @@ local function updateMouseAim(camera, targetPosition)
         return
     end
 
-    -- Плавное доведение: за кадр проходим только часть ошибки и ограничиваем шаг.
-    local damping = 0.35
-    local fraction = math.clamp(aimbotMouseGain * damping, 0.03, 0.45)
+    -- Плавное доведение: за кадр проходим только часть ошибки (зависит от сглаживания)
+    -- и ограничиваем шаг, чтобы мышь не кидало.
+    local fraction = math.clamp(aimbotMouseGain * aimbotSmoothing, 0.01, 0.45)
     local maxStep = math.max(viewport.X, viewport.Y) * 0.02
     if not aimbotMouseCalibrated then
         maxStep = math.min(maxStep, 4)
@@ -2917,6 +3236,10 @@ end)
 
 AimBotChannel:Slider("FOV", 0, 360, 120, function(fovrange)
     fov = fovrange
+end)
+
+AimBotChannel:Slider("Сглаживание (0 — резко, 100 — плавно)", 0, 100, 70, function(value)
+    aimbotSmoothing = math.clamp(1 - (value / 100), 0.05, 1)
 end)
 
 AimBotChannel:Slider("Макс. дистанция (0 = без лимита)", 0, 2000, 0, function(maxDistance)
