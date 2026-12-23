@@ -1587,6 +1587,38 @@ local function createESPManager()
 
     local espWasEnabled = false
 
+    local function isPointInsideViewport(viewportSize, point)
+        return point.Z > 0.15
+            and point.X >= 0 and point.X <= viewportSize.X
+            and point.Y >= 0 and point.Y <= viewportSize.Y
+    end
+
+    -- Возвращает экранную точку-якорь для ESP/чамсов или nil, если персонаж
+    -- вне экрана (за камерой / вне FOV). Проверяем корень, голову и центр тела:
+    -- если видна хотя бы одна из этих точек — рендерим, иначе полностью скрываем.
+    local function getCharacterScreenPoint(camera, viewportSize, rootPart, head)
+        local rootPos = rootPart.Position
+        local rootPoint, rootOnScreen = camera:WorldToViewportPoint(rootPos)
+        if rootOnScreen and isPointInsideViewport(viewportSize, rootPoint) then
+            return rootPoint
+        end
+        if not head then return nil end
+        local headPos = head.Position
+        local headPoint, headOnScreen = camera:WorldToViewportPoint(headPos)
+        if headOnScreen and isPointInsideViewport(viewportSize, headPoint) then
+            if rootPoint.Z > 0.15 then return rootPoint end
+            return headPoint
+        end
+        if (headPos - rootPos).Magnitude > 0.05 then
+            local midPoint, midOnScreen = camera:WorldToViewportPoint((rootPos + headPos) * 0.5)
+            if midOnScreen and isPointInsideViewport(viewportSize, midPoint) then
+                if rootPoint.Z > 0.15 then return rootPoint end
+                return midPoint
+            end
+        end
+        return nil
+    end
+
     local function updateEsp()
         -- ESP выключен: прячем рисунки один раз при переходе и выходим,
         -- чтобы не крутить цикл по всем целям каждый кадр.
@@ -1671,18 +1703,16 @@ local function createESPManager()
 
             local rootPos = rootPart.Position
 
-            -- Сначала отсекаем всё, что вне экрана: это дешёвая проверка.
-            -- Раньше проверка стен и isCharacterFullyHidden (до 12 рейкастов на цель)
-            -- выполнялись ДО неё, поэтому даже при взгляде в пол, когда все цели
-            -- за экраном/за полом, каждый кадр шли рейкасты по всем целям.
-            local screenPoint = camera:WorldToViewportPoint(rootPos)
-            local depth = screenPoint.Z
-            if depth <= 0.15
-                or screenPoint.X < -160 or screenPoint.X > viewportSize.X + 160
-                or screenPoint.Y < -160 or screenPoint.Y > viewportSize.Y + 160 then
+            -- Жёсткое отсечение: если корень, голова и центр тела не попадают
+            -- в экран (игрок за камерой или вне FOV), полностью скрываем чамсы,
+            -- боксы, текст, трейсеры и не тратим рейкасты/рендер Highlight.
+            local screenPoint = getCharacterScreenPoint(camera, viewportSize, rootPart, head)
+            if not screenPoint then
                 hideAll(esp)
                 continue
             end
+            local depth = screenPoint.Z
+            if depth < 0.05 then depth = 0.05 end
 
             local wallBlocked = false
             local fullyHidden = false
