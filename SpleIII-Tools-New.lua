@@ -2165,6 +2165,7 @@ local aimbotMode = "Toggle"
 local aimbotPriority = "fov" -- "fov", "distance", "health"
 local ignoreBots = false
 local aimbotWallCheck = false
+local aimbotKeepTarget = false
 local fov = 120
 local aimbotMaxDistance = 0 -- 0 = без ограничения дистанции
 local aimbotLoop = nil
@@ -2599,7 +2600,8 @@ ensureWeaponAimHooks = function()
         local camera = workspace.CurrentCamera
         if not camera then return nil end
         if aimbotActive and aimbotAimMode == "weapon"
-            and currentTarget and isValidTarget(currentTarget) and isTargetInFov(currentTarget, camera) then
+            and currentTarget and isValidTarget(currentTarget)
+            and (aimbotKeepTarget or isTargetInFov(currentTarget, camera)) then
             return currentTarget
         end
         local target = getClosest(camera.CFrame)
@@ -3186,15 +3188,21 @@ local function startAimbot()
                 aimbotAimMode = "weapon"
             end
 
-            -- Цель сбрасывается, если она умерла/вышла из FOV/скрылась за стеной.
-            if currentTarget and (not isValidTarget(currentTarget) or not isTargetInFov(currentTarget, camera)) then
+            -- Цель сбрасывается, если она умерла/скрылась за стеной.
+            -- С «Сохранять цель» не теряем её просто из-за выхода из FOV:
+            -- она держится до выключения/паузы аимбота или пока цель не станет невалидной.
+            if currentTarget and (not isValidTarget(currentTarget)
+                or (not aimbotKeepTarget and not isTargetInFov(currentTarget, camera))) then
                 clearTarget()
             end
 
             -- Периодически пересматриваем цель, чтобы не залипать на одном боте,
-            -- когда в FOV их много. Переключение — только если новая цель заметно лучше.
+            -- когда в FOV их много. С «Сохранять цель» не меняем цель, пока аимбот
+            -- активен; при выключении/паузе stopAimbot сбрасывает её сам.
             local now = os.clock()
-            if not currentTarget or now - aimbotLastTargetScan >= 0.05 then
+            local shouldScan = not currentTarget
+                or (not aimbotKeepTarget and now - aimbotLastTargetScan >= 0.05)
+            if shouldScan then
                 aimbotLastTargetScan = now
                 local bestTarget, bestScore = getClosest(camera.CFrame)
                 if not currentTarget then
@@ -3202,7 +3210,7 @@ local function startAimbot()
                     if currentTarget then
                         highlightTarget(currentTarget)
                     end
-                elseif bestTarget and bestTarget ~= currentTarget then
+                elseif not aimbotKeepTarget and bestTarget and bestTarget ~= currentTarget then
                     local currentScore = getAimTargetScore(currentTarget, camera, aimbotPriority)
                     if currentScore == math.huge or bestScore < currentScore * 0.85 then
                         clearTarget()
@@ -3405,6 +3413,14 @@ AimBotChannel:Toggle("Проверка стен", false, function(state)
     local character = getTargetCharacter(currentTarget)
     if character and isTargetBehindWall(character) then
         clearTarget()
+    end
+end)
+
+AimBotChannel:Toggle("Сохранять цель", false, function(state)
+    aimbotKeepTarget = state and true or false
+    -- При включении фиксируем текущую цель, при выключении возвращаем автопереключение.
+    if not aimbotKeepTarget then
+        aimbotLastTargetScan = 0
     end
 end)
 
