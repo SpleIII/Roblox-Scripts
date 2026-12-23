@@ -4,9 +4,6 @@ local win = DiscordLib:Window("SpleIII Tools")
 -- Вкладки (Сервера)
 local serv = win:Server("Функции", "")
 local Cheats = win:Server("Шутеры", "")
-local Rost = win:Server("Rost Alpha", "rbxthumb://type=GameIcon&w=150&h=150&id=13769775130")
-local MultiplierSimulatorX = win:Server("Multiplier X", "")
-local OneStatPointEveryClick = win:Server("+1 Stat", "")
 local Clicker = win:Server("Кликер", "")
 local World = win:Server("Мир", "")
 local Misc = win:Server("Прочее", "")
@@ -122,9 +119,1433 @@ local WallHackChannel = Cheats:Channel("WallHack")
 
 local wallhackESP = nil
 
+--// Поиск тела игрока для игр с кастомными моделями (Minecraft-стиль и т.п.).
+-- Иногда Player.Character пустой/служебный, а реальное тело — отдельная модель
+-- в workspace с Humanoid, другим именем корня и без стандартной связи с игроком.
+local customBodyPlayers = game:GetService("Players")
+local customBodyCache = {}
+local customBodyStrong = {}
+local customBodyOwners = {}
+local customBodyOrphans = {}
+local customBodyQueued = {}
+local customBodyQueue = {}
+local customBodyQueueHead = 1
+local customBodyQueueTail = 0
+local customBodyRetry = {}
+local customBodyLastPump = 0
+local customBodyLastCleanup = 0
+local customBodyScanQueue = {}
+local customBodyScanHead = 1
+local customBodyScanTail = 0
+local CUSTOM_BODY_PUMP_INTERVAL = 0.05
+local CUSTOM_BODY_CLEANUP_INTERVAL = 2
+
+local function getCharacterHumanoid(character)
+    if not character or not character:IsA("Model") then return nil end
+    return character:FindFirstChildOfClass("Humanoid")
+end
+
+local function getCharacterRoot(character)
+    if not character or not character:IsA("Model") then return nil end
+    local root = character:FindFirstChild("HumanoidRootPart")
+        or character:FindFirstChild("Torso")
+        or character:FindFirstChild("UpperTorso")
+        or character:FindFirstChild("RootPart")
+        or character:FindFirstChild("Root")
+        or character:FindFirstChild("Body")
+        or character.PrimaryPart
+    if root and root:IsA("BasePart") then
+        return root
+    end
+    return nil
+end
+
+local function getCharacterHead(character)
+    if not character or not character:IsA("Model") then return nil end
+    local head = character:FindFirstChild("Head") or character:FindFirstChild("head")
+    if head and head:IsA("BasePart") then
+        return head
+    end
+    return nil
+end
+
+local function isUsableCharacter(character)
+    return character
+        and character:IsA("Model")
+        and getCharacterHumanoid(character)
+        and getCharacterRoot(character)
+        and getCharacterHead(character)
+end
+
+local function getPlayerByValue(value)
+    if value == nil then return nil end
+    local text = tostring(value)
+    local player = customBodyPlayers:FindFirstChild(text)
+    if player and player:IsA("Player") then return player end
+    local userId = tonumber(text)
+    if userId then
+        for _, candidate in ipairs(customBodyPlayers:GetPlayers()) do
+            if candidate.UserId == userId then return candidate end
+        end
+    end
+    return nil
+end
+
+local function getLinkedPlayer(model)
+    local okAttrs, attrs = pcall(function()
+        return model:GetAttributes()
+    end)
+    if okAttrs and type(attrs) == "table" then
+        for _, attribute in ipairs({"Player", "Owner", "PlayerName", "OwnerName", "UserId", "User"}) do
+            local value = attrs[attribute]
+            if value ~= nil then
+                if typeof(value) == "Instance" and value:IsA("Player") then return value end
+                local player = getPlayerByValue(value)
+                if player then return player end
+            end
+        end
+    end
+
+    local visited = 0
+    local function scanValues(container, depth)
+        if depth > 2 then return nil end
+        for _, child in ipairs(container:GetChildren()) do
+            visited = visited + 1
+            if visited > 80 then return nil end
+            if child:IsA("ObjectValue") then
+                local value = child.Value
+                if typeof(value) == "Instance" and value:IsA("Player") then return value end
+            elseif child:IsA("StringValue") then
+                local childName = string.lower(child.Name)
+                if childName:find("owner") or childName:find("player") or childName:find("user") then
+                    local player = getPlayerByValue(child.Value)
+                    if player then return player end
+                end
+            elseif depth < 2 and (child:IsA("Folder") or child:IsA("Configuration") or child:IsA("Model")) then
+                local found = scanValues(child, depth + 1)
+                if found then return found end
+            end
+        end
+        return nil
+    end
+    local linked = scanValues(model, 0)
+    if linked then return linked end
+
+    for _, player in ipairs(customBodyPlayers:GetPlayers()) do
+        for _, child in ipairs(player:GetChildren()) do
+            if child:IsA("ObjectValue") and child.Value == model then
+                return player
+            end
+        end
+    end
+    return nil
+end
+
+local function getPartNetworkOwner(part)
+    if not part or not part:IsA("BasePart") then return nil end
+    local ok, owner = pcall(function()
+        return part:GetNetworkOwner()
+    end)
+    if ok and owner and owner:IsA("Player") then
+        return owner
+    end
+    return nil
+end
+
+-- Проверяем только корень/голову и пару деталей, а не GetDescendants каждый раз.
+local function getModelNetworkOwner(model)
+    if not model then return nil end
+    local owner = getPartNetworkOwner(getCharacterRoot(model))
+        or getPartNetworkOwner(getCharacterHead(model))
+        or getPartNetworkOwner(model.PrimaryPart)
+    if owner then return owner end
+    local scanned = 0
+    for _, child in ipairs(model:GetChildren()) do
+        if child:IsA("BasePart") then
+            owner = getPartNetworkOwner(child)
+            if owner then return owner end
+            scanned = scanned + 1
+            if scanned >= 3 then break end
+        end
+    end
+    return nil
+end
+
+local function matchesPlayerName(name, player)
+    return name ~= "" and (name == player.Name or name == player.DisplayName)
+end
+
+local function getBodyNameScore(model, humanoid, player)
+    if matchesPlayerName(model.Name, player) then return 2 end
+    if humanoid and matchesPlayerName(humanoid.DisplayName, player) then return 2 end
+    local ancestor = model.Parent
+    local depth = 0
+    while ancestor and ancestor ~= workspace and depth < 4 do
+        if matchesPlayerName(ancestor.Name, player) then return 2 end
+        ancestor = ancestor.Parent
+        depth = depth + 1
+    end
+    return 0
+end
+
+-- Обход только контейнеров и моделей с Humanoid (без перебора всех Part'ов).
+local function forEachCharacterModel(container, callback, depth)
+    depth = depth or 1
+    if depth > 6 then return end
+    for _, child in ipairs(container:GetChildren()) do
+        if child:IsA("Model") and not child:IsA("Player") then
+            if child:FindFirstChildOfClass("Humanoid") ~= nil then
+                callback(child)
+            else
+                forEachCharacterModel(child, callback, depth + 1)
+            end
+        elseif child:IsA("Folder") or child:IsA("Configuration") or child:IsA("Actor") then
+            forEachCharacterModel(child, callback, depth + 1)
+        end
+    end
+end
+
+local function clearCustomBodyForPlayer(player)
+    local old = customBodyCache[player]
+    if old and customBodyOwners[old] == player then
+        customBodyOwners[old] = nil
+    end
+    customBodyCache[player] = nil
+    customBodyStrong[player] = nil
+end
+
+local function setCustomBodyForPlayer(player, model, strong)
+    local old = customBodyCache[player]
+    if old and old ~= model and customBodyOwners[old] == player then
+        customBodyOwners[old] = nil
+    end
+    customBodyCache[player] = model
+    customBodyStrong[player] = strong and true or false
+    customBodyOwners[model] = player
+end
+
+local function enqueueCustomBodyModel(model)
+    if not model or not model:IsA("Model") or model:IsA("Player") then return end
+    if customBodyQueued[model] or customBodyOwners[model] then return end
+    customBodyQueued[model] = true
+    customBodyQueueTail = customBodyQueueTail + 1
+    customBodyQueue[customBodyQueueTail] = model
+end
+
+local function scheduleCustomBodyRetry(model)
+    local retry = customBodyRetry[model]
+    if retry then
+        if retry.tries >= 6 then
+            customBodyRetry[model] = nil
+            return
+        end
+        retry.tries = retry.tries + 1
+        retry.time = os.clock() + 0.25
+        return
+    end
+    local count = 0
+    for _ in pairs(customBodyRetry) do
+        count = count + 1
+        if count >= 128 then return end
+    end
+    customBodyRetry[model] = {time = os.clock() + 0.25, tries = 1}
+end
+
+local function inspectCustomBodyModel(model)
+    if not model or not model.Parent then return end
+    local localPlayer = customBodyPlayers.LocalPlayer
+    if localPlayer and model == localPlayer.Character then return end
+    if customBodyPlayers:GetPlayerFromCharacter(model) then return end
+    if not isUsableCharacter(model) then
+        if model:FindFirstChildOfClass("Humanoid") then
+            scheduleCustomBodyRetry(model)
+        end
+        return
+    end
+    customBodyRetry[model] = nil
+
+    if customBodyOwners[model] then return end
+
+    local linked = getLinkedPlayer(model)
+    local owner = getModelNetworkOwner(model)
+    local directPlayer = linked or owner
+    if directPlayer then
+        if directPlayer.Parent == customBodyPlayers then
+            local existing = customBodyCache[directPlayer]
+            if existing ~= model then
+                local oldHum = existing and getCharacterHumanoid(existing)
+                if not existing or not existing.Parent or not customBodyStrong[directPlayer]
+                    or (oldHum and oldHum.Health <= 0) then
+                    setCustomBodyForPlayer(directPlayer, model, true)
+                end
+            end
+        else
+            customBodyOrphans[directPlayer] = model
+        end
+        return
+    end
+
+    local humanoid = getCharacterHumanoid(model)
+    local bestPlayer = nil
+    for _, player in ipairs(customBodyPlayers:GetPlayers()) do
+        if getBodyNameScore(model, humanoid, player) >= 2 then
+            bestPlayer = player
+            break
+        end
+    end
+    if bestPlayer then
+        local existing = customBodyCache[bestPlayer]
+        if existing ~= model then
+            local oldHum = existing and getCharacterHumanoid(existing)
+            if not existing or not existing.Parent or not customBodyStrong[bestPlayer]
+                or (oldHum and oldHum.Health <= 0) then
+                setCustomBodyForPlayer(bestPlayer, model, false)
+            end
+        end
+    end
+end
+
+local function pushCustomBodyScan(container, depth)
+    if not container or depth > 6 then return end
+    customBodyScanTail = customBodyScanTail + 1
+    customBodyScanQueue[customBodyScanTail] = {container = container, depth = depth}
+end
+
+local function validateCustomBodies()
+    for player, body in pairs(customBodyCache) do
+        if not player.Parent or not body or not body.Parent then
+            clearCustomBodyForPlayer(player)
+        elseif not isUsableCharacter(body) then
+            -- Модель могла временно пересоздавать части (респавн) — попробуем найти её снова.
+            scheduleCustomBodyRetry(body)
+            clearCustomBodyForPlayer(player)
+        elseif customBodyOwners[body] ~= player then
+            customBodyOwners[body] = player
+        end
+    end
+    for player, body in pairs(customBodyOrphans) do
+        if not player or not body or not body.Parent then
+            customBodyOrphans[player] = nil
+        end
+    end
+    for model in pairs(customBodyRetry) do
+        if not model.Parent then
+            customBodyRetry[model] = nil
+        end
+    end
+end
+
+local function pumpCustomBodies(now)
+    local retryBudget = 4
+    for model, info in pairs(customBodyRetry) do
+        if not model.Parent or not model:IsA("Model") then
+            customBodyRetry[model] = nil
+        elseif info.time <= now then
+            customBodyRetry[model] = nil
+            enqueueCustomBodyModel(model)
+            retryBudget = retryBudget - 1
+            if retryBudget <= 0 then break end
+        end
+    end
+
+    -- Первичный обход workspace идёт небольшими порциями, без фризов раз в 2 сек.
+    local visitedChildren = 0
+    while customBodyScanHead <= customBodyScanTail and visitedChildren < 80 do
+        local entry = customBodyScanQueue[customBodyScanHead]
+        if not entry or not entry.container
+            or (entry.container ~= workspace and not entry.container.Parent) then
+            customBodyScanQueue[customBodyScanHead] = nil
+            customBodyScanHead = customBodyScanHead + 1
+        else
+            if not entry.children then
+                local ok, children = pcall(function()
+                    return entry.container:GetChildren()
+                end)
+                entry.children = (ok and children) or {}
+                entry.index = 1
+            end
+            local children = entry.children
+            local index = entry.index
+            while index <= #children and visitedChildren < 80 do
+                local child = children[index]
+                index = index + 1
+                visitedChildren = visitedChildren + 1
+                if child and child.Parent then
+                    if child:IsA("Model") and not child:IsA("Player") then
+                        if child:FindFirstChildOfClass("Humanoid") then
+                            enqueueCustomBodyModel(child)
+                        elseif entry.depth < 6 then
+                            pushCustomBodyScan(child, entry.depth + 1)
+                        end
+                    elseif child:IsA("Folder") or child:IsA("Configuration") or child:IsA("Actor") then
+                        if entry.depth < 6 then
+                            pushCustomBodyScan(child, entry.depth + 1)
+                        end
+                    end
+                end
+            end
+            entry.index = index
+            if index > #children then
+                customBodyScanQueue[customBodyScanHead] = nil
+                customBodyScanHead = customBodyScanHead + 1
+            end
+        end
+    end
+    if customBodyScanHead > customBodyScanTail then
+        customBodyScanQueue = {}
+        customBodyScanHead = 1
+        customBodyScanTail = 0
+    end
+
+    local processed = 0
+    local deadline = now + 0.0015
+    while customBodyQueueHead <= customBodyQueueTail and processed < 3 and os.clock() < deadline do
+        local model = customBodyQueue[customBodyQueueHead]
+        customBodyQueue[customBodyQueueHead] = nil
+        customBodyQueueHead = customBodyQueueHead + 1
+        processed = processed + 1
+        if model then
+            customBodyQueued[model] = nil
+            if model.Parent then
+                inspectCustomBodyModel(model)
+            end
+        end
+    end
+    if customBodyQueueHead > customBodyQueueTail then
+        customBodyQueue = {}
+        customBodyQueueHead = 1
+        customBodyQueueTail = 0
+    end
+end
+
+local function refreshCustomBodies(force)
+    local now = os.clock()
+    if now - customBodyLastCleanup >= CUSTOM_BODY_CLEANUP_INTERVAL then
+        customBodyLastCleanup = now
+        validateCustomBodies()
+    end
+    if not force and now - customBodyLastPump < CUSTOM_BODY_PUMP_INTERVAL then
+        return
+    end
+    customBodyLastPump = now
+    pumpCustomBodies(now)
+end
+
+workspace.DescendantAdded:Connect(function(instance)
+    if instance:IsA("Model") and not instance:IsA("Player") then
+        enqueueCustomBodyModel(instance)
+    elseif instance:IsA("Humanoid") then
+        local model = instance.Parent
+        while model and model ~= workspace and not model:IsA("Model") do
+            model = model.Parent
+        end
+        if model and model ~= workspace then
+            enqueueCustomBodyModel(model)
+        end
+    end
+end)
+
+workspace.DescendantRemoving:Connect(function(instance)
+    local model
+    if instance:IsA("Model") then
+        model = instance
+    elseif instance:IsA("Humanoid") then
+        model = instance.Parent
+        while model and model ~= workspace and not model:IsA("Model") do
+            model = model.Parent
+        end
+    end
+    if not model or model == workspace then return end
+    customBodyRetry[model] = nil
+    local owner = customBodyOwners[model]
+    if owner then
+        customBodyOwners[model] = nil
+        if customBodyCache[owner] == model then
+            customBodyCache[owner] = nil
+            customBodyStrong[owner] = nil
+        end
+    end
+end)
+
+customBodyPlayers.PlayerAdded:Connect(function(player)
+    clearCustomBodyForPlayer(player)
+    local orphan = customBodyOrphans[player]
+    if orphan and orphan.Parent and isUsableCharacter(orphan) then
+        customBodyOrphans[player] = nil
+        setCustomBodyForPlayer(player, orphan, true)
+    end
+end)
+
+customBodyPlayers.PlayerRemoving:Connect(function(player)
+    clearCustomBodyForPlayer(player)
+    customBodyOrphans[player] = nil
+end)
+
+pushCustomBodyScan(workspace, 1)
+
+local function isPlayerSameTeam(player, otherPlayer)
+    if not player or not otherPlayer then return false end
+    local team = player.Team
+    local otherTeam = otherPlayer.Team
+    if team ~= nil and otherTeam ~= nil then
+        return team == otherTeam
+    end
+    return false
+end
+
+local function isCustomPlayerBody(model)
+    return customBodyOwners[model] ~= nil
+end
+
+local function resolvePlayerCharacter(player)
+    if not player then return nil end
+    refreshCustomBodies(false)
+    local customBody = customBodyCache[player]
+    if customBody and customBody.Parent and customBodyStrong[player] then
+        if isUsableCharacter(customBody) then
+            return customBody
+        end
+        clearCustomBodyForPlayer(player)
+        customBody = nil
+    end
+
+    local character = player.Character
+    local usableStandard = isUsableCharacter(character)
+    if customBody and customBody ~= character and customBody.Parent and isUsableCharacter(customBody) then
+        if usableStandard then
+            local standardHumanoid = getCharacterHumanoid(character)
+            local customHumanoid = getCharacterHumanoid(customBody)
+            if standardHumanoid and customHumanoid
+                and standardHumanoid.Health <= 0 and customHumanoid.Health > 0 then
+                return customBody
+            end
+            return character
+        end
+        return customBody
+    end
+    if usableStandard then return character end
+    if customBody and (not customBody.Parent or not isUsableCharacter(customBody)) then
+        clearCustomBodyForPlayer(player)
+    end
+    return character
+end
+
+-- Встроенная версия ESP/library.lua, чтобы не зависеть от старой версии на GitHub.
+local function createESPManager()
+    -- esp.lua
+    --// Variables
+    local Players = game:GetService("Players")
+    local RunService = game:GetService("RunService")
+    local localPlayer = Players.LocalPlayer
+    local camera = workspace.CurrentCamera
+    local cache = {}
+
+    local skeletonBoneAliases = {
+        {"Head", {"head"}},
+        {"Torso", {"uppertorso", "torso", "body", "chest", "trunk", "humanoidrootpart", "root"}},
+        {"LowerTorso", {"lowertorso", "hips", "pelvis"}},
+        {"LeftArm", {"leftupperarm", "leftarm", "armleft", "arml", "larm"}},
+        {"LeftLowerArm", {"leftlowerarm", "leftforearm"}},
+        {"LeftHand", {"lefthand"}},
+        {"RightArm", {"rightupperarm", "rightarm", "armright", "armr", "rarm"}},
+        {"RightLowerArm", {"rightlowerarm", "rightforearm"}},
+        {"RightHand", {"righthand"}},
+        {"LeftLeg", {"leftupperleg", "leftleg", "legleft", "legl", "lleg"}},
+        {"LeftLowerLeg", {"leftlowerleg", "leftcalf", "leftshin"}},
+        {"LeftFoot", {"leftfoot"}},
+        {"RightLeg", {"rightupperleg", "rightleg", "legright", "legr", "rleg"}},
+        {"RightLowerLeg", {"rightlowerleg", "rightcalf", "rightshin"}},
+        {"RightFoot", {"rightfoot"}},
+    }
+
+    --// Settings
+    local ESP_SETTINGS = {
+        BoxOutlineColor = Color3.new(0, 0, 0),
+        BoxColor = Color3.new(1, 1, 1),
+        NameColor = Color3.new(1, 1, 1),
+        HealthOutlineColor = Color3.new(0, 0, 0),
+        HealthHighColor = Color3.new(0, 1, 0),
+        HealthLowColor = Color3.new(1, 0, 0),
+        CharSize = Vector2.new(4, 6),
+        Teamcheck = false,
+        IgnoreBots = false,
+        WallCheck = false,
+        Chams = false,
+        ChamsVisible = true,
+        ChamsVisibleColor = Color3.fromRGB(255, 0, 0),
+        ChamsHidden = false,
+        ChamsHiddenColor = Color3.fromRGB(0, 170, 255),
+        ChamsTransparency = 0.5,
+        Enabled = false,
+        ShowBox = false,
+        BoxType = "2D",
+        ShowName = false,
+        ShowHealth = false,
+        ShowDistance = false,
+        ShowSkeletons = false,
+        ShowTracer = false,
+        TracerColor = Color3.new(1, 1, 1),
+        TracerThickness = 2,
+        SkeletonsColor = Color3.new(1, 1, 1),
+        TracerPosition = "Bottom",
+    }
+
+    local function create(class, properties)
+        local drawing = Drawing.new(class)
+        drawing.Visible = false
+        for property, value in pairs(properties) do
+            drawing[property] = value
+        end
+        return drawing
+    end
+
+    local function createEsp(target)
+        local esp = {
+            target = target,
+            isPlayer = target:IsA("Player"),
+            visible = false,
+            nameOn = false,
+            boxOn = false,
+            cornerOn = false,
+            healthOn = false,
+            distanceOn = false,
+            tracerOn = false,
+            skeletonOn = false,
+            chamsOn = false,
+            chams = nil,
+            chamsCharacter = nil,
+            chamsColor = nil,
+            chamsTransparency = nil,
+            chamsDepthMode = nil,
+            boxLines = {},
+            skeletonLines = {},
+            cachedCharacter = nil,
+            skeletonCharacter = nil,
+            rootPart = nil,
+            head = nil,
+            humanoid = nil,
+        }
+
+        esp.name = create("Text", {
+            Color = ESP_SETTINGS.NameColor,
+            Outline = true,
+            Center = true,
+            Size = 13
+        })
+        esp.boxOutline = create("Square", {
+            Color = ESP_SETTINGS.BoxOutlineColor,
+            Thickness = 3,
+            Filled = false
+        })
+        esp.box = create("Square", {
+            Color = ESP_SETTINGS.BoxColor,
+            Thickness = 1,
+            Filled = false
+        })
+        esp.healthOutline = create("Line", {
+            Thickness = 3,
+            Color = ESP_SETTINGS.HealthOutlineColor
+        })
+        esp.health = create("Line", {
+            Thickness = 1
+        })
+        esp.distance = create("Text", {
+            Color = Color3.new(1, 1, 1),
+            Size = 12,
+            Outline = true,
+            Center = true
+        })
+        esp.tracer = create("Line", {
+            Thickness = ESP_SETTINGS.TracerThickness,
+            Color = ESP_SETTINGS.TracerColor,
+            Transparency = 1
+        })
+
+        cache[target] = esp
+    end
+
+    local function hideChams(esp)
+        if esp.chams and esp.chamsOn then
+            esp.chamsOn = false
+            pcall(function()
+                esp.chams.Enabled = false
+            end)
+        end
+    end
+
+    local function ensureChams(esp, character, transparency, depthMode)
+        if esp.chams and esp.chams.Parent then
+            return esp.chams
+        end
+        local ok, highlight = pcall(function()
+            local instance = Instance.new("Highlight")
+            instance.FillTransparency = transparency
+            instance.OutlineTransparency = 1
+            instance.DepthMode = depthMode
+            instance.Adornee = character
+            instance.Parent = workspace
+            return instance
+        end)
+        if ok and highlight then
+            esp.chams = highlight
+            esp.chamsOn = false
+            esp.chamsCharacter = nil
+            esp.chamsColor = nil
+            esp.chamsTransparency = nil
+            esp.chamsDepthMode = nil
+            return highlight
+        end
+        return nil
+    end
+
+    local function updateChams(esp, character, enabled, color, transparency, depthMode)
+        if not enabled or not character or not character.Parent then
+            hideChams(esp)
+            return
+        end
+        if transparency == nil then
+            transparency = 0.5
+        end
+        if depthMode == nil then
+            depthMode = Enum.HighlightDepthMode.AlwaysOnTop
+        end
+        local highlight = ensureChams(esp, character, transparency, depthMode)
+        if not highlight then return end
+        if esp.chamsCharacter ~= character then
+            esp.chamsCharacter = character
+            pcall(function()
+                highlight.Adornee = character
+            end)
+        end
+        if esp.chamsColor ~= color then
+            esp.chamsColor = color
+            pcall(function()
+                highlight.FillColor = color
+            end)
+        end
+        if esp.chamsTransparency ~= transparency then
+            esp.chamsTransparency = transparency
+            pcall(function()
+                highlight.FillTransparency = transparency
+            end)
+        end
+        if esp.chamsDepthMode ~= depthMode then
+            esp.chamsDepthMode = depthMode
+            pcall(function()
+                highlight.DepthMode = depthMode
+            end)
+        end
+        if not esp.chamsOn then
+            esp.chamsOn = true
+            pcall(function()
+                highlight.Enabled = true
+            end)
+        end
+    end
+
+    local function applyTargetChams(esp, character, showVisible, showHidden, fullyHidden, wallBlocked,
+        visibleColor, hiddenColor, transparency)
+        if showHidden and fullyHidden then
+            updateChams(esp, character, true, hiddenColor, transparency, Enum.HighlightDepthMode.AlwaysOnTop)
+        elseif showVisible then
+            -- Occluded красит только реально видимую часть тела, даже если часть модели за стеной.
+            updateChams(esp, character, true, visibleColor, transparency, Enum.HighlightDepthMode.Occluded)
+        elseif showHidden and wallBlocked then
+            updateChams(esp, character, true, hiddenColor, transparency, Enum.HighlightDepthMode.AlwaysOnTop)
+        else
+            hideChams(esp)
+        end
+    end
+
+    local function hideDrawings(esp)
+        if not esp.visible then
+            return
+        end
+
+        if esp.nameOn then
+            esp.name.Visible = false
+            esp.nameOn = false
+        end
+        if esp.boxOn then
+            esp.box.Visible = false
+            esp.boxOutline.Visible = false
+            esp.boxOn = false
+        end
+        if esp.cornerOn then
+            for i = 1, #esp.boxLines do
+                esp.boxLines[i].Visible = false
+            end
+            esp.cornerOn = false
+        end
+        if esp.healthOn then
+            esp.healthOutline.Visible = false
+            esp.health.Visible = false
+            esp.healthOn = false
+        end
+        if esp.distanceOn then
+            esp.distance.Visible = false
+            esp.distanceOn = false
+        end
+        if esp.tracerOn then
+            esp.tracer.Visible = false
+            esp.tracerOn = false
+        end
+        if esp.skeletonOn then
+            for i = 1, #esp.skeletonLines do
+                esp.skeletonLines[i][1].Visible = false
+            end
+            esp.skeletonOn = false
+        end
+
+        esp.visible = false
+    end
+
+    local function hideAll(esp)
+        hideDrawings(esp)
+        hideChams(esp)
+    end
+
+    local function removeEsp(target)
+        local esp = cache[target]
+        if not esp then return end
+
+        local function safeRemove(drawing)
+            pcall(function()
+                drawing:Remove()
+            end)
+        end
+
+        safeRemove(esp.name)
+        safeRemove(esp.box)
+        safeRemove(esp.boxOutline)
+        safeRemove(esp.healthOutline)
+        safeRemove(esp.health)
+        safeRemove(esp.distance)
+        safeRemove(esp.tracer)
+
+        for i = 1, #esp.boxLines do
+            safeRemove(esp.boxLines[i])
+        end
+        for i = 1, #esp.skeletonLines do
+            safeRemove(esp.skeletonLines[i][1])
+        end
+
+        if esp.chams then
+            safeRemove(esp.chams)
+            esp.chams = nil
+        end
+
+        cache[target] = nil
+    end
+
+    -- Кэшируем ссылки на части персонажа, чтобы не искать их каждый кадр.
+    local function getCharacterParts(esp, character)
+        if esp.cachedCharacter ~= character
+            or not esp.rootPart or not esp.rootPart.Parent
+            or not esp.head or not esp.head.Parent
+            or not esp.humanoid or not esp.humanoid.Parent then
+            esp.cachedCharacter = character
+            esp.rootPart = getCharacterRoot(character)
+            esp.head = getCharacterHead(character)
+            esp.humanoid = getCharacterHumanoid(character)
+        end
+        return esp.rootPart, esp.head, esp.humanoid
+    end
+
+    local function ensureCornerLines(esp)
+        if #esp.boxLines > 0 then
+            return
+        end
+        for i = 1, 16 do
+            local isInner = i >= 9
+            local line = create("Line", {
+                Thickness = isInner and 2 or 1,
+                Color = isInner and ESP_SETTINGS.BoxOutlineColor or ESP_SETTINGS.BoxColor,
+                Transparency = 1
+            })
+            esp.boxLines[#esp.boxLines + 1] = line
+        end
+    end
+
+    local function normalizeBoneName(name)
+        return string.lower(name):gsub("[%s_%-]", "")
+    end
+
+    local function clearSkeletonLines(esp)
+        for i = 1, #esp.skeletonLines do
+            local lineData = esp.skeletonLines[i]
+            pcall(function()
+                lineData[1]:Remove()
+            end)
+        end
+        esp.skeletonLines = {}
+    end
+
+    local function ensureSkeletonLines(esp, character)
+        local needRebuild = esp.skeletonCharacter ~= character
+        if not needRebuild and #esp.skeletonLines > 0 then
+            for i = 1, #esp.skeletonLines do
+                local lineData = esp.skeletonLines[i]
+                if not lineData[2].Parent or not lineData[3].Parent then
+                    needRebuild = true
+                    break
+                end
+            end
+        end
+        if needRebuild then
+            if #esp.skeletonLines > 0 then
+                clearSkeletonLines(esp)
+            end
+            esp.skeletonCharacter = character
+        elseif #esp.skeletonLines > 0 then
+            return
+        end
+
+        local parts = {}
+        for _, child in ipairs(character:GetChildren()) do
+            if child:IsA("BasePart") then
+                local key = normalizeBoneName(child.Name)
+                if not parts[key] then
+                    parts[key] = child
+                end
+            end
+        end
+
+        local resolved = {}
+        for i = 1, #skeletonBoneAliases do
+            local entry = skeletonBoneAliases[i]
+            local key = entry[1]
+            local aliases = entry[2]
+            for j = 1, #aliases do
+                local part = parts[aliases[j]]
+                if part then
+                    resolved[key] = part
+                    break
+                end
+            end
+        end
+
+        local function addPair(parentKey, childKey)
+            local parentPart = resolved[parentKey]
+            local childPart = resolved[childKey]
+            if parentPart and childPart then
+                local skeletonLine = create("Line", {
+                    Thickness = 1,
+                    Color = ESP_SETTINGS.SkeletonsColor,
+                    Transparency = 1
+                })
+                esp.skeletonLines[#esp.skeletonLines + 1] = {skeletonLine, parentPart, childPart}
+            end
+        end
+
+        addPair("Head", "Torso")
+        addPair("Torso", "LowerTorso")
+        addPair("Torso", "LeftArm")
+        addPair("LeftArm", "LeftLowerArm")
+        addPair("LeftLowerArm", "LeftHand")
+        addPair("Torso", "RightArm")
+        addPair("RightArm", "RightLowerArm")
+        addPair("RightLowerArm", "RightHand")
+        if resolved.LowerTorso then
+            addPair("LowerTorso", "LeftLeg")
+            addPair("LowerTorso", "RightLeg")
+        else
+            addPair("Torso", "LeftLeg")
+            addPair("Torso", "RightLeg")
+        end
+        addPair("LeftLeg", "LeftLowerLeg")
+        addPair("LeftLowerLeg", "LeftFoot")
+        addPair("RightLeg", "RightLowerLeg")
+        addPair("RightLowerLeg", "RightFoot")
+    end
+
+    local wallRaycastParams = RaycastParams.new()
+    wallRaycastParams.FilterType = Enum.RaycastFilterType.Exclude
+    wallRaycastParams.IgnoreWater = true
+
+    local visibilitySampleNames = {
+        "UpperTorso", "Torso", "LowerTorso", "Chest", "Body", "Trunk",
+        "Left Arm", "Right Arm", "Left Leg", "Right Leg"
+    }
+
+    local function isPointVisible(cameraPosition, part, character)
+        if not part then return false end
+        local direction = part.Position - cameraPosition
+        if direction.Magnitude <= 0.01 then return true end
+        local result = workspace:Raycast(cameraPosition, direction, wallRaycastParams)
+        return result == nil or result.Instance:IsDescendantOf(character)
+    end
+
+    -- Проверяет, скрыта ли цель целиком. Если виден хотя бы один сэмпл тела,
+    -- видимые чамсы должны красить только видимые части, а не отключаться полностью.
+    local function isCharacterFullyHidden(character, rootPart, head, cameraPosition)
+        if isPointVisible(cameraPosition, rootPart, character) then return false end
+        if isPointVisible(cameraPosition, head, character) then return false end
+        for i = 1, #visibilitySampleNames do
+            local part = character:FindFirstChild(visibilitySampleNames[i])
+            if part and part:IsA("BasePart") and isPointVisible(cameraPosition, part, character) then
+                return false
+            end
+        end
+        return true
+    end
+
+    local espWasEnabled = false
+
+    local function updateEsp()
+        -- ESP выключен: прячем рисунки один раз при переходе и выходим,
+        -- чтобы не крутить цикл по всем целям каждый кадр.
+        if not ESP_SETTINGS.Enabled then
+            if espWasEnabled then
+                for _, esp in pairs(cache) do
+                    hideAll(esp)
+                end
+                espWasEnabled = false
+            end
+            return
+        end
+        espWasEnabled = true
+
+        local showName = ESP_SETTINGS.ShowName
+        local showBox = ESP_SETTINGS.ShowBox
+        local boxType = ESP_SETTINGS.BoxType
+        local showHealth = ESP_SETTINGS.ShowHealth
+        local showDistance = ESP_SETTINGS.ShowDistance
+        local showSkeletons = ESP_SETTINGS.ShowSkeletons
+        local showChams = ESP_SETTINGS.Chams
+        local showChamsVisible = showChams and ESP_SETTINGS.ChamsVisible
+        local showChamsHidden = showChams and ESP_SETTINGS.ChamsHidden
+        local chamsVisibleColor = ESP_SETTINGS.ChamsVisibleColor
+        local chamsHiddenColor = ESP_SETTINGS.ChamsHiddenColor
+        local chamsTransparency = ESP_SETTINGS.ChamsTransparency
+        local showTracer = ESP_SETTINGS.ShowTracer
+        local teamCheck = ESP_SETTINGS.Teamcheck
+        local wallCheck = ESP_SETTINGS.WallCheck
+        -- Проверка видимости нужна для проверки стен или для окраски чамсов
+        -- за стеной. Если включены только видимые чамсы, Highlight.Occluded
+        -- сам скрывает их за геометрией карты.
+        local checkVisibility = wallCheck or showChamsHidden
+        local ignoreBots = ESP_SETTINGS.IgnoreBots
+        local viewportSize = camera.ViewportSize
+        local cameraPosition = camera.CFrame.Position
+        local pixelsPerStudAtUnit = (viewportSize.Y * 0.5) / math.tan(math.rad(camera.FieldOfView) * 0.5)
+        refreshCustomBodies(false)
+
+        if checkVisibility then
+            local localCharacter = resolvePlayerCharacter(localPlayer) or localPlayer.Character
+            if localCharacter then
+                wallRaycastParams.FilterDescendantsInstances = {localCharacter}
+            else
+                wallRaycastParams.FilterDescendantsInstances = {}
+            end
+        end
+
+        for target, esp in pairs(cache) do
+            local isPlayer = esp.isPlayer
+            local character = isPlayer and resolvePlayerCharacter(target) or target
+            local allowed = character ~= nil
+            if allowed and not isPlayer and ignoreBots then
+                allowed = false
+            end
+            if allowed and not isPlayer and customBodyOwners[target] ~= nil then
+                -- Кастомное тело игрока рисует запись самого игрока, а не «бот».
+                allowed = false
+            end
+            if allowed and isPlayer and teamCheck and isPlayerSameTeam(target, localPlayer) then
+                allowed = false
+            end
+
+            if not allowed then
+                hideAll(esp)
+                continue
+            end
+
+            local rootPart, head, humanoid = getCharacterParts(esp, character)
+            if not (rootPart and head and humanoid) then
+                hideAll(esp)
+                continue
+            end
+
+            local rootPos = rootPart.Position
+
+            local wallBlocked = false
+            if checkVisibility then
+                local direction = rootPos - cameraPosition
+                if direction.Magnitude > 0.01 then
+                    local result = workspace:Raycast(cameraPosition, direction, wallRaycastParams)
+                    if result and not result.Instance:IsDescendantOf(character) then
+                        wallBlocked = true
+                    end
+                end
+            end
+
+            -- Полностью ли цель за стеной: если видна только часть тела,
+            -- видимые чамсы красят лишь видимые участки через DepthMode.Occluded.
+            local fullyHidden = false
+            if showChamsHidden and wallBlocked then
+                fullyHidden = isCharacterFullyHidden(character, rootPart, head, cameraPosition)
+            end
+
+            local screenPoint = camera:WorldToViewportPoint(rootPos)
+            local depth = screenPoint.Z
+            if depth <= 0.15
+                or screenPoint.X < -160 or screenPoint.X > viewportSize.X + 160
+                or screenPoint.Y < -160 or screenPoint.Y > viewportSize.Y + 160 then
+                hideAll(esp)
+                continue
+            end
+
+            if wallBlocked and wallCheck then
+                -- Цель за стеной: рисунки ESP скрываем, но чамсы обрабатываем отдельно,
+                -- чтобы видимая часть тела оставалась подсвеченной.
+                hideDrawings(esp)
+                applyTargetChams(esp, character, showChamsVisible, showChamsHidden, fullyHidden, wallBlocked,
+                    chamsVisibleColor, chamsHiddenColor, chamsTransparency)
+                continue
+            end
+
+            applyTargetChams(esp, character, showChamsVisible, showChamsHidden, fullyHidden, wallBlocked,
+                chamsVisibleColor, chamsHiddenColor, chamsTransparency)
+            esp.visible = true
+
+            -- Размер бокса считаем через перспективу: 1 WorldToViewportPoint вместо 3.
+            local pixelsPerStud = pixelsPerStudAtUnit / depth
+            if pixelsPerStud > 400 then
+                pixelsPerStud = 400
+            end
+            local charSize = 2.8 * pixelsPerStud
+            local boxWidth = math.max(6, math.floor(charSize * 1.8))
+            local boxHeight = math.max(8, math.floor(charSize * 1.9))
+            local boxX = math.floor(screenPoint.X - boxWidth * 0.5)
+            local boxY = math.floor(screenPoint.Y - charSize * 0.8)
+
+            if showName then
+                local displayName = target.Name
+                if not isPlayer then
+                    local humanoidName = humanoid.DisplayName
+                    if humanoidName and humanoidName ~= "" and humanoidName ~= "Humanoid" then
+                        displayName = humanoidName
+                    end
+                end
+                displayName = string.lower(displayName)
+                local nameX = boxX + boxWidth / 2
+                local nameY = boxY - 16
+                if not esp.nameOn then
+                    esp.name.Text = displayName
+                    esp.lastNameText = displayName
+                    esp.name.Position = Vector2.new(nameX, nameY)
+                    esp.namePosX, esp.namePosY = nameX, nameY
+                    esp.name.Color = ESP_SETTINGS.NameColor
+                    esp.name.Visible = true
+                    esp.nameOn = true
+                else
+                    if esp.lastNameText ~= displayName then
+                        esp.lastNameText = displayName
+                        esp.name.Text = displayName
+                    end
+                    if esp.namePosX ~= nameX or esp.namePosY ~= nameY then
+                        esp.namePosX, esp.namePosY = nameX, nameY
+                        esp.name.Position = Vector2.new(nameX, nameY)
+                    end
+                end
+            elseif esp.nameOn then
+                esp.name.Visible = false
+                esp.nameOn = false
+            end
+
+            if showBox then
+                if boxType == "2D" then
+                    if esp.cornerOn then
+                        for i = 1, #esp.boxLines do
+                            esp.boxLines[i].Visible = false
+                        end
+                        esp.cornerOn = false
+                    end
+                    -- Белый бокс чуть внутри чёрной обводки: при одинаковом размере
+                    -- обводка толщиной 3 полностью перекрывала белый бокс (чёрные боксы).
+                    local boxInset = 2
+                    if esp.lastBoxX ~= boxX or esp.lastBoxY ~= boxY
+                        or esp.lastBoxW ~= boxWidth or esp.lastBoxH ~= boxHeight then
+                        esp.lastBoxX, esp.lastBoxY = boxX, boxY
+                        esp.lastBoxW, esp.lastBoxH = boxWidth, boxHeight
+                        esp.boxOutline.Size = Vector2.new(boxWidth, boxHeight)
+                        esp.boxOutline.Position = Vector2.new(boxX, boxY)
+                        esp.box.Size = Vector2.new(math.max(2, boxWidth - boxInset * 2), math.max(2, boxHeight - boxInset * 2))
+                        esp.box.Position = Vector2.new(boxX + boxInset, boxY + boxInset)
+                    end
+                    if not esp.boxOn then
+                        esp.box.Color = ESP_SETTINGS.BoxColor
+                        esp.boxOutline.Color = ESP_SETTINGS.BoxOutlineColor
+                        esp.box.Visible = true
+                        esp.boxOutline.Visible = true
+                        esp.boxOn = true
+                    end
+                else
+                    if esp.boxOn then
+                        esp.box.Visible = false
+                        esp.boxOutline.Visible = false
+                        esp.boxOn = false
+                    end
+                    ensureCornerLines(esp)
+                    local boxLines = esp.boxLines
+                    if esp.lastCornerX ~= boxX or esp.lastCornerY ~= boxY
+                        or esp.lastCornerW ~= boxWidth or esp.lastCornerH ~= boxHeight then
+                        esp.lastCornerX, esp.lastCornerY = boxX, boxY
+                        esp.lastCornerW, esp.lastCornerH = boxWidth, boxHeight
+                        local lineW = boxWidth / 5
+                        local lineH = boxHeight / 6
+                        local lineT = 1
+                        -- top left
+                        boxLines[1].From = Vector2.new(boxX - lineT, boxY - lineT)
+                        boxLines[1].To = Vector2.new(boxX + lineW, boxY - lineT)
+                        boxLines[2].From = Vector2.new(boxX - lineT, boxY - lineT)
+                        boxLines[2].To = Vector2.new(boxX - lineT, boxY + lineH)
+                        -- top right
+                        boxLines[3].From = Vector2.new(boxX + boxWidth - lineW, boxY - lineT)
+                        boxLines[3].To = Vector2.new(boxX + boxWidth + lineT, boxY - lineT)
+                        boxLines[4].From = Vector2.new(boxX + boxWidth + lineT, boxY - lineT)
+                        boxLines[4].To = Vector2.new(boxX + boxWidth + lineT, boxY + lineH)
+                        -- bottom left
+                        boxLines[5].From = Vector2.new(boxX - lineT, boxY + boxHeight - lineH)
+                        boxLines[5].To = Vector2.new(boxX - lineT, boxY + boxHeight + lineT)
+                        boxLines[6].From = Vector2.new(boxX - lineT, boxY + boxHeight + lineT)
+                        boxLines[6].To = Vector2.new(boxX + lineW, boxY + boxHeight + lineT)
+                        -- bottom right
+                        boxLines[7].From = Vector2.new(boxX + boxWidth - lineW, boxY + boxHeight + lineT)
+                        boxLines[7].To = Vector2.new(boxX + boxWidth + lineT, boxY + boxHeight + lineT)
+                        boxLines[8].From = Vector2.new(boxX + boxWidth + lineT, boxY + boxHeight - lineH)
+                        boxLines[8].To = Vector2.new(boxX + boxWidth + lineT, boxY + boxHeight + lineT)
+                        -- inline
+                        boxLines[9].From = Vector2.new(boxX, boxY)
+                        boxLines[9].To = Vector2.new(boxX, boxY + lineH)
+                        boxLines[10].From = Vector2.new(boxX, boxY)
+                        boxLines[10].To = Vector2.new(boxX + lineW, boxY)
+                        boxLines[11].From = Vector2.new(boxX + boxWidth - lineW, boxY)
+                        boxLines[11].To = Vector2.new(boxX + boxWidth, boxY)
+                        boxLines[12].From = Vector2.new(boxX + boxWidth, boxY)
+                        boxLines[12].To = Vector2.new(boxX + boxWidth, boxY + lineH)
+                        boxLines[13].From = Vector2.new(boxX, boxY + boxHeight - lineH)
+                        boxLines[13].To = Vector2.new(boxX, boxY + boxHeight)
+                        boxLines[14].From = Vector2.new(boxX, boxY + boxHeight)
+                        boxLines[14].To = Vector2.new(boxX + lineW, boxY + boxHeight)
+                        boxLines[15].From = Vector2.new(boxX + boxWidth - lineW, boxY + boxHeight)
+                        boxLines[15].To = Vector2.new(boxX + boxWidth, boxY + boxHeight)
+                        boxLines[16].From = Vector2.new(boxX + boxWidth, boxY + boxHeight)
+                        boxLines[16].To = Vector2.new(boxX + boxWidth, boxY + boxHeight - lineH)
+                    end
+                    if not esp.cornerOn then
+                        for i = 1, #boxLines do
+                            boxLines[i].Visible = true
+                        end
+                        esp.cornerOn = true
+                    end
+                end
+            else
+                if esp.boxOn then
+                    esp.box.Visible = false
+                    esp.boxOutline.Visible = false
+                    esp.boxOn = false
+                end
+                if esp.cornerOn then
+                    for i = 1, #esp.boxLines do
+                        esp.boxLines[i].Visible = false
+                    end
+                    esp.cornerOn = false
+                end
+            end
+
+            if showHealth then
+                local maxHealth = humanoid.MaxHealth
+                local healthPercentage = maxHealth > 0 and math.clamp(humanoid.Health / maxHealth, 0, 1) or 0
+                local healthPctInt = math.floor(healthPercentage * 100 + 0.5)
+                if not esp.healthOn or esp.healthPctInt ~= healthPctInt
+                    or esp.healthBoxX ~= boxX or esp.healthBoxY ~= boxY or esp.healthBoxH ~= boxHeight then
+                    esp.healthBoxX, esp.healthBoxY, esp.healthBoxH = boxX, boxY, boxHeight
+                    esp.healthPctInt = healthPctInt
+                    esp.healthOutline.From = Vector2.new(boxX - 6, boxY + boxHeight)
+                    esp.healthOutline.To = Vector2.new(boxX - 6, boxY)
+                    esp.health.From = Vector2.new(boxX - 5, boxY + boxHeight)
+                    esp.health.To = Vector2.new(boxX - 5, boxY + boxHeight - healthPercentage * boxHeight)
+                    esp.health.Color = ESP_SETTINGS.HealthLowColor:Lerp(ESP_SETTINGS.HealthHighColor, healthPercentage)
+                    if not esp.healthOn then
+                        esp.healthOutline.Visible = true
+                        esp.health.Visible = true
+                        esp.healthOn = true
+                    end
+                end
+            elseif esp.healthOn then
+                esp.healthOutline.Visible = false
+                esp.health.Visible = false
+                esp.healthOn = false
+            end
+
+            if showDistance then
+                local dx = cameraPosition.X - rootPos.X
+                local dy = cameraPosition.Y - rootPos.Y
+                local dz = cameraPosition.Z - rootPos.Z
+                local distance = math.sqrt(dx * dx + dy * dy + dz * dz)
+                local distanceTenth = math.floor(distance * 10 + 0.5)
+                local distanceX = boxX + boxWidth / 2
+                local distanceY = boxY + boxHeight + 5
+                if not esp.distanceOn then
+                    esp.distance.Text = string.format("%.1f studs", distanceTenth / 10)
+                    esp.distance.Position = Vector2.new(distanceX, distanceY)
+                    esp.distance.Visible = true
+                    esp.distanceOn = true
+                    esp.distanceTenth = distanceTenth
+                    esp.distancePosX, esp.distancePosY = distanceX, distanceY
+                else
+                    if esp.distanceTenth ~= distanceTenth then
+                        esp.distanceTenth = distanceTenth
+                        esp.distance.Text = string.format("%.1f studs", distanceTenth / 10)
+                    end
+                    if esp.distancePosX ~= distanceX or esp.distancePosY ~= distanceY then
+                        esp.distancePosX, esp.distancePosY = distanceX, distanceY
+                        esp.distance.Position = Vector2.new(distanceX, distanceY)
+                    end
+                end
+            elseif esp.distanceOn then
+                esp.distance.Visible = false
+                esp.distanceOn = false
+            end
+
+            if showSkeletons then
+                ensureSkeletonLines(esp, character)
+                for i = 1, #esp.skeletonLines do
+                    local lineData = esp.skeletonLines[i]
+                    local skeletonLine = lineData[1]
+                    local parentPart = lineData[2]
+                    local childPart = lineData[3]
+                    if parentPart and parentPart.Parent and childPart and childPart.Parent then
+                        local parentPosition = camera:WorldToViewportPoint(parentPart.Position)
+                        local childPosition = camera:WorldToViewportPoint(childPart.Position)
+                        skeletonLine.From = Vector2.new(parentPosition.X, parentPosition.Y)
+                        skeletonLine.To = Vector2.new(childPosition.X, childPosition.Y)
+                        if not skeletonLine.Visible then
+                            skeletonLine.Visible = true
+                        end
+                    elseif skeletonLine.Visible then
+                        skeletonLine.Visible = false
+                    end
+                end
+                esp.skeletonOn = true
+            elseif esp.skeletonOn then
+                for i = 1, #esp.skeletonLines do
+                    esp.skeletonLines[i][1].Visible = false
+                end
+                esp.skeletonOn = false
+            end
+
+            if showTracer then
+                local hideTracer = teamCheck and isPlayer and isPlayerSameTeam(target, localPlayer)
+                if hideTracer then
+                    if esp.tracerOn then
+                        esp.tracer.Visible = false
+                        esp.tracerOn = false
+                    end
+                else
+                    local tracerY
+                    local tracerPosition = ESP_SETTINGS.TracerPosition
+                    if tracerPosition == "Top" then
+                        tracerY = 0
+                    elseif tracerPosition == "Middle" then
+                        tracerY = viewportSize.Y / 2
+                    else
+                        tracerY = viewportSize.Y
+                    end
+                    local fromX, fromY = viewportSize.X / 2, tracerY
+                    local toX, toY = screenPoint.X, screenPoint.Y
+                    if not esp.tracerOn then
+                        esp.tracer.Color = ESP_SETTINGS.TracerColor
+                        esp.tracer.Thickness = ESP_SETTINGS.TracerThickness
+                        esp.tracer.From = Vector2.new(fromX, fromY)
+                        esp.tracer.To = Vector2.new(toX, toY)
+                        esp.tracerFX, esp.tracerFY = fromX, fromY
+                        esp.tracerTX, esp.tracerTY = toX, toY
+                        esp.tracer.Visible = true
+                        esp.tracerOn = true
+                    elseif esp.tracerFX ~= fromX or esp.tracerFY ~= fromY
+                        or esp.tracerTX ~= toX or esp.tracerTY ~= toY then
+                        esp.tracer.From = Vector2.new(fromX, fromY)
+                        esp.tracer.To = Vector2.new(toX, toY)
+                        esp.tracerFX, esp.tracerFY = fromX, fromY
+                        esp.tracerTX, esp.tracerTY = toX, toY
+                    end
+                end
+            elseif esp.tracerOn then
+                esp.tracer.Visible = false
+                esp.tracerOn = false
+            end
+        end
+    end
+
+    for _, player in ipairs(Players:GetPlayers()) do
+        if player ~= localPlayer then
+            createEsp(player)
+        end
+    end
+
+    Players.PlayerAdded:Connect(function(player)
+        if player ~= localPlayer and not cache[player] then
+            createEsp(player)
+        end
+    end)
+
+    Players.PlayerRemoving:Connect(function(player)
+        removeEsp(player)
+    end)
+
+    --// Боты/НПС: модели в workspace с Humanoid, не привязанные к игрокам
+    local function isNpcModel(model)
+        if not model or not model:IsA("Model") then return false end
+        if model == localPlayer.Character or model == resolvePlayerCharacter(localPlayer) then return false end
+        if Players:GetPlayerFromCharacter(model) then return false end
+        -- Кастомные тела игроков не должны считаться ботами.
+        if isCustomPlayerBody(model) then return false end
+        return model:FindFirstChildOfClass("Humanoid") ~= nil
+    end
+
+    local function addNpcFromInstance(instance)
+        if instance:IsA("Model") then
+            if isNpcModel(instance) and not cache[instance] then
+                createEsp(instance)
+            end
+        elseif instance:IsA("Humanoid") then
+            local model = instance.Parent
+            while model and model ~= workspace and not model:IsA("Model") do
+                model = model.Parent
+            end
+            if model and model ~= workspace and isNpcModel(model) and not cache[model] then
+                createEsp(model)
+            end
+        end
+    end
+
+    forEachCharacterModel(workspace, function(model)
+        addNpcFromInstance(model)
+    end)
+
+    workspace.DescendantAdded:Connect(addNpcFromInstance)
+
+    workspace.DescendantRemoving:Connect(function(instance)
+        if instance:IsA("Model") then
+            if cache[instance] then removeEsp(instance) end
+        elseif instance:IsA("Humanoid") then
+            local model = instance.Parent
+            while model and model ~= workspace and not model:IsA("Model") do
+                model = model.Parent
+            end
+            if model and cache[model] then removeEsp(model) end
+        end
+    end)
+
+    RunService.RenderStepped:Connect(updateEsp)
+    return ESP_SETTINGS
+end
+
 local function initializeESP()
     if not wallhackESP then
-        wallhackESP = loadstring(game:HttpGet("https://raw.githubusercontent.com/SpleIII/Roblox-Scripts/refs/heads/main/ESP/library.lua"))()
+        wallhackESP = createESPManager()
     end
     return wallhackESP
 end
@@ -167,173 +1588,1330 @@ WallHackChannel:Toggle("Дистанция", false, function(state)
     esp.ShowDistance = state
 end)
 
+WallHackChannel:Toggle("Игнорировать ботов", false, function(state)
+    local esp = initializeESP()
+    esp.IgnoreBots = state
+end)
+
+WallHackChannel:Toggle("Проверка команды", false, function(state)
+    local esp = initializeESP()
+    esp.Teamcheck = state
+end)
+
+WallHackChannel:Toggle("Проверка стен", false, function(state)
+    local esp = initializeESP()
+    esp.WallCheck = state
+end)
+
+WallHackChannel:Toggle("Скелет", false, function(state)
+    local esp = initializeESP()
+    esp.ShowSkeletons = state
+end)
+
+WallHackChannel:Toggle("Чамсы", false, function(state)
+    local esp = initializeESP()
+    esp.Chams = state
+end)
+
+WallHackChannel:Toggle("Чамсы: видимые", true, function(state)
+    local esp = initializeESP()
+    esp.ChamsVisible = state
+end)
+
+WallHackChannel:Colorpicker("Цвет видимых чамсов", Color3.fromRGB(255, 0, 0), function(color)
+    local esp = initializeESP()
+    esp.ChamsVisibleColor = color
+end)
+
+WallHackChannel:Toggle("Чамсы: невидимые", false, function(state)
+    local esp = initializeESP()
+    esp.ChamsHidden = state
+end)
+
+WallHackChannel:Colorpicker("Цвет невидимых чамсов", Color3.fromRGB(0, 170, 255), function(color)
+    local esp = initializeESP()
+    esp.ChamsHiddenColor = color
+end)
+
+WallHackChannel:Slider("Прозрачность чамсов", 0, 100, 50, function(value)
+    local esp = initializeESP()
+    esp.ChamsTransparency = value / 100
+end)
+
 -- AimBot
 local AimBotChannel = Cheats:Channel("AimBot")
 
 local aimbotEnabled = false
+local aimbotActive = false
+local aimbotHeld = false
+local silentAimEnabled = false
+local silentAimTarget = nil
+local silentAimHooksInstalled = false
+local aimbotMode = "Toggle"
+local aimbotPriority = "fov" -- "fov", "distance", "health"
+local ignoreBots = false
+local aimbotWallCheck = false
 local fov = 120
+local aimbotMaxDistance = 0 -- 0 = без ограничения дистанции
 local aimbotLoop = nil
+local aimbotFOVRing = nil
+local currentTarget = nil
+local currentHighlight = nil
+local aimbotLockedCamera = nil
+local aimbotOriginalCameraType = nil
+local aimbotLockOffset = nil
+local aimbotRenderBound = false
+local aimbotLateRenderBound = false
+local AIMBOT_RENDER_BIND_NAME = "SpleIIIAimbotRender"
+local AIMBOT_LATE_RENDER_BIND_NAME = "SpleIIIAimbotDirectLate"
 
-local function getClosestPlayer()
-    local Players = game:GetService("Players")
-    local LocalPlayer = Players.LocalPlayer
-    local Camera = workspace.CurrentCamera
-    local closestPlayer = nil
-    local closestDistance = fov
-    
-    for _, player in pairs(Players:GetPlayers()) do
-        if player ~= LocalPlayer and player.Character and player.Character:FindFirstChild("Humanoid") and player.Character.Humanoid.Health > 0 then
-            local humanoidRootPart = player.Character:FindFirstChild("HumanoidRootPart")
-            if humanoidRootPart then
-                local screenPoint, onScreen = Camera:WorldToViewportPoint(humanoidRootPart.Position)
-                if onScreen then
-                    local mouse = game:GetService("UserInputService"):GetMouseLocation()
-                    local distance = (Vector2.new(screenPoint.X, screenPoint.Y) - Vector2.new(mouse.X, mouse.Y)).Magnitude
-                    if distance < closestDistance then
-                        closestDistance = distance
-                        closestPlayer = player
-                    end
-                end
-            end
-        end
-    end
-    return closestPlayer
+local aimbotPlayers = game:GetService("Players")
+local aimbotRunService = game:GetService("RunService")
+local aimbotInputService = game:GetService("UserInputService")
+
+local function getLocalAimCharacter()
+    return resolvePlayerCharacter(aimbotPlayers.LocalPlayer)
 end
 
-local function startAimbot()
-    local teamCheck = false
-    local smoothing = 1
-    local predictionFactor = 0
-    local highlightEnabled = true
-    local lockPart = "Head"
-    local ToggleKey = Enum.KeyCode.H
+local aimbotTeamCheck = false
+local aimbotSmoothing = 0.3
+local aimbotPredictionFactor = 0
+local aimbotLockPart = "Head"
 
-    local RunService = game:GetService("RunService")
-    local UserInputService = game:GetService("UserInputService")
-    local Players = game:GetService("Players")
+-- Ищем mousemoverel у экзекутора: наведение реальным движением мыши
+-- поворачивает не только камеру, но и персонажа/оружие/трейсеры игры.
+local aimbotMouseMove = nil
+if type(mousemoverel) == "function" then
+    aimbotMouseMove = mousemoverel
+elseif type(getgenv) == "function" then
+    local ok, env = pcall(getgenv)
+    if ok and type(env) == "table" and type(env.mousemoverel) == "function" then
+        aimbotMouseMove = env.mousemoverel
+    end
+end
 
-    local FOVring = Drawing.new("Circle")
-    FOVring.Visible = true
-    FOVring.Thickness = 1
-    FOVring.Radius = fov
-    FOVring.Transparency = 0.8
-    FOVring.Color = Color3.fromRGB(255, 128, 128)
-    FOVring.Position = workspace.CurrentCamera.ViewportSize / 2
+local aimbotMouseMode = aimbotMouseMove ~= nil
+local aimbotMouseGain = 0.3 -- пикселей движения мыши на пиксель экрана, калибруется на лету
+local aimbotMouseCalibrated = false
+local aimbotAimMode = "camera" -- "camera" (центр экрана), "cursor" (свободный курсор), "direct" (камера напрямую), "weapon" (хук оружия/bodycam)
+local aimbotForcedMode = "auto" -- "auto", "camera", "cursor", "direct", "weapon"
+local aimbotLastAimError = nil
+local aimbotLastMouseMove = nil
+local aimbotLastTargetScreen = nil
+local aimbotLastCursorPos = nil
+local aimbotMouseMissFrames = 0
+local aimbotCursorMissFrames = 0
+local aimbotLastAppliedCameraCFrame = nil
+local aimbotLastTargetScan = 0
+local silentAimLastScan = 0
+local ensureWeaponAimHooks
+local weaponAimRuntime = {
+    ready = false,
+    firing = false,
+    shotResolved = false,
+    shotTarget = nil,
+    lastAttempt = 0,
+}
+local aimbotLockedRoot = nil
+local aimbotLockedHumanoid = nil
+local aimbotOriginalAutoRotate = nil
 
-    local currentTarget = nil
-    local toggleState = false
-    local debounce = false
+local aimbotGetMouseLocation = aimbotInputService.GetMouseLocation
 
-    local function getClosest(cframe)
-        local ray = Ray.new(cframe.Position, cframe.LookVector).Unit
-        local target = nil
-        local mag = math.huge
-        local screenCenter = workspace.CurrentCamera.ViewportSize / 2
+local function getAimCursorPosition()
+    local ok, pos = pcall(aimbotGetMouseLocation, aimbotInputService)
+    if ok and typeof(pos) == "Vector2" then
+        return pos
+    end
+    return nil
+end
 
-        for i, v in pairs(Players:GetPlayers()) do
-            if v.Character and v.Character:FindFirstChild(lockPart) and v.Character:FindFirstChild("Humanoid") and v.Character:FindFirstChild("HumanoidRootPart") and v ~= Players.LocalPlayer and (v.Team ~= Players.LocalPlayer.Team or (not teamCheck)) then
-                local screenPoint, onScreen = workspace.CurrentCamera:WorldToViewportPoint(v.Character[lockPart].Position)
-                local distanceFromCenter = (Vector2.new(screenPoint.X, screenPoint.Y) - screenCenter).Magnitude
+local function resetAimTracking()
+    aimbotLastAimError = nil
+    aimbotLastMouseMove = nil
+    aimbotLastTargetScreen = nil
+    aimbotLastCursorPos = nil
+    aimbotMouseMissFrames = 0
+    aimbotCursorMissFrames = 0
+    aimbotLastAppliedCameraCFrame = nil
+end
 
-                if onScreen and distanceFromCenter <= fov then
-                    local magBuf = (v.Character[lockPart].Position - ray:ClosestPoint(v.Character[lockPart].Position)).Magnitude
-                    if magBuf < mag then
-                        mag = magBuf
-                        target = v
-                    end
-                end
-            end
+-- Экранная ошибка «куда надо двигать мышь». Если цель позади камеры,
+-- переводим углы в экранные пиксели, чтобы не терять цель и не дёргать камеру.
+local function getAimScreenError(camera, targetPosition, reference)
+    local screenPoint = camera:WorldToViewportPoint(targetPosition)
+    if screenPoint.Z > 0 then
+        return Vector2.new(screenPoint.X - reference.X, screenPoint.Y - reference.Y)
+    end
+    local rel = camera.CFrame:PointToObjectSpace(targetPosition)
+    local yaw = math.atan2(rel.X, -rel.Z)
+    local flat = math.sqrt(rel.X * rel.X + rel.Z * rel.Z)
+    local pitch = math.atan2(rel.Y, flat)
+    local viewport = camera.ViewportSize
+    local focal = (viewport.Y * 0.5) / math.tan(math.rad(camera.FieldOfView) * 0.5)
+    return Vector2.new(yaw * focal, -pitch * focal)
+end
+
+local function applyAimModeOverride()
+    if aimbotForcedMode == "auto" then
+        -- Если в игре есть оружейная система с bodycam-камерой (RocoreRuntime),
+        -- автоматически выбираем наводку через хук оружия.
+        if ensureWeaponAimHooks and ensureWeaponAimHooks() then
+            aimbotAimMode = "weapon"
+        else
+            aimbotAimMode = "camera"
         end
+    else
+        aimbotAimMode = aimbotForcedMode
+        if aimbotAimMode == "weapon" and not (ensureWeaponAimHooks and ensureWeaponAimHooks()) then
+            aimbotAimMode = "camera"
+        end
+    end
+end
+
+local function getTargetCharacter(target)
+    if not target then return nil end
+    if target:IsA("Player") then
+        return resolvePlayerCharacter(target)
+    elseif target:IsA("Model") then
         return target
     end
+    return nil
+end
 
-    local function updateFOVRing()
-        FOVring.Position = workspace.CurrentCamera.ViewportSize / 2
-        FOVring.Radius = fov
-    end
+local aimbotBotCache = {}
+local aimbotBotCacheReady = false
+local aimbotBotList = {}
+local aimbotBotListDirty = true
+local aimbotBotInfo = {}
 
-    local function highlightTarget(target)
-        if highlightEnabled and target and target.Character then
-            local highlight = Instance.new("Highlight")
-            highlight.Adornee = target.Character
-            highlight.FillColor = Color3.fromRGB(255, 128, 128)
-            highlight.OutlineColor = Color3.fromRGB(255, 0, 0)
-            highlight.Parent = target.Character
+local function isBotCharacterModel(model)
+    if not model or not model:IsA("Model") then return false end
+    local localPlayer = aimbotPlayers.LocalPlayer
+    if model == localPlayer.Character or model == resolvePlayerCharacter(localPlayer) then return false end
+    if aimbotPlayers:GetPlayerFromCharacter(model) then return false end
+    -- Кастомные тела игроков не считаем ботами.
+    if isCustomPlayerBody(model) then return false end
+    return getCharacterHumanoid(model) ~= nil
+end
+
+local function registerBotFromInstance(instance)
+    if instance:IsA("Model") then
+        if not aimbotBotCache[instance] and isBotCharacterModel(instance) then
+            aimbotBotCache[instance] = true
+            aimbotBotListDirty = true
+        end
+    elseif instance:IsA("Humanoid") then
+        local model = instance.Parent
+        while model and model ~= workspace and not model:IsA("Model") do
+            model = model.Parent
+        end
+        if model and model ~= workspace and not aimbotBotCache[model] and isBotCharacterModel(model) then
+            aimbotBotCache[model] = true
+            aimbotBotListDirty = true
         end
     end
+end
 
-    local function removeHighlight(target)
-        if highlightEnabled and target and target.Character and target.Character:FindFirstChildOfClass("Highlight") then
-            target.Character:FindFirstChildOfClass("Highlight"):Destroy()
-        end
-    end
-
-    local function predictPosition(target)
-        if target and target.Character and target.Character:FindFirstChild("HumanoidRootPart") then
-            local velocity = target.Character.HumanoidRootPart.Velocity
-            local position = target.Character[lockPart].Position
-            return position + (velocity * predictionFactor)
-        end
-        return nil
-    end
-
-    local function handleToggle()
-        if debounce then return end
-        debounce = true
-        toggleState = not toggleState
-        wait(0.3)
-        debounce = false
-    end
-
-    aimbotLoop = RunService.RenderStepped:Connect(function()
-        if aimbotEnabled then
-            updateFOVRing()
-            local cam = workspace.CurrentCamera
-
-            if UserInputService:IsKeyDown(ToggleKey) and not debounce then
-                handleToggle()
+local function ensureBotCache()
+    if aimbotBotCacheReady then return end
+    aimbotBotCacheReady = true
+    forEachCharacterModel(workspace, registerBotFromInstance)
+    workspace.DescendantAdded:Connect(registerBotFromInstance)
+    workspace.DescendantRemoving:Connect(function(instance)
+        if instance:IsA("Model") then
+            if aimbotBotCache[instance] then
+                aimbotBotCache[instance] = nil
+                aimbotBotInfo[instance] = nil
+                aimbotBotListDirty = true
             end
-
-            if toggleState then
-                if not currentTarget then
-                    currentTarget = getClosest(cam.CFrame)
-                    highlightTarget(currentTarget)
-                end
-
-                if currentTarget and currentTarget.Character and currentTarget.Character:FindFirstChild(lockPart) then
-                    local predictedPosition = predictPosition(currentTarget)
-                    if predictedPosition then
-                        workspace.CurrentCamera.CFrame = workspace.CurrentCamera.CFrame:Lerp(CFrame.new(cam.CFrame.Position, predictedPosition), smoothing)
-                    end
-                    FOVring.Color = Color3.fromRGB(0, 255, 0)
-                else
-                    FOVring.Color = Color3.fromRGB(255, 128, 128)
-                end
-            else
-                if currentTarget and highlightEnabled then
-                    removeHighlight(currentTarget)
-                end
-                currentTarget = nil
-                FOVring.Color = Color3.fromRGB(255, 128, 128)
+        elseif instance:IsA("Humanoid") then
+            local model = instance.Parent
+            while model and model ~= workspace and not model:IsA("Model") do
+                model = model.Parent
+            end
+            if model and aimbotBotCache[model] then
+                aimbotBotCache[model] = nil
+                aimbotBotInfo[model] = nil
+                aimbotBotListDirty = true
             end
         end
     end)
 end
 
+local function getBotCharacters()
+    ensureBotCache()
+    if aimbotBotListDirty then
+        local list = {}
+        for model in pairs(aimbotBotCache) do
+            if model.Parent then
+                list[#list + 1] = model
+            else
+                aimbotBotCache[model] = nil
+                aimbotBotInfo[model] = nil
+            end
+        end
+        aimbotBotList = list
+        aimbotBotListDirty = false
+    end
+    return aimbotBotList
+end
+
+local aimbotWallParams = RaycastParams.new()
+aimbotWallParams.FilterType = Enum.RaycastFilterType.Exclude
+aimbotWallParams.IgnoreWater = true
+local aimbotWallFilter = {nil, nil}
+
+local function isTargetBehindWall(targetCharacter, localCharacter)
+    localCharacter = localCharacter or getLocalAimCharacter()
+    if not localCharacter or not targetCharacter then return false end
+    local originPart = getCharacterHead(localCharacter) or getCharacterRoot(localCharacter)
+    local targetPart = getCharacterHead(targetCharacter) or getCharacterRoot(targetCharacter)
+    if not originPart or not targetPart then return false end
+
+    aimbotWallFilter[1] = localCharacter
+    aimbotWallFilter[2] = targetCharacter
+    aimbotWallParams.FilterDescendantsInstances = aimbotWallFilter
+
+    local result = workspace:Raycast(originPart.Position, targetPart.Position - originPart.Position, aimbotWallParams)
+    return result ~= nil
+end
+
+local function isValidTarget(target)
+    if not target then return false end
+    if target:IsA("Player") then
+        if not target.Parent then return false end
+        if target == aimbotPlayers.LocalPlayer then return false end
+        if aimbotTeamCheck and isPlayerSameTeam(target, aimbotPlayers.LocalPlayer) then return false end
+    elseif target:IsA("Model") then
+        if not target.Parent then return false end
+        if aimbotPlayers:GetPlayerFromCharacter(target) then return false end
+        if ignoreBots and not isCustomPlayerBody(target) then return false end
+    else
+        return false
+    end
+    local character = getTargetCharacter(target)
+    if not character or not character.Parent then return false end
+    local head = getCharacterHead(character)
+    if not head then return false end
+    local humanoid = getCharacterHumanoid(character)
+    if not humanoid then return false end
+    if humanoid.Health <= 0 then return false end
+    if aimbotMaxDistance > 0 then
+        local localRoot = getCharacterRoot(getLocalAimCharacter())
+        if localRoot and (head.Position - localRoot.Position).Magnitude > aimbotMaxDistance then
+            return false
+        end
+    end
+    if aimbotWallCheck and isTargetBehindWall(character) then return false end
+    return true
+end
+
+local AIMBOT_CURSOR_MODE = "cursor"
+
+-- Точка, относительно которой считается FOV и приоритет "FOV".
+-- В режиме курсора это сам курсор, в остальных режимах — центр экрана (прицел).
+local function getAimFovReference(camera)
+    local center = camera.ViewportSize / 2
+    if aimbotAimMode == AIMBOT_CURSOR_MODE then
+        return getAimCursorPosition() or center
+    end
+    return center
+end
+
+local function getTargetViewportPosition(camera, target)
+    local character = getTargetCharacter(target)
+    if not character then return nil end
+    local head = getCharacterHead(character)
+    if not head then return nil end
+    local screenPoint, onScreen = camera:WorldToViewportPoint(head.Position)
+    if not onScreen then return nil end
+    return Vector2.new(screenPoint.X, screenPoint.Y)
+end
+
+local function getAimTargetScore(target, camera, priority)
+    local character = getTargetCharacter(target)
+    if not character then return math.huge end
+    local head = getCharacterHead(character)
+    if not head then return math.huge end
+    if priority == "distance" then
+        local localCharacter = getLocalAimCharacter()
+        local localRoot = getCharacterRoot(localCharacter)
+        local playerPosition = localRoot and localRoot.Position or camera.CFrame.Position
+        return (head.Position - playerPosition).Magnitude
+    elseif priority == "health" then
+        local humanoid = getCharacterHumanoid(character)
+        return humanoid and humanoid.Health or math.huge
+    end
+    local screenPos = getTargetViewportPosition(camera, target)
+    if not screenPos then return math.huge end
+    local reference = getAimFovReference(camera)
+    local dx, dy = screenPos.X - reference.X, screenPos.Y - reference.Y
+    return math.sqrt(dx * dx + dy * dy)
+end
+
+local function isTargetInFov(target, camera)
+    local screenPos = getTargetViewportPosition(camera, target)
+    if not screenPos then return false end
+    local reference = getAimFovReference(camera)
+    local dx, dy = screenPos.X - reference.X, screenPos.Y - reference.Y
+    return (dx * dx + dy * dy) <= (fov * fov)
+end
+
+local function getClosest(cframe)
+    local localPlayer = aimbotPlayers.LocalPlayer
+    local camera = workspace.CurrentCamera
+    local localCharacter = getLocalAimCharacter()
+    local localRoot = getCharacterRoot(localCharacter)
+    -- Для приоритета «Дистанция» считаем расстояние именно от персонажа игрока, а не от камеры.
+    local playerPosition = localRoot and localRoot.Position or camera.CFrame.Position
+    local ray = Ray.new(cframe.Position, cframe.LookVector).Unit
+    local bestTarget = nil
+    local bestScore = math.huge
+    local bestRayDistance = math.huge
+    local fovReference = getAimFovReference(camera)
+
+    local function consider(target, character, cachedHead, cachedHumanoid, cachedRoot)
+        if not character then return end
+        local head = cachedHead or getCharacterHead(character)
+        local humanoid = cachedHumanoid or getCharacterHumanoid(character)
+        local root = cachedRoot or getCharacterRoot(character)
+        if not (head and humanoid and root) then return end
+        -- Мёртвые цели всегда пропускаем, чтобы сразу взять следующего живого.
+        if humanoid.Health <= 0 then return end
+        -- Ограничение максимальной дистанции от персонажа игрока (0 = без лимита).
+        if aimbotMaxDistance > 0 and (head.Position - playerPosition).Magnitude > aimbotMaxDistance then return end
+        -- Если включена проверка стен — не берём цели, закрытые препятствием.
+        local screenPoint, onScreen = camera:WorldToViewportPoint(head.Position)
+        if not onScreen then return end
+        local screenX, screenY = screenPoint.X, screenPoint.Y
+        local dx, dy = screenX - fovReference.X, screenY - fovReference.Y
+        local distanceFromCenter = math.sqrt(dx * dx + dy * dy)
+        if distanceFromCenter > fov then return end
+
+        -- Проверяем стену только для целей, которые уже прошли FOV/дистанцию.
+        if aimbotWallCheck and isTargetBehindWall(character, localCharacter) then return end
+
+        local rayDistance = (head.Position - ray:ClosestPoint(head.Position)).Magnitude
+        local score
+        if aimbotPriority == "distance" then
+            score = (head.Position - playerPosition).Magnitude
+        elseif aimbotPriority == "health" then
+            score = humanoid.Health
+        else
+            score = distanceFromCenter
+        end
+
+        if score < bestScore or (score == bestScore and rayDistance < bestRayDistance) then
+            bestScore = score
+            bestRayDistance = rayDistance
+            bestTarget = target
+        end
+    end
+
+    for _, player in pairs(aimbotPlayers:GetPlayers()) do
+        if player ~= localPlayer and (not aimbotTeamCheck or not isPlayerSameTeam(player, localPlayer)) then
+            consider(player, getTargetCharacter(player))
+        end
+    end
+
+    if not ignoreBots then
+        for _, model in ipairs(getBotCharacters()) do
+            if not isCustomPlayerBody(model) then
+                local info = aimbotBotInfo[model]
+                if not info then
+                    info = {}
+                    aimbotBotInfo[model] = info
+                end
+                if not (info.head and info.head.Parent
+                    and info.humanoid and info.humanoid.Parent
+                    and info.root and info.root.Parent) then
+                    info.head = getCharacterHead(model)
+                    info.humanoid = getCharacterHumanoid(model)
+                    info.root = getCharacterRoot(model)
+                end
+                consider(model, model, info.head, info.humanoid, info.root)
+            end
+        end
+    end
+
+    return bestTarget, bestScore
+end
+
+
+--// Оружейный Silent Aim для игр с bodycam/внутренней оружейной системой (RocoreRuntime).
+-- В отличие от обычного Silent Aim, здесь не двигается камера и не меняется персонаж:
+-- перехватывается muzzleCFrame оружейной системы, и пуля летит в предсказанную точку
+-- цели с учётом скорости пули, гравитации и скорости движения цели.
+ensureWeaponAimHooks = function()
+    local rt = weaponAimRuntime
+    if rt.ready then return true end
+    local now = os.clock()
+    if rt.lastAttempt > 0 and now - rt.lastAttempt < 2 then return false end
+    rt.lastAttempt = now
+
+    local okRS, replicatedStorage = pcall(function()
+        return game:GetService("ReplicatedStorage")
+    end)
+    if not okRS or not replicatedStorage then return false end
+    local runtime = replicatedStorage:FindFirstChild("RocoreRuntime")
+    local systems = runtime and runtime:FindFirstChild("Systems")
+    local weaponSystem = systems and systems:FindFirstChild("WeaponSystem")
+    if not weaponSystem then return false end
+
+    local function getModule(name)
+        local module = weaponSystem:FindFirstChild(name)
+        if not module then return nil end
+        local ok, result = pcall(require, module)
+        if ok and result ~= nil then
+            return result
+        end
+        return nil
+    end
+
+    local control = getModule("WeaponControlServiceClient")
+    local ballistics = getModule("Ballistics")
+    if type(control) ~= "table" or type(ballistics) ~= "table" then return false end
+    if type(control.muzzleCFrame) ~= "function" or type(control.fire) ~= "function" then return false end
+    local view = getModule("ViewmodelServiceClient")
+    local weaponConfig = getModule("WeaponConfig")
+
+    local function isActive()
+        if silentAimEnabled then return true end
+        return aimbotActive and aimbotAimMode == "weapon"
+    end
+
+    local function getWeaponAimTarget()
+        local camera = workspace.CurrentCamera
+        if not camera then return nil end
+        if aimbotActive and aimbotAimMode == "weapon"
+            and currentTarget and isValidTarget(currentTarget) and isTargetInFov(currentTarget, camera) then
+            return currentTarget
+        end
+        local target = getClosest(camera.CFrame)
+        if not target then return nil end
+        if not isValidTarget(target) or not isTargetInFov(target, camera) then return nil end
+        return target
+    end
+
+    local function getWeaponAimPart(target)
+        local character = getTargetCharacter(target)
+        if not character then return nil end
+        return getCharacterHead(character) or getCharacterRoot(character)
+    end
+
+    local function applyWeaponPrediction(session, shotPart, aimPoint, muzzlePosition)
+        if type(aimPoint) ~= "Vector3" or type(muzzlePosition) ~= "Vector3" then return aimPoint end
+        if type(weaponConfig) ~= "table" or type(session) ~= "table" then return aimPoint end
+        local profile = session.profile
+        if type(profile) ~= "table" or type(profile.muzzleVelocity) ~= "number" then return aimPoint end
+        local studsPerMetre = tonumber(weaponConfig.studsPerMetre) or 1
+        local speed = profile.muzzleVelocity * studsPerMetre
+        if speed <= 0 then return aimPoint end
+        local travel = math.clamp((aimPoint - muzzlePosition).Magnitude / math.max(speed, 1), 0, 1)
+        local velocity = shotPart.AssemblyLinearVelocity or Vector3.zero
+        local gravity = Vector3.zero
+        pcall(function()
+            if type(weaponConfig.gravity) == "function" then
+                gravity = weaponConfig.gravity() or Vector3.zero
+            end
+        end)
+        return aimPoint + velocity * travel - gravity * (0.5 * travel * travel)
+    end
+
+    local originalMuzzle = control.muzzleCFrame
+    control.muzzleCFrame = function(session, ...)
+        local cf = originalMuzzle(session, ...)
+        if not isActive() or not rt.firing or type(cf) ~= "CFrame" then return cf end
+        if not rt.shotResolved then
+            rt.shotResolved = true
+            rt.shotTarget = getWeaponAimTarget()
+        end
+        local target = rt.shotTarget
+        if target then
+            local shotPart = getWeaponAimPart(target)
+            if shotPart and shotPart.Parent then
+                local aimPoint = shotPart.Position
+                pcall(function()
+                    aimPoint = applyWeaponPrediction(session, shotPart, aimPoint, cf.Position)
+                end)
+                local direction = aimPoint - cf.Position
+                if direction.Magnitude > 0.001 then
+                    return CFrame.lookAt(cf.Position, cf.Position + direction.Unit)
+                end
+            end
+        end
+        return cf
+    end
+
+    local originalFire = control.fire
+    control.fire = function(self, ...)
+        local wasFiring, wasResolved, previousTarget = rt.firing, rt.shotResolved, rt.shotTarget
+        rt.firing = true
+        rt.shotResolved = false
+        rt.shotTarget = nil
+        local results = table.pack(pcall(originalFire, self, ...))
+        rt.firing, rt.shotResolved, rt.shotTarget = wasFiring, wasResolved, previousTarget
+        if not results[1] then error(results[2], 0) end
+        return table.unpack(results, 2, results.n)
+    end
+
+    if type(ballistics.spread) == "function" then
+        local originalSpread = ballistics.spread
+        ballistics.spread = function(cf, angle, random, ...)
+            local result = originalSpread(cf, angle, random, ...)
+            if isActive() and rt.firing and type(cf) == "CFrame" then
+                return cf.LookVector
+            end
+            return result
+        end
+    end
+
+    if type(view) == "table" and type(view.kick) == "function" then
+        local originalKick = view.kick
+        view.kick = function(...)
+            if isActive() then return end
+            return originalKick(...)
+        end
+    end
+
+    rt.ready = true
+    return true
+end
+
+--// Silent Aim: не двигаем камеру, а подменяем точку попадания / направление
+-- выстрела на голову выбранной цели. Работает в играх, которые используют
+-- Mouse.Hit/Mouse.Target или шлют направление/CFrame через aim-remote.
+local function getSilentAimTarget()
+    if not silentAimEnabled then return nil end
+    local camera = workspace.CurrentCamera
+    if not camera then return nil end
+    if silentAimTarget and (not isValidTarget(silentAimTarget) or not isTargetInFov(silentAimTarget, camera)) then
+        silentAimTarget = nil
+    end
+    local now = os.clock()
+    if not silentAimTarget or now - silentAimLastScan >= 0.05 then
+        silentAimLastScan = now
+        local bestTarget, bestScore = getClosest(camera.CFrame)
+        if not silentAimTarget then
+            silentAimTarget = bestTarget
+        elseif bestTarget and bestTarget ~= silentAimTarget then
+            local currentScore = getAimTargetScore(silentAimTarget, camera, aimbotPriority)
+            if currentScore == math.huge or bestScore < currentScore * 0.85 then
+                silentAimTarget = bestTarget
+            end
+        end
+    end
+    return silentAimTarget
+end
+
+local function getSilentAimHead()
+    local target = getSilentAimTarget()
+    if not target then return nil, nil end
+    local character = getTargetCharacter(target)
+    return getCharacterHead(character), character
+end
+
+local function isSilentAimRemote(instance)
+    if not instance or not instance.Name then return false end
+    if not (instance:IsA("RemoteEvent")
+        or instance:IsA("RemoteFunction")
+        or instance:IsA("BindableEvent")
+        or instance:IsA("UnreliableRemoteEvent")) then
+        return false
+    end
+    local name = string.lower(instance.Name)
+    local patterns = {"aim", "shoot", "shot", "fire", "attack", "bullet", "projectile", "weapon", "gun", "hit", "damage", "combat", "mouse", "ray"}
+    for _, pattern in ipairs(patterns) do
+        if name:find(pattern, 1, true) then return true end
+    end
+    return false
+end
+
+local function rewriteSilentAimArg(arg, targetHead)
+    local camera = workspace.CurrentCamera
+    if not camera or not targetHead then return nil end
+    local cameraCFrame = camera.CFrame
+    local cameraPosition = cameraCFrame.Position
+    local lookVector = cameraCFrame.LookVector
+    local argType = typeof(arg)
+
+    if argType == "Vector3" then
+        local magnitude = arg.Magnitude
+        -- Меняем только единичные векторы направления, похожие на взгляд камеры.
+        -- Координаты, скорости и импульсы не трогаем, чтобы не ломать движение.
+        if magnitude > 0.5 and magnitude < 1.5 and arg:Dot(lookVector) > 0.5 then
+            local direction = targetHead.Position - cameraPosition
+            if direction.Magnitude > 0.01 then
+                return direction.Unit
+            end
+        end
+    elseif argType == "CFrame" then
+        -- Переписываем только «камерные» CFrame рядом с игроком.
+        local offset = (arg.Position - cameraPosition).Magnitude
+        if offset < 12 and arg.LookVector:Dot(lookVector) > 0.3 then
+            local direction = targetHead.Position - arg.Position
+            if direction.Magnitude > 0.01 then
+                return CFrame.lookAt(arg.Position, arg.Position + direction.Unit)
+            end
+        end
+    end
+    return nil
+end
+
+local function installSilentAimHooks()
+    if silentAimHooksInstalled then return true end
+    if type(hookmetamethod) ~= "function" or type(getnamecallmethod) ~= "function" then
+        return false
+    end
+
+    local mouse = aimbotPlayers.LocalPlayer:GetMouse()
+    local oldIndex
+    local oldNamecall
+    local unpackArgs = table.unpack or unpack
+
+    -- Луч от камеры точно в голову выбранной цели (для Mouse.UnitRay и
+    -- Camera:ScreenPointToRay/ViewportPointToRay, которыми пользуются шутеры).
+    local function silentAimRay()
+        local head = getSilentAimHead()
+        if not head then return nil end
+        local camera = workspace.CurrentCamera
+        if not camera then return nil end
+        local origin = camera.CFrame.Position
+        local direction = head.Position - origin
+        if direction.Magnitude < 0.01 then return nil end
+        return Ray.new(origin, direction.Unit * 1000)
+    end
+
+    local indexOk = pcall(function()
+        oldIndex = hookmetamethod(game, "__index", function(self, key)
+            if silentAimEnabled and self == mouse then
+                if key == "Hit" then
+                    local head = getSilentAimHead()
+                    if head then return CFrame.new(head.Position) end
+                elseif key == "Target" then
+                    local head = getSilentAimHead()
+                    if head then return head end
+                elseif key == "UnitRay" then
+                    local ray = silentAimRay()
+                    if ray then return ray end
+                end
+            end
+            return oldIndex(self, key)
+        end)
+    end)
+
+    local namecallOk = pcall(function()
+        oldNamecall = hookmetamethod(game, "__namecall", function(self, ...)
+            if silentAimEnabled then
+                local method = getnamecallmethod()
+                local camera = workspace.CurrentCamera
+                if camera and self == camera
+                    and (method == "ScreenPointToRay" or method == "ViewportPointToRay") then
+                    local ray = silentAimRay()
+                    if ray then return ray end
+                end
+                if (method == "FireServer" or method == "InvokeServer" or method == "Fire" or method == "Invoke")
+                    and isSilentAimRemote(self) then
+                    local targetHead = getSilentAimHead()
+                    if targetHead then
+                        -- table.pack сохраняет nil-аргументы и их количество.
+                        local args = table.pack and table.pack(...) or {n = select("#", ...), ...}
+                        local changed = false
+                        for i = 1, args.n do
+                            local replacement = rewriteSilentAimArg(args[i], targetHead)
+                            if replacement ~= nil then
+                                args[i] = replacement
+                                changed = true
+                            end
+                        end
+                        if changed then
+                            return oldNamecall(self, unpackArgs(args, 1, args.n))
+                        end
+                    end
+                end
+            end
+            return oldNamecall(self, ...)
+        end)
+    end)
+
+    if not indexOk and not namecallOk then return false end
+    silentAimHooksInstalled = true
+    return true
+end
+
+local function removeHighlight()
+    if currentHighlight then
+        pcall(function()
+            currentHighlight:Destroy()
+        end)
+        currentHighlight = nil
+    end
+end
+
+local function highlightTarget(target)
+    removeHighlight()
+    local character = getTargetCharacter(target)
+    if character then
+        local highlight = Instance.new("Highlight")
+        highlight.Adornee = character
+        highlight.FillColor = Color3.fromRGB(255, 128, 128)
+        highlight.OutlineColor = Color3.fromRGB(255, 0, 0)
+        highlight.Parent = character
+        currentHighlight = highlight
+    end
+end
+
+local function clearTarget()
+    removeHighlight()
+    currentTarget = nil
+    resetAimTracking()
+    if aimbotFOVRing then
+        aimbotFOVRing.Color = Color3.fromRGB(255, 128, 128)
+    end
+end
+
+local function predictPosition(target)
+    local character = getTargetCharacter(target)
+    local root = getCharacterRoot(character)
+    local head = getCharacterHead(character)
+    if root and head then
+        local velocity = root.Velocity
+        return head.Position + (velocity * aimbotPredictionFactor)
+    end
+    return nil
+end
+
+local function unlockCharacter()
+    if aimbotLockedHumanoid then
+        pcall(function()
+            aimbotLockedHumanoid.AutoRotate = aimbotOriginalAutoRotate ~= false
+        end)
+    end
+    aimbotLockedRoot = nil
+    aimbotLockedHumanoid = nil
+    aimbotOriginalAutoRotate = nil
+end
+
+-- Поворачиваем персонажа (HumanoidRootPart) в сторону цели. Оружие в большинстве
+-- игр наследует направление от тела/рута, поэтому без этого пули летят по старой камере.
+-- includePitch нужен для bodycam-игр, где камера/прицел привязаны к телу и наклону.
+local function alignCharacter(targetPosition, includePitch)
+    local character = getLocalAimCharacter()
+    local root = getCharacterRoot(character)
+    local humanoid = getCharacterHumanoid(character)
+    if not root or not humanoid then
+        unlockCharacter()
+        return
+    end
+    if aimbotLockedRoot ~= root or aimbotLockedHumanoid ~= humanoid then
+        unlockCharacter()
+        aimbotLockedRoot = root
+        aimbotLockedHumanoid = humanoid
+        aimbotOriginalAutoRotate = humanoid.AutoRotate
+    end
+    if humanoid.AutoRotate then
+        humanoid.AutoRotate = false
+    end
+    local lookTarget = Vector3.new(targetPosition.X, root.Position.Y, targetPosition.Z)
+    if includePitch then
+        lookTarget = targetPosition
+    end
+    if (lookTarget - root.Position).Magnitude > 0.05 then
+        local targetCFrame = CFrame.lookAt(root.Position, lookTarget)
+        root.CFrame = root.CFrame:Lerp(targetCFrame, math.clamp(aimbotSmoothing, 0.05, 1))
+    end
+end
+
+local function restoreCamera()
+    if aimbotLockedCamera then
+        local lockedCamera = aimbotLockedCamera
+        local originalType = aimbotOriginalCameraType
+        aimbotLockedCamera = nil
+        aimbotOriginalCameraType = nil
+        aimbotLockOffset = nil
+        pcall(function()
+            lockedCamera.CameraType = originalType or Enum.CameraType.Custom
+        end)
+    end
+end
+
+local function lockCamera(camera)
+    if aimbotLockedCamera ~= camera then
+        restoreCamera()
+        aimbotLockedCamera = camera
+        aimbotOriginalCameraType = camera.CameraType
+        local localCharacter = getLocalAimCharacter()
+        local root = getCharacterRoot(localCharacter)
+        if root then
+            -- Храним смещение камеры в локальных координатах персонажа,
+            -- чтобы в bodycam-режиме камера поворачивалась вместе с телом.
+            aimbotLockOffset = root.CFrame:PointToObjectSpace(camera.CFrame.Position)
+        else
+            aimbotLockOffset = nil
+        end
+    end
+    if camera.CameraType ~= Enum.CameraType.Scriptable then
+        camera.CameraType = Enum.CameraType.Scriptable
+    end
+end
+
+-- Резервный режим (если mousemoverel недоступен): разворачиваем камеру напрямую.
+local function aimCameraAt(camera, targetPosition)
+    lockCamera(camera)
+
+    local cameraPosition = camera.CFrame.Position
+    local localCharacter = getLocalAimCharacter()
+    local root = getCharacterRoot(localCharacter)
+    if root and aimbotLockOffset then
+        cameraPosition = root.CFrame:PointToWorldSpace(aimbotLockOffset)
+    end
+
+    if (targetPosition - cameraPosition).Magnitude > 0.01 then
+        local targetCFrame = CFrame.lookAt(cameraPosition, targetPosition)
+        camera.CFrame = camera.CFrame:Lerp(targetCFrame, aimbotSmoothing)
+    end
+end
+
+-- Универсальное наведение:
+--  * "camera" — крутим камеру мышью, чтобы голова цели была в центре экрана (как раньше);
+--  * "cursor" — для игр без прицела со свободным курсором: двигаем сам курсор к голове;
+--  * "direct" — если мышь вообще не влияет на камеру/курсор, крутим камеру напрямую через CFrame.
+-- Режим определяется автоматически по отклику камеры и курсора на движение мыши.
+local function updateMouseAim(camera, targetPosition)
+    if not aimbotMouseMove then return end
+    if aimbotAimMode == "direct" then return end
+
+    local viewport = camera.ViewportSize
+    local center = viewport / 2
+    local cursorPosition = getAimCursorPosition() or center
+    local reference = aimbotAimMode == "cursor" and cursorPosition or center
+    local errorVector = getAimScreenError(camera, targetPosition, reference)
+    local errorMagnitude = math.sqrt(errorVector.X * errorVector.X + errorVector.Y * errorVector.Y)
+
+    if errorMagnitude < 0.5 then
+        aimbotLastAimError = nil
+        aimbotLastMouseMove = nil
+        aimbotLastCursorPos = cursorPosition
+        return
+    end
+
+    local switchedMode = false
+    -- Оцениваем отклик камеры/курсора на прошлое движение мыши.
+    if aimbotLastAimError and aimbotLastMouseMove then
+        local moved = aimbotLastMouseMove
+        local movedMag2 = moved.X * moved.X + moved.Y * moved.Y
+        if movedMag2 > 0.25 then
+            local errorChange = aimbotLastAimError - errorVector
+            local cameraResponse = (errorChange.X * moved.X + errorChange.Y * moved.Y) / movedMag2
+            local cursorResponse = 0
+            if aimbotLastCursorPos then
+                local cursorDelta = cursorPosition - aimbotLastCursorPos
+                cursorResponse = (cursorDelta.X * moved.X + cursorDelta.Y * moved.Y) / movedMag2
+            end
+
+            if aimbotForcedMode == "auto" then
+                if aimbotAimMode == "camera" then
+                    if cameraResponse > 0.05 then
+                        aimbotMouseMissFrames = 0
+                    elseif cursorResponse > 0.4 then
+                        -- Мышь двигает свободный курсор, а не камеру.
+                        aimbotAimMode = "cursor"
+                        aimbotMouseGain = 1
+                        aimbotMouseCalibrated = true
+                        resetAimTracking()
+                        switchedMode = true
+                    elseif math.abs(errorChange.X) < 0.5 and math.abs(errorChange.Y) < 0.5 then
+                        aimbotMouseMissFrames = aimbotMouseMissFrames + 1
+                        if aimbotMouseMissFrames >= 45 then
+                            aimbotAimMode = "direct"
+                            resetAimTracking()
+                            switchedMode = true
+                        end
+                    end
+                elseif aimbotAimMode == "cursor" then
+                    if cursorResponse > 0.4 then
+                        aimbotMouseMissFrames = 0
+                    elseif cameraResponse > 0.05 then
+                        -- Камера всё же реагирует на мышь — переключаемся на неё.
+                        aimbotAimMode = "camera"
+                        aimbotMouseCalibrated = false
+                        resetAimTracking()
+                        switchedMode = true
+                    elseif math.abs(errorChange.X) < 0.5 and math.abs(errorChange.Y) < 0.5 then
+                        aimbotMouseMissFrames = aimbotMouseMissFrames + 1
+                        if aimbotMouseMissFrames >= 45 then
+                            aimbotAimMode = "direct"
+                            resetAimTracking()
+                            switchedMode = true
+                        end
+                    end
+                end
+            end
+
+            if not switchedMode then
+                local response = aimbotAimMode == "cursor" and cursorResponse or cameraResponse
+                if aimbotAimMode ~= "cursor" and cameraResponse <= 0.02 and cursorResponse > 0.4 then
+                    response = cursorResponse
+                end
+                -- Мягкая калибровка: ограничиваем множитель, чтобы прицел не уводило.
+                if response > 0.02 and response < 50 then
+                    local wantedGain = 1 / response
+                    if not aimbotMouseCalibrated then
+                        aimbotMouseGain = math.clamp(wantedGain, 0.05, 2)
+                        aimbotMouseCalibrated = true
+                    else
+                        aimbotMouseGain = math.clamp(aimbotMouseGain + (wantedGain - aimbotMouseGain) * 0.12, 0.05, 2)
+                    end
+                elseif response < -0.02 then
+                    -- Перелёт: режем чувствительность, чтобы мышь не кидало.
+                    aimbotMouseGain = math.clamp(aimbotMouseGain * 0.6, 0.05, 2)
+                end
+            end
+        end
+    end
+
+    if aimbotAimMode == "direct" or switchedMode then
+        return
+    end
+
+    -- Плавное доведение: за кадр проходим только часть ошибки и ограничиваем шаг.
+    local damping = 0.35
+    local fraction = math.clamp(aimbotMouseGain * damping, 0.03, 0.45)
+    local maxStep = math.max(viewport.X, viewport.Y) * 0.02
+    if not aimbotMouseCalibrated then
+        maxStep = math.min(maxStep, 4)
+    end
+
+    local moveX = errorVector.X * fraction
+    local moveY = errorVector.Y * fraction
+    local magnitude = math.sqrt(moveX * moveX + moveY * moveY)
+    if magnitude > maxStep and magnitude > 0 then
+        local scale = maxStep / magnitude
+        moveX = moveX * scale
+        moveY = moveY * scale
+        magnitude = maxStep
+    end
+
+    if magnitude < 0.05 then
+        aimbotLastAimError = nil
+        aimbotLastMouseMove = nil
+        aimbotLastCursorPos = cursorPosition
+        return
+    end
+
+    aimbotMouseMove(moveX, moveY)
+    aimbotLastAimError = errorVector
+    aimbotLastCursorPos = cursorPosition
+    aimbotLastMouseMove = Vector2.new(moveX, moveY)
+end
+
+local function updateDirectAimbotLate()
+    if not aimbotActive or aimbotAimMode ~= "direct" then return end
+    if not currentTarget or not isValidTarget(currentTarget) then return end
+    local targetPosition = predictPosition(currentTarget)
+    if not targetPosition then return end
+    local camera = workspace.CurrentCamera
+    if not camera then return end
+    alignCharacter(targetPosition, true)
+    aimCameraAt(camera, targetPosition)
+end
+
+local function startAimbot()
+    if aimbotLoop or aimbotRenderBound or aimbotLateRenderBound then return end
+
+    applyAimModeOverride()
+    -- Стартуем с малого множителя: первый кадр — короткий пробный сдвиг для
+    -- калибровки чувствительности, затем множитель подстроится под игру.
+    aimbotMouseGain = 0.3
+    aimbotMouseCalibrated = false
+    resetAimTracking()
+
+    if Drawing and Drawing.new then
+        local ok, ring = pcall(Drawing.new, "Circle")
+        if ok and ring then
+            aimbotFOVRing = ring
+            aimbotFOVRing.Visible = true
+            aimbotFOVRing.Thickness = 1
+            aimbotFOVRing.Radius = fov
+            aimbotFOVRing.Transparency = 0.8
+            aimbotFOVRing.Color = Color3.fromRGB(255, 128, 128)
+            local initialCamera = workspace.CurrentCamera
+            if initialCamera then
+                aimbotFOVRing.Position = initialCamera.ViewportSize / 2
+            end
+        end
+    end
+
+    local function updateAimbot()
+        local camera = workspace.CurrentCamera
+        if not camera then return end
+
+        if aimbotFOVRing then
+            local ringPosition = camera.ViewportSize / 2
+            if aimbotAimMode == "cursor" then
+                local cursorPosition = getAimCursorPosition()
+                if cursorPosition then
+                    ringPosition = cursorPosition
+                end
+            end
+            aimbotFOVRing.Position = ringPosition
+            aimbotFOVRing.Radius = fov
+        end
+
+        if aimbotActive then
+            if aimbotForcedMode == "auto"
+                and aimbotAimMode ~= "weapon"
+                and ensureWeaponAimHooks and ensureWeaponAimHooks() then
+                -- Модули оружейной системы могли подгрузиться уже после запуска аимбота.
+                aimbotAimMode = "weapon"
+            end
+
+            -- Цель сбрасывается, если она умерла/вышла из FOV/скрылась за стеной.
+            if currentTarget and (not isValidTarget(currentTarget) or not isTargetInFov(currentTarget, camera)) then
+                clearTarget()
+            end
+
+            -- Периодически пересматриваем цель, чтобы не залипать на одном боте,
+            -- когда в FOV их много. Переключение — только если новая цель заметно лучше.
+            local now = os.clock()
+            if not currentTarget or now - aimbotLastTargetScan >= 0.05 then
+                aimbotLastTargetScan = now
+                local bestTarget, bestScore = getClosest(camera.CFrame)
+                if not currentTarget then
+                    currentTarget = bestTarget
+                    if currentTarget then
+                        highlightTarget(currentTarget)
+                    end
+                elseif bestTarget and bestTarget ~= currentTarget then
+                    local currentScore = getAimTargetScore(currentTarget, camera, aimbotPriority)
+                    if currentScore == math.huge or bestScore < currentScore * 0.85 then
+                        clearTarget()
+                        currentTarget = bestTarget
+                        highlightTarget(currentTarget)
+                    end
+                end
+            end
+
+            local targetPosition = nil
+            if currentTarget then
+                targetPosition = predictPosition(currentTarget)
+                if not targetPosition then
+                    clearTarget()
+                end
+            end
+
+            if targetPosition then
+                if aimbotAimMode == "weapon" then
+                    -- В режиме оружия (bodycam) направление пули подменяется в хуке
+                    -- muzzleCFrame; камеру и персонажа не двигаем.
+                elseif aimbotAimMode == "direct" then
+                    if not aimbotMouseMode then
+                        alignCharacter(targetPosition, true)
+                        aimCameraAt(camera, targetPosition)
+                    end
+                elseif aimbotMouseMode then
+                    -- В мышином режиме НЕ крутим HumanoidRootPart вручную: игра сама
+                    -- поворачивает тело/камеру по движению мыши, и ручной CFrame
+                    -- складывался с мышью — камеру резко срывало.
+                    updateMouseAim(camera, targetPosition)
+                else
+                    alignCharacter(targetPosition)
+                    aimCameraAt(camera, targetPosition)
+                end
+                if aimbotFOVRing then
+                    aimbotFOVRing.Color = Color3.fromRGB(0, 255, 0)
+                end
+            else
+                if currentTarget then
+                    clearTarget()
+                end
+                unlockCharacter()
+                restoreCamera()
+                resetAimTracking()
+                if aimbotFOVRing then
+                    aimbotFOVRing.Color = Color3.fromRGB(255, 128, 128)
+                end
+            end
+        else
+            if currentTarget then
+                clearTarget()
+            end
+            unlockCharacter()
+            restoreCamera()
+            resetAimTracking()
+            if aimbotFOVRing then
+                aimbotFOVRing.Color = Color3.fromRGB(255, 128, 128)
+            end
+        end
+    end
+
+    -- В резервном режиме камеру наводим до RenderStepped и ещё раз в PreRender,
+    -- чтобы игра не успела перезаписать её своей камерой.
+    -- updateAimbot вызывается ровно один раз за кадр (раньше в обычном режиме
+    -- он был подписан и на RenderStep, и на PreRender — двойная работа каждый кадр).
+    if not aimbotMouseMode then
+        aimbotRunService:BindToRenderStep(AIMBOT_RENDER_BIND_NAME, Enum.RenderPriority.Last.Value, updateAimbot)
+        aimbotRenderBound = true
+    else
+        local renderEvent = aimbotRunService.PreRender or aimbotRunService.RenderStepped
+        aimbotLoop = renderEvent:Connect(updateAimbot)
+
+        -- В bodycam-режиме (direct) финальную доводку CFrame делаем позже
+        -- основного рендера, чтобы игра не перезаписала её своим обновлением камеры.
+        local latePriority = Enum.RenderPriority.Last.Value + 1
+        local lateBound = pcall(function()
+            aimbotRunService:BindToRenderStep(AIMBOT_LATE_RENDER_BIND_NAME, latePriority, updateDirectAimbotLate)
+        end)
+        if not lateBound then
+            aimbotRunService:BindToRenderStep(AIMBOT_LATE_RENDER_BIND_NAME, Enum.RenderPriority.Last.Value, updateDirectAimbotLate)
+        end
+        aimbotLateRenderBound = true
+    end
+end
+
 local function stopAimbot()
+    if aimbotRenderBound then
+        pcall(function()
+            aimbotRunService:UnbindFromRenderStep(AIMBOT_RENDER_BIND_NAME)
+        end)
+        aimbotRenderBound = false
+    end
+    if aimbotLateRenderBound then
+        pcall(function()
+            aimbotRunService:UnbindFromRenderStep(AIMBOT_LATE_RENDER_BIND_NAME)
+        end)
+        aimbotLateRenderBound = false
+    end
     if aimbotLoop then
         aimbotLoop:Disconnect()
         aimbotLoop = nil
     end
+    clearTarget()
+    unlockCharacter()
+    restoreCamera()
+    resetAimTracking()
+    if aimbotFOVRing then
+        pcall(function()
+            aimbotFOVRing:Remove()
+        end)
+        aimbotFOVRing = nil
+    end
 end
 
-AimBotChannel:Toggle("АимБот (H)", false, function(state)
-    if state then
-        aimbotEnabled = true
+-- Единая синхронизация состояния:
+--  * Toggle — наведение работает, пока включён переключатель «АимБот»;
+--  * Hold — наведение работает только пока зажата клавиша (биндить можно и без переключателя).
+local function syncAimbotState()
+    if aimbotMode == "Hold" then
+        aimbotActive = aimbotHeld and true or false
+    else
+        aimbotActive = aimbotEnabled and true or false
+    end
+    if aimbotActive then
         startAimbot()
     else
-        aimbotEnabled = false
         stopAimbot()
+    end
+end
+
+local function setAimbotToggleVisual(state)
+    local setters = AimBotChannel._toggleSetters
+    if setters and setters["АимБот"] then
+        pcall(setters["АимБот"], state and true or false)
+    end
+end
+
+local function restartAimbotForModeChange()
+    stopAimbot()
+    clearTarget()
+    unlockCharacter()
+    restoreCamera()
+    resetAimTracking()
+    applyAimModeOverride()
+    syncAimbotState()
+end
+
+AimBotChannel:Toggle("АимБот", false, function(state)
+    aimbotEnabled = state and true or false
+    if not aimbotEnabled then
+        aimbotHeld = false
+    end
+    syncAimbotState()
+end)
+
+AimBotChannel:Toggle("Silent Aim", false, function(state)
+    silentAimEnabled = state
+    silentAimTarget = nil
+    if state then
+        -- Если доступна оружейная система bodycam-игры, используем её хук muzzleCFrame
+        -- и не трогаем общие перехваты ремоутов/мыши, чтобы не конфликтовать с игрой.
+        local weaponOk = ensureWeaponAimHooks and ensureWeaponAimHooks()
+        local ok = false
+        if not weaponOk then
+            ok = installSilentAimHooks()
+        end
+        if weaponOk then
+            DiscordLib:Notification("Читы", "Silent Aim - Включён (оружие/bodycam)", "Ок")
+        elseif ok then
+            DiscordLib:Notification("Читы", "Silent Aim - Включён", "Ок")
+        else
+            DiscordLib:Notification("Читы", "Silent Aim не поддерживается этим экзекутором", "Ок")
+        end
+    else
+        weaponAimRuntime.firing = false
+        weaponAimRuntime.shotResolved = false
+        weaponAimRuntime.shotTarget = nil
+        DiscordLib:Notification("Читы", "Silent Aim - Выключен", "Ок")
+    end
+end)
+
+AimBotChannel:Toggle("Игнорировать ботов", false, function(state)
+    ignoreBots = state
+    if state and currentTarget and currentTarget:IsA("Model") then
+        clearTarget()
+    end
+end)
+
+AimBotChannel:Toggle("Проверка стен", false, function(state)
+    aimbotWallCheck = state
+    if not state then return end
+    local character = getTargetCharacter(currentTarget)
+    if character and isTargetBehindWall(character) then
+        clearTarget()
+    end
+end)
+
+AimBotChannel:Dropdown("Режим аимбота (Toggle/Hold)", {"Toggle", "Hold"}, function(selected)
+    aimbotMode = selected == "Hold" and "Hold" or "Toggle"
+    aimbotHeld = false
+    restartAimbotForModeChange()
+    DiscordLib:Notification("Читы", "Режим аимбота: " .. tostring(selected), "Ок")
+end)
+
+AimBotChannel:Bind("Клавиша аимбота", Enum.KeyCode.H, function(input, pressed)
+    pressed = pressed and true or false
+    if aimbotMode == "Hold" then
+        -- Hold: наведение только пока зажата клавиша; основной переключатель не нужен.
+        if aimbotHeld == pressed then return end
+        aimbotHeld = pressed
+        syncAimbotState()
+        return
+    end
+    -- Toggle: нажатие переключает аимбот, отпускание игнорируем.
+    if not pressed then return end
+    aimbotEnabled = not aimbotEnabled
+    aimbotHeld = false
+    syncAimbotState()
+    setAimbotToggleVisual(aimbotEnabled)
+    pcall(DiscordLib.Notification, DiscordLib, "Читы", "АимБот: " .. (aimbotEnabled and "Включён" or "Выключен"), "Ок")
+end)
+
+AimBotChannel:Toggle("Проверка команды", false, function(state)
+    aimbotTeamCheck = state
+    if state and currentTarget and currentTarget:IsA("Player")
+        and isPlayerSameTeam(currentTarget, aimbotPlayers.LocalPlayer) then
+        clearTarget()
     end
 end)
 
@@ -341,231 +2919,351 @@ AimBotChannel:Slider("FOV", 0, 360, 120, function(fovrange)
     fov = fovrange
 end)
 
--- Rost Alpha
-local RostChannel = Rost:Channel("ВХ")
-
-RostChannel:Button("Коптер ЕСП", function()
-    local ESP = loadstring(game:HttpGet("https://raw.githubusercontent.com/SpleIII/Roblox-Scripts/refs/heads/main/Rost-Alpha/Esp.lua"))()
-    ESP.Players = false
-    ESP.Boxes = false
-    ESP.Names = true
-    ESP:Toggle(true)
-    ESP:AddObjectListener(Workspace.Minicopter, {
-        Name = "Base",
-        CustomName = "copter",
-        Color = Color3.fromRGB(140, 0, 10),
-        IsEnabled = "whatever"
-    })
-    ESP.whatever = true
+AimBotChannel:Slider("Макс. дистанция (0 = без лимита)", 0, 2000, 0, function(maxDistance)
+    aimbotMaxDistance = maxDistance
 end)
 
-RostChannel:Button("Шкафы", function()
-    local ESP = loadstring(game:HttpGet("https://raw.githubusercontent.com/SpleIII/Roblox-Scripts/refs/heads/main/Rost-Alpha/Esp.lua"))()
-    ESP.Players = false
-    ESP.Boxes = false
-    ESP.Names = true
-    ESP:Toggle(true)
-    ESP:AddObjectListener(Workspace.Builds, {
-        Name = "ToolCupboardModel",
-        CustomName = "Wardrobe",
-        Color = Color3.fromRGB(0, 200, 150),
-        IsEnabled = "whatever"
-    })
-    ESP.whatever = true
-end)
-
-RostChannel:Button("Конопля", function()
-    local ESP = loadstring(game:HttpGet("https://raw.githubusercontent.com/SpleIII/Roblox-Scripts/refs/heads/main/Rost-Alpha/Esp.lua"))()
-    ESP.Players = false
-    ESP.Boxes = false
-    ESP.Names = true
-    ESP:Toggle(true)
-    ESP:AddObjectListener(Workspace.Hemp, {
-        Name = "Hemp",
-        CustomName = "Hemp",
-        Color = Color3.fromRGB(0, 200, 150),
-        IsEnabled = "whatever"
-    })
-    ESP.whatever = true
-end)
-
-RostChannel:Button("Серная руда", function()
-    local ESP = loadstring(game:HttpGet("https://raw.githubusercontent.com/SpleIII/Roblox-Scripts/refs/heads/main/Rost-Alpha/Esp.lua"))()
-    ESP.Players = false
-    ESP.Boxes = false
-    ESP.Names = true
-    ESP:Toggle(true)
-    ESP:AddObjectListener(Workspace.ores, {
-        Name = "Sulfur",
-        CustomName = "Sulfur",
-        Color = Color3.fromRGB(0, 200, 150),
-        IsEnabled = "whatever"
-    })
-    ESP.whatever = true
-end)
-
-RostChannel:Button("Камень", function()
-    local ESP = loadstring(game:HttpGet("https://raw.githubusercontent.com/SpleIII/Roblox-Scripts/refs/heads/main/Rost-Alpha/Esp.lua"))()
-    ESP.Players = false
-    ESP.Boxes = false
-    ESP.Names = true
-    ESP:Toggle(true)
-    ESP:AddObjectListener(Workspace.ores, {
-        Name = "stone",
-        CustomName = "stone",
-        Color = Color3.fromRGB(0, 200, 150),
-        IsEnabled = "whatever"
-    })
-    ESP.whatever = true
-end)
-
-RostChannel:Button("Железная руда", function()
-    local ESP = loadstring(game:HttpGet("https://raw.githubusercontent.com/SpleIII/Roblox-Scripts/refs/heads/main/Rost-Alpha/Esp.lua"))()
-    ESP.Players = false
-    ESP.Boxes = false
-    ESP.Names = true
-    ESP:Toggle(true)
-    ESP:AddObjectListener(Workspace.ores, {
-        Name = "iron",
-        CustomName = "iron",
-        Color = Color3.fromRGB(0, 200, 150),
-        IsEnabled = "whatever"
-    })
-    ESP.whatever = true
-end)
-
-RostChannel:Button("Военный ящик", function()
-    loadstring(game:HttpGet('https://pastebin.com/raw/txZYECdu'))()
-end)
-
-RostChannel:Button("Loot crate", function()
-    loadstring(game:HttpGet('https://pastebin.com/raw/U12AvQcB'))()
-end)
-
--- Multiplier Simulator X
-local MSXChannel = MultiplierSimulatorX:Channel("Телепорты")
-
-local function createTeleportDropdown(channel, name, data)
-    local names = {}
-    for i, v in ipairs(data) do
-        table.insert(names, v[1])
+AimBotChannel:Dropdown("Приоритет цели", {"FOV", "Дистанция", "Здоровье"}, function(selected)
+    if selected == "Дистанция" then
+        aimbotPriority = "distance"
+    elseif selected == "Здоровье" then
+        aimbotPriority = "health"
+    else
+        aimbotPriority = "fov"
     end
-    channel:Dropdown(name, names, function(selected)
-        for i, v in ipairs(data) do
-            if v[1] == selected then
-                game.Players.LocalPlayer.Character.HumanoidRootPart.CFrame = v[2]
+    DiscordLib:Notification("Читы", "Приоритет: " .. tostring(selected), "Ок")
+end)
+
+AimBotChannel:Dropdown("Режим наведения", {"Авто", "Мышь (камера)", "Курсор", "CFrame (bodycam)", "Оружие (bodycam)"}, function(selected)
+    local modes = {
+        ["Авто"] = "auto",
+        ["Мышь (камера)"] = "camera",
+        ["Курсор"] = "cursor",
+        ["CFrame (bodycam)"] = "direct",
+        ["Оружие (bodycam)"] = "weapon"
+    }
+    aimbotForcedMode = modes[selected] or "auto"
+    if aimbotForcedMode == "weapon" and not (ensureWeaponAimHooks and ensureWeaponAimHooks()) then
+        DiscordLib:Notification("Читы", "Оружие bodycam не найдено, включён авто-режим", "Ок")
+        aimbotForcedMode = "auto"
+    end
+    restartAimbotForModeChange()
+    DiscordLib:Notification("Читы", "Наведение: " .. tostring(selected), "Ок")
+end)
+
+-- TriggerBot
+(function()
+    local Players = game:GetService("Players")
+    local RunService = game:GetService("RunService")
+    local UserInputService = game:GetService("UserInputService")
+    local VirtualInputManager = game:GetService("VirtualInputManager")
+    local localPlayer = Players.LocalPlayer
+
+    local triggerEnabled = false
+    local triggerActive = false
+    local triggerMode = "Toggle"
+    local triggerTeamCheck = false
+    local triggerWallCheck = false
+    local triggerIncludeBots = false
+    local triggerFov = 12
+    local triggerMaxDistance = 0
+    local triggerDelay = 0.08
+
+    local TRIGGER_HOLD_TIME = 0.03
+    local triggerConnection = nil
+    local triggerMouseDown = false
+    local triggerMouseReleaseAt = 0
+    local triggerNextShotAt = 0
+    local triggerPartCache = {}
+    local triggerPartCacheLastCleanup = 0
+    local triggerRayParams = RaycastParams.new()
+    triggerRayParams.FilterType = Enum.RaycastFilterType.Exclude
+    triggerRayParams.IgnoreWater = true
+
+    -- Собираем точки тела (голова, корпус, конечности), чтобы триггер
+    -- срабатывал при наведении в любую часть модели, а не только в голову.
+    local function buildTriggerParts(character)
+        local parts = {}
+        local seen = {}
+        local function add(part)
+            if part and part:IsA("BasePart") and not seen[part] then
+                seen[part] = true
+                parts[#parts + 1] = part
             end
         end
+        add(getCharacterHead(character))
+        add(getCharacterRoot(character))
+        local names = {
+            "UpperTorso", "Torso", "LowerTorso", "Chest", "Body", "Trunk",
+            "Left Arm", "Right Arm", "Left Leg", "Right Leg",
+            "LeftUpperArm", "RightUpperArm", "LeftUpperLeg", "RightUpperLeg",
+            "Arm", "Leg", "Hand", "Foot"
+        }
+        for _, name in ipairs(names) do
+            if #parts >= 10 then break end
+            add(character:FindFirstChild(name))
+        end
+        if #parts < 12 then
+            local scanned = 0
+            for _, child in ipairs(character:GetChildren()) do
+                if child:IsA("BasePart") then add(child) end
+                scanned = scanned + 1
+                if #parts >= 12 or scanned >= 40 then break end
+            end
+        end
+        if #parts < 12 then
+            local scanned = 0
+            for _, desc in ipairs(character:GetDescendants()) do
+                if desc:IsA("BasePart") then add(desc) end
+                scanned = scanned + 1
+                if #parts >= 12 or scanned >= 80 then break end
+            end
+        end
+        return parts
+    end
+
+    local function getTriggerParts(character, now)
+        local entry = triggerPartCache[character]
+        if entry and now - entry.time < 1 then
+            local valid = true
+            local parts = entry.parts
+            for i = 1, #parts do
+                if not parts[i].Parent then
+                    valid = false
+                    break
+                end
+            end
+            if valid then return parts end
+        end
+        local parts = buildTriggerParts(character)
+        triggerPartCache[character] = {parts = parts, time = now}
+        if now - triggerPartCacheLastCleanup >= 2 then
+            triggerPartCacheLastCleanup = now
+            for model in pairs(triggerPartCache) do
+                if not model.Parent then
+                    triggerPartCache[model] = nil
+                end
+            end
+        end
+        return parts
+    end
+
+    local function isTriggerBlocked(camera, part, localCharacter, targetCharacter)
+        local origin = camera.CFrame.Position
+        local direction = part.Position - origin
+        if direction.Magnitude < 0.05 then return false end
+        local filter = {}
+        if localCharacter then filter[#filter + 1] = localCharacter end
+        local standardLocal = localPlayer.Character
+        if standardLocal and standardLocal ~= localCharacter then
+            filter[#filter + 1] = standardLocal
+        end
+        if targetCharacter then filter[#filter + 1] = targetCharacter end
+        triggerRayParams.FilterDescendantsInstances = filter
+        return workspace:Raycast(origin, direction, triggerRayParams) ~= nil
+    end
+
+    local function findTriggerTarget(camera, now)
+        local viewport = camera.ViewportSize
+        local centerX = viewport.X / 2
+        local centerY = viewport.Y / 2
+        local fovSq = triggerFov * triggerFov
+        local localCharacter = resolvePlayerCharacter(localPlayer) or localPlayer.Character
+        local localRoot = getCharacterRoot(localCharacter)
+        local distanceOrigin = localRoot and localRoot.Position or camera.CFrame.Position
+        local checked = {}
+        local found = false
+
+        local function consider(character, ownerPlayer)
+            if found or not character or checked[character] then return end
+            checked[character] = true
+            if not character.Parent or not character:IsA("Model") then return end
+            if not isUsableCharacter(character) then return end
+            local humanoid = getCharacterHumanoid(character)
+            if not humanoid or humanoid.Health <= 0 then return end
+            if ownerPlayer and triggerTeamCheck and isPlayerSameTeam(ownerPlayer, localPlayer) then return end
+            local parts = getTriggerParts(character, now)
+            for i = 1, #parts do
+                if found then return end
+                local part = parts[i]
+                if part.Parent then
+                    local partPosition = part.Position
+                    if triggerMaxDistance <= 0 or (partPosition - distanceOrigin).Magnitude <= triggerMaxDistance then
+                        local screenPoint, onScreen = camera:WorldToViewportPoint(partPosition)
+                        if onScreen and screenPoint.Z > 0 then
+                            local dx = screenPoint.X - centerX
+                            local dy = screenPoint.Y - centerY
+                            if dx * dx + dy * dy <= fovSq then
+                                if not triggerWallCheck
+                                    or not isTriggerBlocked(camera, part, localCharacter, character) then
+                                    found = true
+                                    return
+                                end
+                            end
+                        end
+                    end
+                end
+            end
+        end
+
+        -- Игроки: проверяем и обычное тело, и кастомное тело (когда игрок не в своем теле).
+        for _, player in ipairs(Players:GetPlayers()) do
+            if found then break end
+            if player ~= localPlayer then
+                consider(resolvePlayerCharacter(player), player)
+                consider(player.Character, player)
+                consider(customBodyCache[player], player)
+            end
+        end
+        if not found then
+            for model, ownerPlayer in pairs(customBodyOwners) do
+                if found then break end
+                if model and model.Parent and ownerPlayer then
+                    consider(model, ownerPlayer)
+                end
+            end
+        end
+        if not found and triggerIncludeBots then
+            local bots = getBotCharacters()
+            for i = 1, #bots do
+                if found then break end
+                consider(bots[i], nil)
+            end
+        end
+        return found
+    end
+
+    local function releaseTriggerMouse()
+        if not triggerMouseDown then return end
+        triggerMouseDown = false
+        local mouseLocation = UserInputService:GetMouseLocation()
+        pcall(function()
+            VirtualInputManager:SendMouseButtonEvent(mouseLocation.X, mouseLocation.Y, 0, false, game, 0)
+        end)
+    end
+
+    local function pressTriggerMouse()
+        local mouseLocation = UserInputService:GetMouseLocation()
+        local ok = pcall(function()
+            VirtualInputManager:SendMouseButtonEvent(mouseLocation.X, mouseLocation.Y, 0, true, game, 0)
+        end)
+        if ok then
+            triggerMouseDown = true
+        end
+    end
+
+    local function updateTrigger()
+        local now = os.clock()
+        if not (triggerEnabled and triggerActive) then
+            if triggerMouseDown then releaseTriggerMouse() end
+            return
+        end
+        if triggerMouseDown then
+            if now < triggerMouseReleaseAt then return end
+            releaseTriggerMouse()
+        end
+        if now < triggerNextShotAt then return end
+        local camera = workspace.CurrentCamera
+        if not camera then return end
+        if not findTriggerTarget(camera, now) then return end
+        pressTriggerMouse()
+        triggerMouseReleaseAt = now + TRIGGER_HOLD_TIME
+        triggerNextShotAt = now + math.max(triggerDelay, TRIGGER_HOLD_TIME)
+    end
+
+    local function startTriggerLoop()
+        if triggerConnection then return end
+        triggerConnection = RunService.RenderStepped:Connect(updateTrigger)
+    end
+
+    local function stopTriggerLoop()
+        if triggerConnection then
+            triggerConnection:Disconnect()
+            triggerConnection = nil
+        end
+        releaseTriggerMouse()
+    end
+
+    local TriggerBotChannel = Cheats:Channel("TriggerBot")
+
+    TriggerBotChannel:Toggle("Включить", false, function(state)
+        triggerEnabled = state
+        if state then
+            triggerActive = triggerMode == "Toggle"
+            triggerNextShotAt = 0
+            startTriggerLoop()
+        else
+            triggerActive = false
+            stopTriggerLoop()
+        end
     end)
-end
 
-local rebirthData = {}
-local rebirthValues = {1, 3, 10, 20, 50, 100, 200, 450, 800, 1500, 3000, 5000, 7500}
-for i, value in ipairs(rebirthValues) do
-    local xOffset = 476.328491 + (i - 1) * 7
-    table.insert(rebirthData, {value .. " Rebirth", CFrame.new(xOffset, 3.48207605, -9.50658226)})
-end
-createTeleportDropdown(MSXChannel, "Rebirth", rebirthData)
+    TriggerBotChannel:Dropdown("Режим (Toggle/Hold)", {"Toggle", "Hold"}, function(selected)
+        triggerMode = selected == "Hold" and "Hold" or "Toggle"
+        triggerActive = triggerMode == "Toggle" and triggerEnabled
+        triggerNextShotAt = 0
+        releaseTriggerMouse()
+    end)
 
-local ultraRebirthData = {}
-local ultraRebirthValues = {1, 3, 10, 25, 50, 100, 250, 500, 1000, 2500, 5000, 10000, 35000}
-for i, value in ipairs(ultraRebirthValues) do
-    local xOffset = 446.85965 - (i - 1) * 7
-    table.insert(ultraRebirthData, {value .. " Ultra Rebirth", CFrame.new(xOffset, 3.6661948, 11.0857506)})
-end
-createTeleportDropdown(MSXChannel, "Ultra Rebirth", ultraRebirthData)
-
-local prestigeData = {}
-local prestigeValues = {1, 3, 10, 25, 50, 100, 200, 500, 1000, 2500, 5000, 10000, 20000}
-for i, value in ipairs(prestigeValues) do
-    local xOffset = 476.357727 + (i - 1) * 7
-    table.insert(prestigeData, {value .. " Prestige", CFrame.new(xOffset, 3.66619503, 30.5769463)})
-end
-createTeleportDropdown(MSXChannel, "Prestige", prestigeData)
-
-local ultraPrestigeData = {}
-local ultraPrestigeValues = {1, 3, 10, 25, 50, 100, 250, 400, 800, 1400, 3000, 5000, 10000}
-for i, value in ipairs(ultraPrestigeValues) do
-    local xOffset = 446.85965 - (i - 1) * 7
-    table.insert(ultraPrestigeData, {value .. " Ultra Prestige", CFrame.new(xOffset, 3.6661948, 61.0858421)})
-end
-createTeleportDropdown(MSXChannel, "Ultra Prestige", ultraPrestigeData)
-
-local powerValues = {1, 3, 10, 25, 50, 100, 250, 400, 800, 1400, 3000, 5000, 10000}
-
-local powerData = {}
-for i, value in ipairs(powerValues) do
-    local zOffset = -5.91956329 + (i - 1) * 7
-    table.insert(powerData, {value .. " Power", CFrame.new(753.863037, 3.66619503, zOffset)})
-end
-createTeleportDropdown(MSXChannel, "Power", powerData)
-
-local superPowerData = {}
-for i, value in ipairs(powerValues) do
-    local zOffset = -5.91956329 + (i - 1) * 7
-    table.insert(superPowerData, {value .. " Super Power", CFrame.new(803.863159, 3.66619503, zOffset)})
-end
-createTeleportDropdown(MSXChannel, "Super Power", superPowerData)
-
-local darkMatterData = {}
-for i, value in ipairs(powerValues) do
-    local zOffset = -5.91956329 + (i - 1) * 7
-    table.insert(darkMatterData, {value .. " Dark Matter", CFrame.new(853.863281, 3.66619503, zOffset)})
-end
-createTeleportDropdown(MSXChannel, "Dark Matter", darkMatterData)
-
-local ultraDarkMatterData = {}
-for i, value in ipairs(powerValues) do
-    local zOffset = -5.91956329 + (i - 1) * 7
-    table.insert(ultraDarkMatterData, {value .. " Ultra Dark Matter", CFrame.new(903.363403, 3.66619503, zOffset)})
-end
-createTeleportDropdown(MSXChannel, "Ultra Dark Matter", ultraDarkMatterData)
-
--- +1 Stat Point
-local OSPECChannel = OneStatPointEveryClick:Channel("+1 Stat Point")
-
-local rebith = false
-local farmwins = false
-
-task.spawn(function()
-    while true do
-        if rebith then
-            game.Players.LocalPlayer.Character.HumanoidRootPart.CFrame = CFrame.new(28.096077, 1, 423.349548, -1, 0, 0, 0, 1, 0, 0, 0, -1)
-            task.wait(0.25)
-            game.Players.LocalPlayer.Character.HumanoidRootPart.CFrame = CFrame.new(0.0960712433, 3.7575314, -18.5569649, 1, -1.02093793e-07, 5.27248926e-13, 1.02093793e-07, 1, -1.50088528e-08, -5.25716623e-13, 1.50088528e-08, 1)
-        else
-            task.wait(0.1)
+    TriggerBotChannel:Bind("Клавиша триггера", Enum.KeyCode.C, function(_, pressed)
+        if triggerMode == "Hold" then
+            if pressed then
+                if triggerEnabled then
+                    triggerActive = true
+                    triggerNextShotAt = 0
+                end
+            else
+                triggerActive = false
+                releaseTriggerMouse()
+            end
+            return
         end
-    end
-end)
-
-task.spawn(function()
-    while true do
-        if farmwins then
-            game.Players.LocalPlayer.Character.HumanoidRootPart.CFrame = CFrame.new(-70.7499847, 15.75, 335.75, -1, 0, 0, 0, 1, 0, 0, 0, -1)
-            task.wait(0.05)
-            game.Players.LocalPlayer.Character.HumanoidRootPart.CFrame = CFrame.new(-151.500031, 0.49999994, 367.747986, 1, 0, 0, 0, 1, 0, 0, 0, 1)
-            task.wait(0.05)
-            game.Players.LocalPlayer.Character.HumanoidRootPart.CFrame = CFrame.new(144.000015, 0.5, 352.25, 1, 0, 0, 0, 1, 0, 0, 0, 1)
-            task.wait(0.05)
-            game.Players.LocalPlayer.Character.HumanoidRootPart.CFrame = CFrame.new(0.0960712433, 3.7575314, -18.5569649, 1, -1.02093793e-07, 5.27248926e-13, 1.02093793e-07, 1, -1.50088528e-08, -5.25716623e-13, 1.50088528e-08, 1)
+        if not pressed then return end
+        if triggerEnabled then
+            triggerEnabled = false
+            triggerActive = false
+            stopTriggerLoop()
         else
-            task.wait(0.1)
+            triggerEnabled = true
+            triggerActive = true
+            triggerNextShotAt = 0
+            startTriggerLoop()
         end
-    end
-end)
+        local setters = TriggerBotChannel._toggleSetters
+        if setters and setters["Включить"] then
+            pcall(setters["Включить"], triggerEnabled)
+        end
+    end)
 
-OSPECChannel:Toggle("Авто-ребитх", false, function(state)
-    rebith = state
-end)
+    TriggerBotChannel:Toggle("Проверка команды", false, function(state)
+        triggerTeamCheck = state
+    end)
 
-OSPECChannel:Toggle("Авто-фарм побед", false, function(state)
-    farmwins = state
-end)
+    TriggerBotChannel:Toggle("Проверка стен", false, function(state)
+        triggerWallCheck = state
+    end)
+
+    TriggerBotChannel:Toggle("Стрелять по ботам/NPC", false, function(state)
+        triggerIncludeBots = state
+    end)
+
+    TriggerBotChannel:Slider("Радиус захвата (px)", 1, 200, 12, function(value)
+        triggerFov = value
+    end)
+
+    TriggerBotChannel:Slider("Макс. дистанция (0 = без лимита)", 0, 2000, 0, function(value)
+        triggerMaxDistance = value
+    end)
+
+    TriggerBotChannel:Slider("Задержка между выстрелами (мс)", 0, 1000, 80, function(value)
+        triggerDelay = value / 1000
+    end)
+end)()
 
 -- Кликер
 local ClickerChannel = Clicker:Channel("Кликер")
 
+local autoClickerEnabled = false
 local autoClicking = false
 local clickSpeed = 0.1
 local UserInputService = game:GetService("UserInputService")
@@ -586,6 +3284,7 @@ task.spawn(function()
 end)
 
 ClickerChannel:Toggle("Авто-кликер", false, function(state)
+    autoClickerEnabled = state
     autoClicking = state
 end)
 
@@ -596,7 +3295,9 @@ ClickerChannel:Textbox("Скорость (сек)", "0.1", true, function(txt)
     end
 end)
 
-ClickerChannel:Bind("Клавиша кликера", Enum.KeyCode.F, function()
+ClickerChannel:Bind("Клавиша кликера", Enum.KeyCode.F, function(input, pressed)
+    if pressed == false then return end
+    if not autoClickerEnabled then return end
     autoClicking = not autoClicking
 end)
 
@@ -707,7 +3408,8 @@ end)
 -- Настройки
 local SettingsChannel = Settings:Channel("Настройки")
 
-SettingsChannel:Bind("Скрыть UI", Enum.KeyCode.RightShift, function()
+SettingsChannel:Bind("Скрыть UI", Enum.KeyCode.RightShift, function(input, pressed)
+    if pressed == false then return end
     local ui = game.CoreGui:FindFirstChild("SpleIII")
     if ui then
         ui.Enabled = not ui.Enabled
