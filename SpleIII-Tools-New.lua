@@ -3056,10 +3056,11 @@ local function unlockCharacter()
     aimbotOriginalAutoRotate = nil
 end
 
--- Поворачиваем персонажа (HumanoidRootPart) в сторону цели. Оружие в большинстве
--- игр наследует направление от тела/рута, поэтому без этого пули летят по старой камере.
--- includePitch нужен для bodycam-игр, где камера/прицел привязаны к телу и наклону.
-local function alignCharacter(targetPosition, includePitch)
+-- Поворачиваем персонажа (HumanoidRootPart) в сторону цели только по горизонтали
+-- (yaw). Наклон root по pitch нельзя: в bodycam/физических играх это опрокидывает
+-- персонажа, и его уносит физикой/контроллером. Для bodycam-режима direct рут
+-- вообще не трогаем — см. updateDirectAimbotLate.
+local function alignCharacter(targetPosition)
     local character = getLocalAimCharacter()
     local root = getCharacterRoot(character)
     local humanoid = getCharacterHumanoid(character)
@@ -3082,9 +3083,6 @@ local function alignCharacter(targetPosition, includePitch)
         aimbotLockedHumanoid = nil
     end
     local lookTarget = Vector3.new(targetPosition.X, root.Position.Y, targetPosition.Z)
-    if includePitch then
-        lookTarget = targetPosition
-    end
     if (lookTarget - root.Position).Magnitude > 0.05 then
         local targetCFrame = CFrame.lookAt(root.Position, lookTarget)
         root.CFrame = root.CFrame:Lerp(targetCFrame, math.clamp(aimbotSmoothing, 0.05, 1))
@@ -3281,7 +3279,8 @@ local function updateDirectAimbotLate()
     if not targetPosition then return end
     local camera = workspace.CurrentCamera
     if not camera then return end
-    alignCharacter(targetPosition, true)
+    -- Только камера: HumanoidRootPart не трогаем, иначе в bodycam-играх
+    -- персонажа уносит (камера/физика/контроллер реагируют на сдвиг рута).
     aimCameraAt(camera, targetPosition)
 end
 
@@ -3381,7 +3380,7 @@ local function startAimbot()
                     -- muzzleCFrame; камеру и персонажа не двигаем.
                 elseif aimbotAimMode == "direct" then
                     if not aimbotMouseMode then
-                        alignCharacter(targetPosition, true)
+                        -- Только камера: рут не двигаем, чтобы игрока не уносило.
                         aimCameraAt(camera, targetPosition)
                     end
                 elseif aimbotMouseMode then
