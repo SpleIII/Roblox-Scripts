@@ -3272,7 +3272,7 @@ AimBotChannel:Dropdown("Режим наведения", {"Авто", "Мышь (
     end
     restartAimbotForModeChange()
     DiscordLib:Notification("Читы", "Наведение: " .. tostring(selected), "Ок")
-end)
+end);
 
 -- TriggerBot
 (function()
