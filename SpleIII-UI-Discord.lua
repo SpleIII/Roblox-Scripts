@@ -1985,10 +1985,16 @@ CloseBtn.MouseButton1Click:Connect(
 		)
 
 		if img == "" then
-			local firstChar = string.sub(text, 1, 1)
+			-- Берём первый UTF-8 символ целиком: string.sub(text, 1, 1) режет кириллицу
+			-- по байтам и выдаёт битый символ (ромб с вопросом).
+			local firstChar = string.match(text, "^[%z\1-\127\194-\244][\128-\191]*") or ""
+			if firstChar == "" then
+				firstChar = string.sub(text, 1, 1)
+			end
 			Server.Text = firstChar
 			
-			if firstChar:byte() > 127 then
+			if firstChar:byte() and firstChar:byte() > 127 then
+				-- Source Sans корректно отображает кириллицу.
 				Server.Font = Enum.Font.SourceSans
 			else
 				Server.Font = Enum.Font.Gotham
