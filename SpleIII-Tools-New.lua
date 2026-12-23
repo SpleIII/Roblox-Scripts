@@ -14,79 +14,324 @@ local Screamer = win:Server("СКРИМЕР", "")
 -- Функции
 local Section = serv:Channel("Простые функции")
 
-Section:Button("Включить флай (B)", function()
+-- Простые функции: флай, ноклип и свободная камера реализованы прямо в хабе
+-- (без внешних модулей/loadstring) и имеют отдельные переключатели и бинды.
+do
     local Players = game:GetService("Players")
     local RunService = game:GetService("RunService")
     local UserInputService = game:GetService("UserInputService")
-    
-    local LocalPlayer = Players.LocalPlayer
-    local Character = LocalPlayer.Character or LocalPlayer.CharacterAdded:Wait()
-    local Humanoid = Character:WaitForChild("Humanoid")
-    local HumanoidRootPart = Character:WaitForChild("HumanoidRootPart")
+    local ContextActionService = game:GetService("ContextActionService")
+    local localPlayer = Players.LocalPlayer
 
-    local flying = false
+    local function notify(text)
+        pcall(function()
+            DiscordLib:Notification("Читы", text, "Ок")
+        end)
+    end
+
+    local function syncToggle(text, state)
+        local setters = Section._toggleSetters
+        if setters and setters[text] then
+            pcall(setters[text], state and true or false)
+        end
+    end
+
+    local function getCharacterRoot()
+        local character = localPlayer.Character
+        if not character then return nil, nil end
+        local root = character:FindFirstChild("HumanoidRootPart")
+            or character:FindFirstChild("RootPart")
+            or character.PrimaryPart
+        return character, root
+    end
+
+    --// Флай
+    local flyEnabled = false
+    local flyConnection = nil
     local flySpeed = 100
-    local maxFlySpeed = 1000
-    local speedIncrement = 0.4
-    local originalGravity = workspace.Gravity
+    local flyMaxSpeed = 1000
+    local flySpeedIncrement = 0.4
+    local flyOriginalGravity = 300
 
-    LocalPlayer.CharacterAdded:Connect(function(newCharacter) 
-        Character = newCharacter
-        Humanoid = Character:WaitForChild("Humanoid")
-        HumanoidRootPart = Character:WaitForChild("HumanoidRootPart")
-    end)
-
-    local function randomizeValue(value, range)
-        return value + (value * (math.random(-range, range) / 100))
-    end
-
-    local function fly()
-        while flying do
-            local MoveDirection = Vector3.new()
-            local cameraCFrame = workspace.CurrentCamera.CFrame
-
-            MoveDirection = MoveDirection + (UserInputService:IsKeyDown(Enum.KeyCode.W) and cameraCFrame.LookVector or Vector3.new())
-            MoveDirection = MoveDirection - (UserInputService:IsKeyDown(Enum.KeyCode.S) and cameraCFrame.LookVector or Vector3.new())
-            MoveDirection = MoveDirection - (UserInputService:IsKeyDown(Enum.KeyCode.A) and cameraCFrame.RightVector or Vector3.new())
-            MoveDirection = MoveDirection + (UserInputService:IsKeyDown(Enum.KeyCode.D) and cameraCFrame.RightVector or Vector3.new())
-            MoveDirection = MoveDirection + (UserInputService:IsKeyDown(Enum.KeyCode.Space) and Vector3.new(0, 1, 0) or Vector3.new())
-            MoveDirection = MoveDirection - (UserInputService:IsKeyDown(Enum.KeyCode.LeftShift) and Vector3.new(0, 1, 0) or Vector3.new())
-
-            if MoveDirection.Magnitude > 0 then
-                flySpeed = math.min(flySpeed + speedIncrement, maxFlySpeed) 
-                MoveDirection = MoveDirection.Unit * math.min(randomizeValue(flySpeed, 10), maxFlySpeed)
-                HumanoidRootPart.Velocity = MoveDirection * 0.5
-            else
-                HumanoidRootPart.Velocity = Vector3.new(0, 0, 0) 
-            end
-
-            RunService.RenderStepped:Wait() 
+    local function updateFly()
+        local _, root = getCharacterRoot()
+        if not root then return end
+        local camera = workspace.CurrentCamera
+        if not camera then return end
+        local cameraCFrame = camera.CFrame
+        local move = Vector3.new()
+        if UserInputService:IsKeyDown(Enum.KeyCode.W) then move = move + cameraCFrame.LookVector end
+        if UserInputService:IsKeyDown(Enum.KeyCode.S) then move = move - cameraCFrame.LookVector end
+        if UserInputService:IsKeyDown(Enum.KeyCode.D) then move = move + cameraCFrame.RightVector end
+        if UserInputService:IsKeyDown(Enum.KeyCode.A) then move = move - cameraCFrame.RightVector end
+        if UserInputService:IsKeyDown(Enum.KeyCode.Space) then move = move + Vector3.new(0, 1, 0) end
+        if UserInputService:IsKeyDown(Enum.KeyCode.LeftShift) then move = move - Vector3.new(0, 1, 0) end
+        if move.Magnitude > 0 then
+            flySpeed = math.min(flySpeed + flySpeedIncrement, flyMaxSpeed)
+            local randomized = flySpeed + (flySpeed * (math.random(-10, 10) / 100))
+            root.Velocity = move.Unit * math.min(randomized, flyMaxSpeed) * 0.5
+        else
+            root.Velocity = Vector3.new(0, 0, 0)
         end
     end
 
-    UserInputService.InputBegan:Connect(function(input, gameProcessed)
-        if not gameProcessed and input.KeyCode == Enum.KeyCode.B then
-            flying = not flying
-            DiscordLib:Notification("Читы", "Флай - " .. (flying and "Включён" or "Выключен"), "Ок")
-            if flying then
-                workspace.Gravity = 0 
-                fly()
-            else
-                flySpeed = 100 
-                HumanoidRootPart.Velocity = Vector3.new(0, 0, 0)
-                workspace.Gravity = originalGravity
+    local function setFlyEnabled(state)
+        state = state and true or false
+        if flyEnabled == state then
+            syncToggle("Флай", state)
+            return
+        end
+        flyEnabled = state
+        if flyEnabled then
+            flyOriginalGravity = workspace.Gravity
+            workspace.Gravity = 0
+            flySpeed = 100
+            if flyConnection then flyConnection:Disconnect() end
+            flyConnection = RunService.RenderStepped:Connect(updateFly)
+            notify("Флай - Включён")
+        else
+            if flyConnection then
+                flyConnection:Disconnect()
+                flyConnection = nil
             end
+            workspace.Gravity = flyOriginalGravity
+            local _, root = getCharacterRoot()
+            if root then root.Velocity = Vector3.new(0, 0, 0) end
+            notify("Флай - Выключен")
+        end
+        syncToggle("Флай", flyEnabled)
+    end
+
+    Section:Toggle("Флай", false, function(state)
+        setFlyEnabled(state)
+    end)
+
+    Section:Bind("Клавиша флая", Enum.KeyCode.B, function(_, pressed)
+        if pressed then
+            setFlyEnabled(not flyEnabled)
         end
     end)
-end)
 
-Section:Button("Включить Ноуклип (N)", function()
-    loadstring(game:HttpGet("https://raw.githubusercontent.com/SpleIII/Roblox-Scripts/refs/heads/main/SpleIII-Noclip.lua"))()
-end)
+    --// Ноклип
+    -- Сохраняем исходный CanCollide каждой части и возвращаем именно его.
+    -- Раньше при выключении всем частям ставилось CanCollide = true, из-за чего
+    -- части, которые должны были оставаться без коллизии, начинали мешать ходьбе.
+    local noclipEnabled = false
+    local noclipConnection = nil
+    local noclipOriginalCollide = setmetatable({}, { __mode = "k" })
 
-Section:Button("Свободная камера (Shift+P)", function()
-    loadstring(game:HttpGet("https://raw.githubusercontent.com/SpleIII/Roblox-Scripts/refs/heads/main/Freecam.lua"))()
-end)
+    local function applyNoclip(character)
+        if not character then return end
+        for _, part in ipairs(character:GetDescendants()) do
+            if part:IsA("BasePart") then
+                if noclipOriginalCollide[part] == nil then
+                    noclipOriginalCollide[part] = part.CanCollide
+                end
+                if part.CanCollide then
+                    part.CanCollide = false
+                end
+            end
+        end
+    end
+
+    local function restoreNoclip()
+        if noclipConnection then
+            noclipConnection:Disconnect()
+            noclipConnection = nil
+        end
+        for part, original in pairs(noclipOriginalCollide) do
+            if part and part.Parent then
+                pcall(function()
+                    part.CanCollide = original
+                end)
+            end
+        end
+        noclipOriginalCollide = setmetatable({}, { __mode = "k" })
+    end
+
+    local function setNoclipEnabled(state)
+        state = state and true or false
+        if noclipEnabled == state then
+            syncToggle("Ноклип", state)
+            return
+        end
+        noclipEnabled = state
+        if noclipEnabled then
+            applyNoclip(localPlayer.Character)
+            if noclipConnection then noclipConnection:Disconnect() end
+            noclipConnection = RunService.Stepped:Connect(function()
+                if noclipEnabled then
+                    applyNoclip(localPlayer.Character)
+                end
+            end)
+            notify("Ноклип - Включён")
+        else
+            restoreNoclip()
+            notify("Ноклип - Выключен")
+        end
+        syncToggle("Ноклип", noclipEnabled)
+    end
+
+    Section:Toggle("Ноклип", false, function(state)
+        setNoclipEnabled(state)
+    end)
+
+    Section:Bind("Клавиша ноклипа", Enum.KeyCode.N, function(_, pressed)
+        if pressed then
+            setNoclipEnabled(not noclipEnabled)
+        end
+    end)
+
+    --// Свободная камера
+    local freecamEnabled = false
+    local freecamRenderBound = false
+    local freecamRenderName = "SpleIIISimpleFreecam"
+    local freecamKeyAction = "SpleIIISimpleFreecamKeys"
+    local freecamMouseAction = "SpleIIISimpleFreecamMouse"
+    local freecamSaved = nil
+    local freecamPosition = Vector3.new()
+    local freecamPitch = 0
+    local freecamYaw = 0
+    local freecamSpeed = 64
+    local FREECAM_MOUSE_SENSITIVITY = 0.005
+
+    local function freecamStep(dt)
+        local camera = workspace.CurrentCamera
+        if not camera then return end
+        local rotation = CFrame.fromOrientation(freecamPitch, freecamYaw, 0)
+        local move = Vector3.new()
+        if UserInputService:IsKeyDown(Enum.KeyCode.W) then move = move + rotation.LookVector end
+        if UserInputService:IsKeyDown(Enum.KeyCode.S) then move = move - rotation.LookVector end
+        if UserInputService:IsKeyDown(Enum.KeyCode.D) then move = move + rotation.RightVector end
+        if UserInputService:IsKeyDown(Enum.KeyCode.A) then move = move - rotation.RightVector end
+        if UserInputService:IsKeyDown(Enum.KeyCode.Space) then move = move + Vector3.new(0, 1, 0) end
+        if UserInputService:IsKeyDown(Enum.KeyCode.LeftControl) then move = move - Vector3.new(0, 1, 0) end
+        if move.Magnitude > 0 then
+            local speed = freecamSpeed
+            if UserInputService:IsKeyDown(Enum.KeyCode.LeftShift) then
+                speed = speed * 2
+            end
+            freecamPosition = freecamPosition + move.Unit * speed * dt
+        end
+        camera.CFrame = CFrame.new(freecamPosition) * rotation
+    end
+
+    local function freecamKeyHandler()
+        return Enum.ContextActionResult.Sink
+    end
+
+    local function freecamMouseHandler(_, _, input)
+        local delta = input.Delta
+        freecamYaw = freecamYaw - delta.X * FREECAM_MOUSE_SENSITIVITY
+        freecamPitch = math.clamp(
+            freecamPitch - delta.Y * FREECAM_MOUSE_SENSITIVITY,
+            -math.rad(89),
+            math.rad(89)
+        )
+        return Enum.ContextActionResult.Sink
+    end
+
+    local function restoreCameraState(saved)
+        if not saved then return end
+        local camera = saved.camera
+        if camera then
+            pcall(function()
+                camera.FieldOfView = saved.fieldOfView
+                camera.CameraType = saved.cameraType
+                camera.CameraSubject = saved.cameraSubject
+                camera.CFrame = saved.cameraCFrame
+                camera.Focus = saved.cameraFocus
+            end)
+        end
+        pcall(function()
+            UserInputService.MouseBehavior = saved.mouseBehavior
+            UserInputService.MouseIconEnabled = saved.mouseIconEnabled
+        end)
+    end
+
+    local function setFreecamEnabled(state)
+        state = state and true or false
+        if freecamEnabled == state then
+            syncToggle("Свободная камера", state)
+            return
+        end
+        if state then
+            local camera = workspace.CurrentCamera
+            if not camera then
+                syncToggle("Свободная камера", false)
+                return
+            end
+            freecamEnabled = true
+            freecamSaved = {
+                camera = camera,
+                cameraType = camera.CameraType,
+                cameraSubject = camera.CameraSubject,
+                cameraCFrame = camera.CFrame,
+                cameraFocus = camera.Focus,
+                fieldOfView = camera.FieldOfView,
+                mouseBehavior = UserInputService.MouseBehavior,
+                mouseIconEnabled = UserInputService.MouseIconEnabled,
+            }
+            local rx, ry = camera.CFrame:ToEulerAnglesYXZ()
+            freecamPitch = rx
+            freecamYaw = ry
+            freecamPosition = camera.CFrame.Position
+            camera.CameraType = Enum.CameraType.Scriptable
+            camera.CameraSubject = nil
+            UserInputService.MouseBehavior = Enum.MouseBehavior.Default
+            UserInputService.MouseIconEnabled = false
+            if not freecamRenderBound then
+                RunService:BindToRenderStep(freecamRenderName, Enum.RenderPriority.Camera.Value + 1, freecamStep)
+                freecamRenderBound = true
+            end
+            pcall(function()
+                ContextActionService:BindActionAtPriority(
+                    freecamKeyAction,
+                    freecamKeyHandler,
+                    false,
+                    Enum.ContextActionPriority.High.Value,
+                    Enum.KeyCode.W, Enum.KeyCode.A, Enum.KeyCode.S, Enum.KeyCode.D,
+                    Enum.KeyCode.Space, Enum.KeyCode.LeftShift, Enum.KeyCode.LeftControl
+                )
+                ContextActionService:BindActionAtPriority(
+                    freecamMouseAction,
+                    freecamMouseHandler,
+                    false,
+                    Enum.ContextActionPriority.High.Value,
+                    Enum.UserInputType.MouseMovement
+                )
+            end)
+            notify("Свободная камера - Включена")
+        else
+            freecamEnabled = false
+            if freecamRenderBound then
+                pcall(function()
+                    RunService:UnbindFromRenderStep(freecamRenderName)
+                end)
+                freecamRenderBound = false
+            end
+            pcall(function()
+                ContextActionService:UnbindAction(freecamKeyAction)
+                ContextActionService:UnbindAction(freecamMouseAction)
+            end)
+            local saved = freecamSaved
+            freecamSaved = nil
+            restoreCameraState(saved)
+            notify("Свободная камера - Выключена")
+        end
+        syncToggle("Свободная камера", freecamEnabled)
+    end
+
+    Section:Toggle("Свободная камера", false, function(state)
+        setFreecamEnabled(state)
+    end)
+
+    Section:Bind("Клавиша свободной камеры", Enum.KeyCode.P, function(_, pressed)
+        if pressed then
+            setFreecamEnabled(not freecamEnabled)
+        end
+    end)
+end
 
 Section:Slider("Скорость бега", 0, 250, 16, function(s)
     game.Players.LocalPlayer.Character.Humanoid.WalkSpeed = s
