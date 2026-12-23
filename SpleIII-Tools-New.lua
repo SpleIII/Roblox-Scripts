@@ -140,99 +140,117 @@ local customBodyScanTail = 0
 local CUSTOM_BODY_PUMP_INTERVAL = 0.05
 local CUSTOM_BODY_CLEANUP_INTERVAL = 2
 
-local function getCharacterHumanoid(character)
-    if not character or not character:IsA("Model") then return nil end
-    local humanoid = character:FindFirstChildOfClass("Humanoid")
-    if humanoid then return humanoid end
-    -- Кастомные риги иногда прячут Humanoid во вложенной модели/папке.
-    local function findHumanoid(container, depth)
-        if depth > 3 then return nil end
-        for _, child in ipairs(container:GetChildren()) do
-            if child:IsA("Humanoid") then return child end
-            if child:IsA("Model") or child:IsA("Folder")
-                or child:IsA("Configuration") or child:IsA("Actor") then
-                local found = findHumanoid(child, depth + 1)
-                if found then return found end
-            end
-        end
-        return nil
-    end
-    return findHumanoid(character, 1)
-end
+local CHARACTER_PARTS_CACHE_TTL = 1
+local characterPartsCache = setmetatable({}, { __mode = "k" })
 
-local function getCharacterRoot(character)
-    if not character or not character:IsA("Model") then return nil end
+local function queryCharacterParts(character)
     local root = character:FindFirstChild("HumanoidRootPart")
         or character:FindFirstChild("Torso")
         or character:FindFirstChild("UpperTorso")
         or character:FindFirstChild("RootPart")
         or character:FindFirstChild("Root")
         or character:FindFirstChild("Body")
-    if root and root:IsA("BasePart") then
-        return root
+    if not (root and root:IsA("BasePart")) then
+        root = character.PrimaryPart
+        if not (root and root:IsA("BasePart")) then root = nil end
     end
-    root = character.PrimaryPart
-    if root and root:IsA("BasePart") then
-        return root
-    end
-    -- Обход для кастомных ригов: ищем часть с именем корня, иначе самую крупную часть.
-    local bestPart, bestVolume = nil, -1
-    local scanned = 0
-    for _, descendant in ipairs(character:GetDescendants()) do
-        scanned = scanned + 1
-        if scanned > 300 then break end
-        if descendant:IsA("BasePart") then
-            local lowerName = string.lower(descendant.Name)
-            if string.find(lowerName, "root", 1, true)
-                or string.find(lowerName, "hip", 1, true)
-                or string.find(lowerName, "torso", 1, true)
-                or string.find(lowerName, "body", 1, true) then
-                return descendant
+
+    local head = character:FindFirstChild("Head") or character:FindFirstChild("head")
+    if not (head and head:IsA("BasePart")) then head = nil end
+
+    local humanoid = character:FindFirstChildOfClass("Humanoid")
+
+    if not root or not head or not humanoid then
+        -- Один проход по потомкам вместо отдельных GetDescendants для корня,
+        -- головы и Humanoid: раньше это вызывалось по несколько раз за кадр.
+        local bestRootPart, bestRootVolume = nil, -1
+        local bestHeadPart, bestHeadY = nil, -math.huge
+        local scanned = 0
+        for _, descendant in ipairs(character:GetDescendants()) do
+            scanned = scanned + 1
+            if scanned > 300 then break end
+            if not humanoid and descendant:IsA("Humanoid") then
+                humanoid = descendant
             end
-            local volume = descendant.Size.X * descendant.Size.Y * descendant.Size.Z
-            if volume > bestVolume then
-                bestVolume = volume
-                bestPart = descendant
+            if descendant:IsA("BasePart") then
+                if not root then
+                    local lowerName = string.lower(descendant.Name)
+                    if string.find(lowerName, "root", 1, true)
+                        or string.find(lowerName, "hip", 1, true)
+                        or string.find(lowerName, "torso", 1, true)
+                        or string.find(lowerName, "body", 1, true) then
+                        root = descendant
+                    else
+                        local volume = descendant.Size.X * descendant.Size.Y * descendant.Size.Z
+                        if volume > bestRootVolume then
+                            bestRootVolume = volume
+                            bestRootPart = descendant
+                        end
+                    end
+                end
+                if not head then
+                    local lowerName = string.lower(descendant.Name)
+                    if string.find(lowerName, "head", 1, true) then
+                        head = descendant
+                    else
+                        local y = descendant.Position.Y
+                        if y > bestHeadY then
+                            bestHeadY = y
+                            bestHeadPart = descendant
+                        end
+                    end
+                end
+                if root and head and humanoid then break end
             end
         end
+        if not root then root = bestRootPart end
+        if not head then head = bestHeadPart end
     end
-    return bestPart
+    return root, head, humanoid
+end
+
+local function getCachedCharacterParts(character)
+    if not character or not character:IsA("Model") then return nil, nil, nil end
+    local now = os.clock()
+    local entry = characterPartsCache[character]
+    if entry and now - entry.time < CHARACTER_PARTS_CACHE_TTL then
+        local root, head, humanoid = entry.root, entry.head, entry.humanoid
+        if (root == nil or root.Parent) and (head == nil or head.Parent)
+            and (humanoid == nil or humanoid.Parent) then
+            return root, head, humanoid
+        end
+    end
+    local root, head, humanoid = queryCharacterParts(character)
+    characterPartsCache[character] = {
+        root = root,
+        head = head,
+        humanoid = humanoid,
+        time = now,
+    }
+    return root, head, humanoid
+end
+
+local function getCharacterHumanoid(character)
+    local _, _, humanoid = getCachedCharacterParts(character)
+    return humanoid
+end
+
+local function getCharacterRoot(character)
+    local root = getCachedCharacterParts(character)
+    return root
 end
 
 local function getCharacterHead(character)
-    if not character or not character:IsA("Model") then return nil end
-    local head = character:FindFirstChild("Head") or character:FindFirstChild("head")
-    if head and head:IsA("BasePart") then
-        return head
-    end
-    -- Обход для кастомных ригов: часть с "head" в имени, иначе самая верхняя часть.
-    local bestPart, bestY = nil, -math.huge
-    local scanned = 0
-    for _, descendant in ipairs(character:GetDescendants()) do
-        scanned = scanned + 1
-        if scanned > 300 then break end
-        if descendant:IsA("BasePart") then
-            local lowerName = string.lower(descendant.Name)
-            if string.find(lowerName, "head", 1, true) then
-                return descendant
-            end
-            local y = descendant.Position.Y
-            if y > bestY then
-                bestY = y
-                bestPart = descendant
-            end
-        end
-    end
-    return bestPart
+    local _, head = getCachedCharacterParts(character)
+    return head
 end
 
 -- Для ESP/аимбота достаточно корня и головы: у кастомных моделей Humanoid
 -- может отсутствовать (или быть вложенным) — тогда просто не показываем HP.
 local function isUsableCharacter(character)
-    return character
-        and character:IsA("Model")
-        and getCharacterRoot(character)
-        and getCharacterHead(character)
+    if not character or not character:IsA("Model") then return false end
+    local root, head = getCachedCharacterParts(character)
+    return root ~= nil and head ~= nil
 end
 
 local function getPlayerByValue(value)
@@ -797,31 +815,42 @@ local function isCustomPlayerBody(model)
     return customBodyOwners[model] ~= nil
 end
 
+local characterVisibleCache = setmetatable({}, { __mode = "k" })
+
 local function isCharacterVisible(character)
     if not character or not character:IsA("Model") then return false end
+    local now = os.clock()
+    local cached = characterVisibleCache[character]
+    if cached and now - cached.time < 0.5 then
+        return cached.visible
+    end
+    local visible = false
     local ok, descendants = pcall(function()
         return character:GetDescendants()
     end)
-    if not ok or not descendants then return false end
-    local scanned = 0
-    for _, descendant in ipairs(descendants) do
-        scanned = scanned + 1
-        if scanned > 150 then break end
-        if descendant:IsA("BasePart") then
-            local transparency = descendant.Transparency
-            local okMod, modifier = pcall(function()
-                return descendant.LocalTransparencyModifier
-            end)
-            if okMod and type(modifier) == "number" and modifier > transparency then
-                transparency = modifier
-            end
-            local size = descendant.Size
-            if transparency < 0.95 and size.X > 0.01 and size.Y > 0.01 and size.Z > 0.01 then
-                return true
+    if ok and descendants then
+        local scanned = 0
+        for _, descendant in ipairs(descendants) do
+            scanned = scanned + 1
+            if scanned > 150 then break end
+            if descendant:IsA("BasePart") then
+                local transparency = descendant.Transparency
+                local okMod, modifier = pcall(function()
+                    return descendant.LocalTransparencyModifier
+                end)
+                if okMod and type(modifier) == "number" and modifier > transparency then
+                    transparency = modifier
+                end
+                local size = descendant.Size
+                if transparency < 0.95 and size.X > 0.01 and size.Y > 0.01 and size.Z > 0.01 then
+                    visible = true
+                    break
+                end
             end
         end
     end
-    return false
+    characterVisibleCache[character] = { visible = visible, time = now }
+    return visible
 end
 
 local function resolvePlayerCharacter(player)
@@ -1599,6 +1628,9 @@ local function createESPManager()
     local function getCharacterScreenPoint(camera, viewportSize, rootPart, head)
         local rootPos = rootPart.Position
         local rootPoint, rootOnScreen = camera:WorldToViewportPoint(rootPos)
+        -- Корень за камерой: персонаж целиком вне зоны видимости, не тратим
+        -- дополнительные проекции головы/центра тела.
+        if rootPoint.Z <= 0.15 then return nil end
         if rootOnScreen and isPointInsideViewport(viewportSize, rootPoint) then
             return rootPoint
         end
@@ -1606,36 +1638,18 @@ local function createESPManager()
         local headPos = head.Position
         local headPoint, headOnScreen = camera:WorldToViewportPoint(headPos)
         if headOnScreen and isPointInsideViewport(viewportSize, headPoint) then
-            if rootPoint.Z > 0.15 then return rootPoint end
-            return headPoint
+            return rootPoint
         end
         if (headPos - rootPos).Magnitude > 0.05 then
             local midPoint, midOnScreen = camera:WorldToViewportPoint((rootPos + headPos) * 0.5)
             if midOnScreen and isPointInsideViewport(viewportSize, midPoint) then
-                if rootPoint.Z > 0.15 then return rootPoint end
-                return midPoint
+                return rootPoint
             end
         end
         return nil
     end
 
     local function updateEsp()
-        -- ESP выключен: прячем рисунки один раз при переходе и выходим,
-        -- чтобы не крутить цикл по всем целям каждый кадр.
-        if not ESP_SETTINGS.Enabled then
-            if espWasEnabled then
-                for _, esp in pairs(cache) do
-                    hideAll(esp)
-                end
-                espWasEnabled = false
-            end
-            return
-        end
-        espWasEnabled = true
-
-        local camera = workspace.CurrentCamera
-        if not camera then return end
-
         local showName = ESP_SETTINGS.ShowName
         local showBox = ESP_SETTINGS.ShowBox
         local boxType = ESP_SETTINGS.BoxType
@@ -1649,16 +1663,41 @@ local function createESPManager()
         local chamsHiddenColor = ESP_SETTINGS.ChamsHiddenColor
         local chamsTransparency = ESP_SETTINGS.ChamsTransparency
         local showTracer = ESP_SETTINGS.ShowTracer
+        local instanceEsp = ESP_SETTINGS.InstanceESP and true or false
         local teamCheck = ESP_SETTINGS.Teamcheck
         local wallCheck = ESP_SETTINGS.WallCheck
+        local ignoreBots = ESP_SETTINGS.IgnoreBots
+
+        local anyWhDrawings = showName or showBox or showHealth or showDistance or showSkeletons or showTracer
+        local whEnabled = ESP_SETTINGS.Enabled and (anyWhDrawings or instanceEsp)
+        -- Чамсы работают из своего раздела и не требуют включённого WallHack.
+        local chamsEnabled = showChamsVisible or showChamsHidden
+
+        -- Ничего не включено: прячем всё один раз и выходим без цикла по целям.
+        if not whEnabled and not chamsEnabled then
+            if espWasEnabled then
+                for _, esp in pairs(cache) do
+                    hideAll(esp)
+                end
+                espWasEnabled = false
+            end
+            return
+        end
+        espWasEnabled = true
+
+        local camera = workspace.CurrentCamera
+        if not camera then return end
+
         -- Проверка видимости нужна для проверки стен или для окраски чамсов
         -- за стеной. Если включены только видимые чамсы, Highlight.Occluded
         -- сам скрывает их за геометрией карты.
-        local checkVisibility = wallCheck or showChamsHidden
-        local ignoreBots = ESP_SETTINGS.IgnoreBots
+        local checkVisibility = (whEnabled and wallCheck) or showChamsHidden
         local viewportSize = camera.ViewportSize
         local cameraPosition = camera.CFrame.Position
-        local pixelsPerStudAtUnit = (viewportSize.Y * 0.5) / math.tan(math.rad(camera.FieldOfView) * 0.5)
+        local pixelsPerStudAtUnit = 1
+        if whEnabled then
+            pixelsPerStudAtUnit = (viewportSize.Y * 0.5) / math.tan(math.rad(camera.FieldOfView) * 0.5)
+        end
         refreshCustomBodies(false)
 
         if checkVisibility then
@@ -1752,6 +1791,15 @@ local function createESPManager()
                 end
             end
 
+            if not whEnabled then
+                -- Только чамсы: рисунки и InstanceESP не обновляем вообще.
+                hideDrawings(esp)
+                hideInstanceEsp(esp)
+                applyTargetChams(esp, character, showChamsVisible, showChamsHidden, fullyHidden, wallBlocked,
+                    chamsVisibleColor, chamsHiddenColor, chamsTransparency)
+                continue
+            end
+
             if wallBlocked and wallCheck then
                 -- Цель за стеной: рисунки ESP скрываем, но чамсы обрабатываем отдельно,
                 -- чтобы видимая часть тела оставалась подсвеченной.
@@ -1764,7 +1812,7 @@ local function createESPManager()
 
             applyTargetChams(esp, character, showChamsVisible, showChamsHidden, fullyHidden, wallBlocked,
                 chamsVisibleColor, chamsHiddenColor, chamsTransparency)
-            if ESP_SETTINGS.InstanceESP then
+            if instanceEsp then
                 -- Обход №2: ESP через BillboardGui на самом персонаже (AlwaysOnTop).
                 -- Не зависит от Drawing/WorldToViewportPoint и виден через стены.
                 hideDrawings(esp)
@@ -2180,32 +2228,35 @@ WallHackChannel:Toggle("Обход №2: ESP объектами", false, functio
     esp.InstanceESP = state
 end)
 
-WallHackChannel:Toggle("Чамсы", false, function(state)
+-- Чамсы: отдельный раздел, работает независимо от «ВаллХак».
+local ChamsChannel = Cheats:Channel("Чамсы")
+
+ChamsChannel:Toggle("Чамсы", false, function(state)
     local esp = initializeESP()
     esp.Chams = state
 end)
 
-WallHackChannel:Toggle("Чамсы: видимые", true, function(state)
+ChamsChannel:Toggle("Видимые", true, function(state)
     local esp = initializeESP()
     esp.ChamsVisible = state
 end)
 
-WallHackChannel:Colorpicker("Цвет видимых чамсов", Color3.fromRGB(255, 0, 0), function(color)
+ChamsChannel:Colorpicker("Цвет видимых", Color3.fromRGB(255, 0, 0), function(color)
     local esp = initializeESP()
     esp.ChamsVisibleColor = color
 end)
 
-WallHackChannel:Toggle("Чамсы: невидимые", false, function(state)
+ChamsChannel:Toggle("Невидимые", false, function(state)
     local esp = initializeESP()
     esp.ChamsHidden = state
 end)
 
-WallHackChannel:Colorpicker("Цвет невидимых чамсов", Color3.fromRGB(0, 170, 255), function(color)
+ChamsChannel:Colorpicker("Цвет невидимых", Color3.fromRGB(0, 170, 255), function(color)
     local esp = initializeESP()
     esp.ChamsHiddenColor = color
 end)
 
-WallHackChannel:Slider("Прозрачность чамсов", 0, 100, 50, function(value)
+ChamsChannel:Slider("Прозрачность чамсов", 0, 100, 50, function(value)
     local esp = initializeESP()
     esp.ChamsTransparency = value / 100
 end)
