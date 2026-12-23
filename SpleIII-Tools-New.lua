@@ -1963,6 +1963,7 @@ local AimBotChannel = Cheats:Channel("AimBot")
 local aimbotEnabled = false
 local aimbotActive = false
 local aimbotHeld = false
+local aimbotBindActive = false
 local silentAimEnabled = false
 local silentAimTarget = nil
 local silentAimHooksInstalled = false
@@ -3119,13 +3120,16 @@ local function stopAimbot()
 end
 
 -- Единая синхронизация состояния:
---  * Toggle — наведение работает, пока включён переключатель «АимБот»;
---  * Hold — наведение работает только пока зажата клавиша (биндить можно и без переключателя).
+--  * тумблер «АимБот» — мастер-включение: пока он выключен, бинд ничего не делает;
+--  * Toggle — после включения тумблера бинд ставит наведение на паузу/возобновляет;
+--  * Hold — после включения тумблера наведение работает, пока зажата клавиша бинда.
 local function syncAimbotState()
-    if aimbotMode == "Hold" then
+    if not aimbotEnabled then
+        aimbotActive = false
+    elseif aimbotMode == "Hold" then
         aimbotActive = aimbotHeld and true or false
     else
-        aimbotActive = aimbotEnabled and true or false
+        aimbotActive = aimbotBindActive and true or false
     end
     if aimbotActive then
         startAimbot()
@@ -3153,8 +3157,12 @@ end
 
 AimBotChannel:Toggle("АимБот", false, function(state)
     aimbotEnabled = state and true or false
-    if not aimbotEnabled then
+    if aimbotEnabled then
+        aimbotBindActive = true
         aimbotHeld = false
+    else
+        aimbotHeld = false
+        aimbotBindActive = false
     end
     syncAimbotState()
 end)
@@ -3204,26 +3212,33 @@ end)
 AimBotChannel:Dropdown("Режим аимбота (Toggle/Hold)", {"Toggle", "Hold"}, function(selected)
     aimbotMode = selected == "Hold" and "Hold" or "Toggle"
     aimbotHeld = false
+    aimbotBindActive = true
     restartAimbotForModeChange()
     DiscordLib:Notification("Читы", "Режим аимбота: " .. tostring(selected), "Ок")
 end)
 
 AimBotChannel:Bind("Клавиша аимбота", Enum.KeyCode.H, function(input, pressed)
     pressed = pressed and true or false
+    if not aimbotEnabled then
+        -- Бинд не работает, пока аимбот не включён тумблером «АимБот».
+        if aimbotHeld then
+            aimbotHeld = false
+            syncAimbotState()
+        end
+        return
+    end
     if aimbotMode == "Hold" then
-        -- Hold: наведение только пока зажата клавиша; основной переключатель не нужен.
+        -- Hold: наведение только пока зажата клавиша, при включённом тумблере.
         if aimbotHeld == pressed then return end
         aimbotHeld = pressed
         syncAimbotState()
         return
     end
-    -- Toggle: нажатие переключает аимбот, отпускание игнорируем.
+    -- Toggle: нажатие ставит наведение на паузу/возобновляет, отпускание игнорируем.
     if not pressed then return end
-    aimbotEnabled = not aimbotEnabled
-    aimbotHeld = false
+    aimbotBindActive = not aimbotBindActive
     syncAimbotState()
-    setAimbotToggleVisual(aimbotEnabled)
-    pcall(DiscordLib.Notification, DiscordLib, "Читы", "АимБот: " .. (aimbotEnabled and "Включён" or "Выключен"), "Ок")
+    pcall(DiscordLib.Notification, DiscordLib, "Читы", "АимБот: " .. (aimbotBindActive and "Активен" or "На паузе"), "Ок")
 end)
 
 AimBotChannel:Toggle("Проверка команды", false, function(state)
@@ -3529,32 +3544,31 @@ end);
     end)
 
     TriggerBotChannel:Bind("Клавиша триггера", Enum.KeyCode.C, function(_, pressed)
-        if triggerMode == "Hold" then
-            if pressed then
-                if triggerEnabled then
-                    triggerActive = true
-                    triggerNextShotAt = 0
-                end
-            else
+        pressed = pressed and true or false
+        if not triggerEnabled then
+            -- Бинд не работает, пока триггер не включён тумблером «Включить».
+            if triggerMode == "Hold" and triggerActive then
                 triggerActive = false
                 releaseTriggerMouse()
             end
             return
         end
-        if not pressed then return end
-        if triggerEnabled then
-            triggerEnabled = false
-            triggerActive = false
-            stopTriggerLoop()
-        else
-            triggerEnabled = true
-            triggerActive = true
-            triggerNextShotAt = 0
-            startTriggerLoop()
+        if triggerMode == "Hold" then
+            if triggerActive == pressed then return end
+            triggerActive = pressed
+            if pressed then
+                triggerNextShotAt = 0
+            else
+                releaseTriggerMouse()
+            end
+            return
         end
-        local setters = TriggerBotChannel._toggleSetters
-        if setters and setters["Включить"] then
-            pcall(setters["Включить"], triggerEnabled)
+        if not pressed then return end
+        triggerActive = not triggerActive
+        if triggerActive then
+            triggerNextShotAt = 0
+        else
+            releaseTriggerMouse()
         end
     end)
 
