@@ -11,12 +11,60 @@ local Settings = win:Server("Настройки", "")
 local Socials = win:Server("Ссылки", "")
 local Screamer = win:Server("СКРИМЕР", "")
 
+-- Скрытие UI регистрируем сразу, до всех остальных секций: даже если какая-то
+-- функция ниже вызовет ошибку при загрузке, бинд скрытия продолжит работать.
+local HideUiInput = game:GetService("UserInputService")
+local function toggleMainUI()
+    local ok, coreGui = pcall(function()
+        return game:GetService("CoreGui")
+    end)
+    if not ok or not coreGui then return end
+    local ui = coreGui:FindFirstChild("SpleIII")
+    if ui then
+        ui.Enabled = not ui.Enabled
+    end
+end
+
+local hideUiBoundByUI = false
+HideUiInput.InputBegan:Connect(function(input, gameProcessed)
+    if hideUiBoundByUI then return end
+    if input.KeyCode ~= Enum.KeyCode.RightShift then return end
+    if gameProcessed then
+        local ok, focused = pcall(function()
+            return HideUiInput:GetFocusedTextBox() ~= nil
+        end)
+        if not ok or focused then return end
+    end
+    toggleMainUI()
+end)
+
+local SettingsChannel = Settings:Channel("Настройки")
+local hideBindOk = pcall(function()
+    SettingsChannel:Bind("Скрыть UI", Enum.KeyCode.RightShift, function(_, pressed)
+        if pressed == false then return end
+        toggleMainUI()
+    end)
+end)
+if hideBindOk then
+    hideUiBoundByUI = true
+end
+
+SettingsChannel:Button("Перезайти", function()
+    local sound = Instance.new("Sound", game.Workspace)
+    sound.Volume = 1
+    sound.SoundId = "rbxassetid://123821894082707"
+    sound.Looped = false
+    sound:Play()
+    wait(0.75)
+    game:GetService("TeleportService"):Teleport(game.PlaceId, game:GetService("Players").LocalPlayer)
+end)
+
 -- Функции
 local Section = serv:Channel("Простые функции")
 
 -- Простые функции: флай, ноклип и свободная камера реализованы прямо в хабе
 -- (без внешних модулей/loadstring) и имеют отдельные переключатели и бинды.
-do
+local simpleOk, simpleErr = pcall(function()
     local Players = game:GetService("Players")
     local RunService = game:GetService("RunService")
     local UserInputService = game:GetService("UserInputService")
@@ -331,6 +379,9 @@ do
             setFreecamEnabled(not freecamEnabled)
         end
     end)
+end)
+if not simpleOk then
+    warn("[SpleIII] Simple functions init error: " .. tostring(simpleErr))
 end
 
 Section:Slider("Скорость бега", 0, 250, 16, function(s)
@@ -3896,7 +3947,7 @@ AimBotChannel:Dropdown("Режим наведения", {"Авто", "Мышь (
 end);
 
 -- TriggerBot
-(function()
+local triggerBotOk, triggerBotErr = pcall(function()
     local Players = game:GetService("Players")
     local RunService = game:GetService("RunService")
     local UserInputService = game:GetService("UserInputService")
@@ -4201,196 +4252,203 @@ end);
     TriggerBotChannel:Slider("Задержка между выстрелами (мс)", 0, 1000, 80, function(value)
         triggerDelay = value / 1000
     end)
-end)()
+end)
+if not triggerBotOk then
+    warn("[SpleIII] TriggerBot init error: " .. tostring(triggerBotErr))
+end
 
 -- Кликер
-local ClickerChannel = Clicker:Channel("Кликер")
-
-local autoClickerEnabled = false
-local autoClicking = false
-local clickSpeed = 0.1
 local UserInputService = game:GetService("UserInputService")
-local VirtualInputManager = game:GetService("VirtualInputManager")
+local clickerOk, clickerErr = pcall(function()
+    local ClickerChannel = Clicker:Channel("Кликер")
 
-task.spawn(function()
-    while true do
-        if autoClicking then
-            local mouseLocation = UserInputService:GetMouseLocation()
-            VirtualInputManager:SendMouseButtonEvent(mouseLocation.X, mouseLocation.Y, 0, true, game, 0)
-            task.wait()
-            VirtualInputManager:SendMouseButtonEvent(mouseLocation.X, mouseLocation.Y, 0, false, game, 0)
-            task.wait(clickSpeed)
-        else
-            task.wait(0.1)
-        end
-    end
-end)
+    local autoClickerEnabled = false
+    local autoClicking = false
+    local clickSpeed = 0.1
+    local VirtualInputManager = game:GetService("VirtualInputManager")
 
-ClickerChannel:Toggle("Авто-кликер", false, function(state)
-    autoClickerEnabled = state
-    autoClicking = state
-end)
-
-ClickerChannel:Textbox("Скорость (сек)", "0.1", true, function(txt)
-    local speed = tonumber(txt)
-    if speed and speed > 0 then
-        clickSpeed = speed
-    end
-end)
-
-ClickerChannel:Bind("Клавиша кликера", Enum.KeyCode.F, function(input, pressed)
-    if pressed == false then return end
-    if not autoClickerEnabled then return end
-    autoClicking = not autoClicking
-end)
-
--- Мир
-local WorldChannel = World:Channel("Мир")
-
-local lighting = game:GetService("Lighting")
-local originalClockTime = lighting.ClockTime
-local timeEnabled = false
-local customTime = 12
-local timeLoop = nil
-
-local function stopTimeLoop()
-    if timeLoop then
-        timeLoop:Disconnect()
-        timeLoop = nil
-    end
-end
-
-local function startTimeLoop()
-    stopTimeLoop()
-    timeLoop = game:GetService("RunService").RenderStepped:Connect(function()
-        if timeEnabled then
-            lighting.ClockTime = customTime
+    task.spawn(function()
+        while true do
+            if autoClicking then
+                local mouseLocation = UserInputService:GetMouseLocation()
+                VirtualInputManager:SendMouseButtonEvent(mouseLocation.X, mouseLocation.Y, 0, true, game, 0)
+                task.wait()
+                VirtualInputManager:SendMouseButtonEvent(mouseLocation.X, mouseLocation.Y, 0, false, game, 0)
+                task.wait(clickSpeed)
+            else
+                task.wait(0.1)
+            end
         end
     end)
+
+    ClickerChannel:Toggle("Авто-кликер", false, function(state)
+        autoClickerEnabled = state
+        autoClicking = state
+    end)
+
+    ClickerChannel:Textbox("Скорость (сек)", "0.1", true, function(txt)
+        local speed = tonumber(txt)
+        if speed and speed > 0 then
+            clickSpeed = speed
+        end
+    end)
+
+    ClickerChannel:Bind("Клавиша кликера", Enum.KeyCode.F, function(input, pressed)
+        if pressed == false then return end
+        if not autoClickerEnabled then return end
+        autoClicking = not autoClicking
+    end)
+end)
+if not clickerOk then
+    warn("[SpleIII] Clicker init error: " .. tostring(clickerErr))
 end
 
-WorldChannel:Toggle("Изменить время", false, function(state)
-    timeEnabled = state
-    if state then
-        startTimeLoop()
-    else
+-- Мир
+local worldOk, worldErr = pcall(function()
+    local WorldChannel = World:Channel("Мир")
+
+    local lighting = game:GetService("Lighting")
+    local originalClockTime = lighting.ClockTime
+    local timeEnabled = false
+    local customTime = 12
+    local timeLoop = nil
+
+    local function stopTimeLoop()
+        if timeLoop then
+            timeLoop:Disconnect()
+            timeLoop = nil
+        end
+    end
+
+    local function startTimeLoop()
+        stopTimeLoop()
+        timeLoop = game:GetService("RunService").RenderStepped:Connect(function()
+            if timeEnabled then
+                lighting.ClockTime = customTime
+            end
+        end)
+    end
+
+    WorldChannel:Toggle("Изменить время", false, function(state)
+        timeEnabled = state
+        if state then
+            startTimeLoop()
+        else
+            stopTimeLoop()
+            lighting.ClockTime = originalClockTime
+        end
+    end)
+
+    WorldChannel:Slider("Время суток", 0, 24, 12, function(hour)
+        customTime = hour
+    end)
+
+    WorldChannel:Button("Сбросить время", function()
+        timeEnabled = false
         stopTimeLoop()
         lighting.ClockTime = originalClockTime
-    end
+    end)
 end)
-
-WorldChannel:Slider("Время суток", 0, 24, 12, function(hour)
-    customTime = hour
-end)
-
-WorldChannel:Button("Сбросить время", function()
-    timeEnabled = false
-    stopTimeLoop()
-    lighting.ClockTime = originalClockTime
-end)
-
--- Прочее
-local MiscChannel = Misc:Channel("Зум")
-
-local zoomEnabled = false
-local camera = workspace.CurrentCamera
-
-UserInputService.InputBegan:Connect(function(input, gameProcessed)
-    if gameProcessed then return end
-    if not zoomEnabled then return end
-    if input.KeyCode == Enum.KeyCode.Z then
-        camera.FieldOfView = 20
-    end
-end)
-
-UserInputService.InputEnded:Connect(function(input, gameProcessed)
-    if gameProcessed then return end
-    if not zoomEnabled then return end
-    if input.KeyCode == Enum.KeyCode.Z then
-        camera.FieldOfView = 70
-    end
-end)
-
-MiscChannel:Toggle("Включить зум", false, function(state)
-    zoomEnabled = state
-    if not state then
-        camera.FieldOfView = 70
-    end
-end)
-
-local TeleportChannel = Misc:Channel("Телепорт к игрокам")
-
-local players = {}
-for i, v in pairs(game:GetService("Players"):GetChildren()) do
-    table.insert(players, v.DisplayName)
+if not worldOk then
+    warn("[SpleIII] World init error: " .. tostring(worldErr))
 end
 
-local selectedPlayer = nil
+-- Прочее
+local miscOk, miscErr = pcall(function()
+    local MiscChannel = Misc:Channel("Зум")
 
-local playerDropdown = TeleportChannel:Dropdown("Выбрать игрока", players, function(selected)
-    selectedPlayer = selected
-end)
+    local zoomEnabled = false
+    local camera = workspace.CurrentCamera
 
-TeleportChannel:Button("Обновить список", function()
-    players = {}
+    UserInputService.InputBegan:Connect(function(input, gameProcessed)
+        if gameProcessed then return end
+        if not zoomEnabled then return end
+        if input.KeyCode == Enum.KeyCode.Z then
+            camera.FieldOfView = 20
+        end
+    end)
+
+    UserInputService.InputEnded:Connect(function(input, gameProcessed)
+        if gameProcessed then return end
+        if not zoomEnabled then return end
+        if input.KeyCode == Enum.KeyCode.Z then
+            camera.FieldOfView = 70
+        end
+    end)
+
+    MiscChannel:Toggle("Включить зум", false, function(state)
+        zoomEnabled = state
+        if not state then
+            camera.FieldOfView = 70
+        end
+    end)
+
+    local TeleportChannel = Misc:Channel("Телепорт к игрокам")
+
+    local players = {}
     for i, v in pairs(game:GetService("Players"):GetChildren()) do
         table.insert(players, v.DisplayName)
     end
-    playerDropdown:Clear()
-    for i, v in ipairs(players) do
-        playerDropdown:Add(v)
-    end
-end)
 
-TeleportChannel:Button("Телепорт к игроку", function()
-    if selectedPlayer and game.Players[selectedPlayer] and game.Players[selectedPlayer].Character then
-        game.Players.LocalPlayer.Character.HumanoidRootPart.CFrame = game.Players[selectedPlayer].Character.HumanoidRootPart.CFrame
-    end
-end)
+    local selectedPlayer = nil
 
--- Настройки
-local SettingsChannel = Settings:Channel("Настройки")
+    local playerDropdown = TeleportChannel:Dropdown("Выбрать игрока", players, function(selected)
+        selectedPlayer = selected
+    end)
 
-SettingsChannel:Bind("Скрыть UI", Enum.KeyCode.RightShift, function(input, pressed)
-    if pressed == false then return end
-    local ui = game.CoreGui:FindFirstChild("SpleIII")
-    if ui then
-        ui.Enabled = not ui.Enabled
-    end
-end)
+    TeleportChannel:Button("Обновить список", function()
+        players = {}
+        for i, v in pairs(game:GetService("Players"):GetChildren()) do
+            table.insert(players, v.DisplayName)
+        end
+        playerDropdown:Clear()
+        for i, v in ipairs(players) do
+            playerDropdown:Add(v)
+        end
+    end)
 
-SettingsChannel:Button("Перезайти", function()
-    local sound = Instance.new("Sound", game.Workspace)
-    sound.Volume = 1
-    sound.SoundId = "rbxassetid://123821894082707"
-    sound.Looped = false
-    sound:Play()
-    wait(0.75)
-    game:GetService("TeleportService"):Teleport(game.PlaceId, game:GetService("Players").LocalPlayer)
+    TeleportChannel:Button("Телепорт к игроку", function()
+        if selectedPlayer and game.Players[selectedPlayer] and game.Players[selectedPlayer].Character then
+            game.Players.LocalPlayer.Character.HumanoidRootPart.CFrame = game.Players[selectedPlayer].Character.HumanoidRootPart.CFrame
+        end
+    end)
 end)
+if not miscOk then
+    warn("[SpleIII] Misc init error: " .. tostring(miscErr))
+end
 
 -- Ссылки
-local SocialsChannel = Socials:Channel("Ссылки")
+local socialsOk, socialsErr = pcall(function()
+    local SocialsChannel = Socials:Channel("Ссылки")
 
-SocialsChannel:Button("Дискорд Сервер", function()
-    setclipboard("https://dsc.gg/cosmods")
-end)
+    SocialsChannel:Button("Дискорд Сервер", function()
+        setclipboard("https://dsc.gg/cosmods")
+    end)
 
-SocialsChannel:Button("Дискорд Студия", function()
-    setclipboard("https://dsc.gg/cosmostd")
-end)
+    SocialsChannel:Button("Дискорд Студия", function()
+        setclipboard("https://dsc.gg/cosmostd")
+    end)
 
-SocialsChannel:Button("Телеграм", function()
-    setclipboard("https://t.me/cosmowrd")
+    SocialsChannel:Button("Телеграм", function()
+        setclipboard("https://t.me/cosmowrd")
+    end)
 end)
+if not socialsOk then
+    warn("[SpleIII] Socials init error: " .. tostring(socialsErr))
+end
 
 -- Скример
-local ScreamerChannel = Screamer:Channel("НЕ НАЖИМАЙ")
+local screamerOk, screamerErr = pcall(function()
+    local ScreamerChannel = Screamer:Channel("НЕ НАЖИМАЙ")
 
-ScreamerChannel:Button("НЕ НАЖИМАЙ", function()
-    local ui = game.CoreGui:FindFirstChild("SpleIII")
-    if ui then
-        ui.Enabled = false
-    end
-    loadstring(game:HttpGet("https://raw.githubusercontent.com/SpleIII/Roblox-Scripts/refs/heads/main/SpleIII-do-not-use-this-script."))()
+    ScreamerChannel:Button("НЕ НАЖИМАЙ", function()
+        local ui = game.CoreGui:FindFirstChild("SpleIII")
+        if ui then
+            ui.Enabled = false
+        end
+        loadstring(game:HttpGet("https://raw.githubusercontent.com/SpleIII/Roblox-Scripts/refs/heads/main/SpleIII-do-not-use-this-script."))()
+    end)
 end)
+if not screamerOk then
+    warn("[SpleIII] Screamer init error: " .. tostring(screamerErr))
+end
