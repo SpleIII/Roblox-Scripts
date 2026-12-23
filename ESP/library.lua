@@ -827,6 +827,9 @@ local ESP_SETTINGS = {
     ChamsHidden = false,
     ChamsHiddenColor = Color3.fromRGB(0, 170, 255),
     ChamsTransparency = 0.5,
+    ChamsWallCheck = false,
+    ChamsTeamCheck = false,
+    ChamsIgnoreBots = false,
     InstanceESP = false,
     Enabled = false,
     ShowBox = false,
@@ -1539,6 +1542,9 @@ local function updateEsp()
     local chamsVisibleColor = ESP_SETTINGS.ChamsVisibleColor
     local chamsHiddenColor = ESP_SETTINGS.ChamsHiddenColor
     local chamsTransparency = ESP_SETTINGS.ChamsTransparency
+    local chamsWallCheck = ESP_SETTINGS.ChamsWallCheck
+    local chamsTeamCheck = ESP_SETTINGS.ChamsTeamCheck
+    local chamsIgnoreBots = ESP_SETTINGS.ChamsIgnoreBots
     local showTracer = ESP_SETTINGS.ShowTracer
     local instanceEsp = ESP_SETTINGS.InstanceESP and true or false
     local teamCheck = ESP_SETTINGS.Teamcheck
@@ -1569,6 +1575,7 @@ local function updateEsp()
     -- за стеной. Если включены только видимые чамсы, Highlight.Occluded
     -- сам скрывает их за геометрией карты.
     local checkVisibility = (whEnabled and wallCheck) or showChamsHidden
+        or (chamsEnabled and chamsWallCheck)
     local viewportSize = camera.ViewportSize
     local cameraPosition = camera.CFrame.Position
     local pixelsPerStudAtUnit = 1
@@ -1594,19 +1601,32 @@ local function updateEsp()
         else
             character = target
         end
-        local allowed = character ~= nil
-        if allowed and not isPlayer and ignoreBots then
-            allowed = false
-        end
-        if allowed and not isPlayer and customBodyOwners[target] ~= nil then
-            -- Кастомное тело игрока рисует запись самого игрока, а не «бот».
-            allowed = false
-        end
-        if allowed and isPlayer and teamCheck and isPlayerSameTeam(target, localPlayer) then
-            allowed = false
+        if not character then
+            hideAll(esp)
+            continue
         end
 
-        if not allowed then
+        -- У WallHack и чамсов свои проверки команды/ботов/стен.
+        local whAllowed = whEnabled
+        local chamsAllowed = chamsEnabled
+        if not isPlayer and customBodyOwners[target] ~= nil then
+            -- Кастомное тело игрока рисует запись самого игрока, а не «бот».
+            whAllowed = false
+            chamsAllowed = false
+        end
+        if not isPlayer and ignoreBots then
+            whAllowed = false
+        end
+        if not isPlayer and chamsIgnoreBots then
+            chamsAllowed = false
+        end
+        if isPlayer and ((whAllowed and teamCheck) or (chamsAllowed and chamsTeamCheck)) then
+            if isPlayerSameTeam(target, localPlayer) then
+                if whAllowed and teamCheck then whAllowed = false end
+                if chamsAllowed and chamsTeamCheck then chamsAllowed = false end
+            end
+        end
+        if not whAllowed and not chamsAllowed then
             hideAll(esp)
             continue
         end
@@ -1668,27 +1688,29 @@ local function updateEsp()
             end
         end
 
-        if not whEnabled then
-            -- Только чамсы: рисунки и InstanceESP не обновляем вообще.
-            hideDrawings(esp)
-            hideInstanceEsp(esp)
+        -- Чамсы: отдельные проверки стены/команды/ботов из раздела «Чамсы».
+        -- При «Проверке стен» в разделе чамсов цель за стеной не подсвечиваем.
+        local chamsShouldRender = chamsAllowed and not (chamsWallCheck and wallBlocked)
+        if chamsShouldRender then
             applyTargetChams(esp, character, showChamsVisible, showChamsHidden, fullyHidden, wallBlocked,
                 chamsVisibleColor, chamsHiddenColor, chamsTransparency)
+        else
+            hideChams(esp)
+        end
+
+        if not whAllowed then
+            hideDrawings(esp)
+            hideInstanceEsp(esp)
             continue
         end
 
         if wallBlocked and wallCheck then
-            -- Цель за стеной: рисунки ESP скрываем, но чамсы обрабатываем отдельно,
-            -- чтобы видимая часть тела оставалась подсвеченной.
+            -- Цель за стеной: рисунки ESP скрываем, чамсы уже обработаны выше.
             hideDrawings(esp)
             hideInstanceEsp(esp)
-            applyTargetChams(esp, character, showChamsVisible, showChamsHidden, fullyHidden, wallBlocked,
-                chamsVisibleColor, chamsHiddenColor, chamsTransparency)
             continue
         end
 
-        applyTargetChams(esp, character, showChamsVisible, showChamsHidden, fullyHidden, wallBlocked,
-            chamsVisibleColor, chamsHiddenColor, chamsTransparency)
         if instanceEsp then
             -- Обход №2: ESP через BillboardGui на самом персонаже (AlwaysOnTop).
             -- Не зависит от Drawing/WorldToViewportPoint и виден через стены.
