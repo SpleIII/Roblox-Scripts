@@ -2940,7 +2940,7 @@ CloseBtn.MouseButton1Click:Connect(
 			-- карточку цвета панели категорий.
 			local TargetHolder = ChannelHolder
 			local panelFrames = {}
-			local PANEL_CONTENT_WIDTH = 391
+			local PANEL_CONTENT_WIDTH = 381
 			local function targetWidth(directWidth)
 				if TargetHolder == ChannelHolder then
 					return directWidth or 401
@@ -3020,7 +3020,7 @@ CloseBtn.MouseButton1Click:Connect(
 				Button.TextSize = 14.000
 				Button.Text = text
 
-				ButtonCorner.CornerRadius = UDim.new(0, 4)
+				ButtonCorner.CornerRadius = UDim.new(0, 5)
 				ButtonCorner.Name = "ButtonCorner"
 				ButtonCorner.Parent = Button
 				
@@ -3054,6 +3054,7 @@ CloseBtn.MouseButton1Click:Connect(
 			function ChannelContent:Toggle(text,default,callback)
 				local toggled = default and true or false
 				local Toggle = Instance.new("TextButton")
+				local ToggleCorner = Instance.new("UICorner")
 				local ToggleTitle = Instance.new("TextLabel")
 				local ToggleFrame = Instance.new("Frame")
 				local ToggleFrameCorner = Instance.new("UICorner")
@@ -3073,12 +3074,16 @@ CloseBtn.MouseButton1Click:Connect(
 				Toggle.TextColor3 = Color3.fromRGB(255, 255, 255)
 				Toggle.TextSize = 14.000
 
+				ToggleCorner.CornerRadius = UDim.new(0, 5)
+				ToggleCorner.Name = "ToggleCorner"
+				ToggleCorner.Parent = Toggle
+
 				ToggleTitle.Name = "ToggleTitle"
 				ToggleTitle.Parent = Toggle
 				ToggleTitle.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
 				ToggleTitle.BackgroundTransparency = 1.000
-				ToggleTitle.Position = UDim2.new(0, 8, 0, 0)
-				ToggleTitle.Size = UDim2.new(1, -68, 0, 36)
+				ToggleTitle.Position = UDim2.new(0, 10, 0, 0)
+				ToggleTitle.Size = UDim2.new(1, -70, 0, 36)
 				ToggleTitle.Font = Enum.Font.Gotham
 				ToggleTitle.Text = text
 				ToggleTitle.TextColor3 = Color3.fromRGB(127, 131, 137)
@@ -3197,6 +3202,7 @@ CloseBtn.MouseButton1Click:Connect(
 				local SliderFunc = {}
 				local dragging = false
 				local Slider = Instance.new("TextButton")
+				local SliderCorner = Instance.new("UICorner")
 				local SliderTitle = Instance.new("TextLabel")
 				local SliderFrame = Instance.new("Frame")
 				local SliderFrameCorner = Instance.new("UICorner")
@@ -3223,12 +3229,16 @@ CloseBtn.MouseButton1Click:Connect(
 				Slider.TextColor3 = Color3.fromRGB(255, 255, 255)
 				Slider.TextSize = 14.000
 
+				SliderCorner.CornerRadius = UDim.new(0, 5)
+				SliderCorner.Name = "SliderCorner"
+				SliderCorner.Parent = Slider
+
 				SliderTitle.Name = "SliderTitle"
 				SliderTitle.Parent = Slider
 				SliderTitle.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
 				SliderTitle.BackgroundTransparency = 1.000
-				SliderTitle.Position = UDim2.new(0, 8, 0, 0)
-				SliderTitle.Size = UDim2.new(1, -16, 0, 26)
+				SliderTitle.Position = UDim2.new(0, 10, 0, 0)
+				SliderTitle.Size = UDim2.new(1, -20, 0, 26)
 				SliderTitle.Font = Enum.Font.Gotham
 				SliderTitle.Text = text
 				SliderTitle.TextColor3 = Color3.fromRGB(127, 131, 137)
@@ -3240,7 +3250,7 @@ CloseBtn.MouseButton1Click:Connect(
 				SliderFrame.AnchorPoint = Vector2.new(0.5, 0.5)
 				SliderFrame.BackgroundColor3 = Color3.fromRGB(79, 84, 92)
 				SliderFrame.Position = UDim2.new(0.5, 0, 0, 33)
-				SliderFrame.Size = UDim2.new(1, -16, 0, 8)
+				SliderFrame.Size = UDim2.new(1, -20, 0, 8)
 
 				SliderFrameCorner.Name = "SliderFrameCorner"
 				SliderFrameCorner.Parent = SliderFrame
@@ -3408,8 +3418,8 @@ CloseBtn.MouseButton1Click:Connect(
 				local ArrowImg = Instance.new("ImageLabel")
 				local DropdownFrameBtn = Instance.new("TextButton")
 				local W = targetWidth(403)
-				local mainW = W - 12
-				local outlineW = W - 8
+				local mainW = W - 20
+				local outlineW = W - 16
 
 				Dropdown.Name = "Dropdown"
 				Dropdown.Parent = TargetHolder
@@ -3422,8 +3432,8 @@ CloseBtn.MouseButton1Click:Connect(
 				DropdownTitle.Parent = Dropdown
 				DropdownTitle.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
 				DropdownTitle.BackgroundTransparency = 1.000
-				DropdownTitle.Position = UDim2.new(0, 5, 0, 0)
-				DropdownTitle.Size = UDim2.new(0, W - 10, 0, 29)
+				DropdownTitle.Position = UDim2.new(0, 10, 0, 0)
+				DropdownTitle.Size = UDim2.new(0, W - 20, 0, 29)
 				DropdownTitle.Font = Enum.Font.Gotham
 				DropdownTitle.Text = text
 				DropdownTitle.TextColor3 = Color3.fromRGB(127, 131, 137)
@@ -3434,7 +3444,7 @@ CloseBtn.MouseButton1Click:Connect(
 				DropdownFrameOutline.Parent = DropdownTitle
 				DropdownFrameOutline.AnchorPoint = Vector2.new(0.5, 0.5)
 				DropdownFrameOutline.BackgroundColor3 = Color3.fromRGB(37, 40, 43)
-				DropdownFrameOutline.Position = UDim2.new(0, (outlineW / 2) - 1, 1.6197437, 0)
+				DropdownFrameOutline.Position = UDim2.new(0, (outlineW / 2) - 2, 1.6197437, 0)
 				DropdownFrameOutline.Size = UDim2.new(0, outlineW, 0, 36)
 
 				DropdownFrameOutlineCorner.CornerRadius = UDim.new(0, 3)
@@ -3445,7 +3455,7 @@ CloseBtn.MouseButton1Click:Connect(
 				DropdownFrame.Parent = DropdownTitle
 				DropdownFrame.BackgroundColor3 = Color3.fromRGB(48, 51, 57)
 				DropdownFrame.ClipsDescendants = true
-				DropdownFrame.Position = UDim2.new(0, 1, 1.06638527, 0)
+				DropdownFrame.Position = UDim2.new(0, 0, 1.06638527, 0)
 				DropdownFrame.Selectable = true
 				DropdownFrame.Size = UDim2.new(0, mainW, 0, 32)
 
@@ -3495,7 +3505,7 @@ CloseBtn.MouseButton1Click:Connect(
 				DropdownFrameMainOutline.Name = "DropdownFrameMainOutline"
 				DropdownFrameMainOutline.Parent = DropdownTitle
 				DropdownFrameMainOutline.BackgroundColor3 = Color3.fromRGB(37, 40, 43)
-				DropdownFrameMainOutline.Position = UDim2.new(0, -1, 2.16983342, 0)
+				DropdownFrameMainOutline.Position = UDim2.new(0, -2, 2.16983342, 0)
 				DropdownFrameMainOutline.Size = UDim2.new(0, outlineW, 0, 0)
 				DropdownFrameMainOutline.Visible = false
 
@@ -3507,7 +3517,7 @@ CloseBtn.MouseButton1Click:Connect(
 				DropdownFrameMain.Parent = DropdownTitle
 				DropdownFrameMain.BackgroundColor3 = Color3.fromRGB(47, 49, 54)
 				DropdownFrameMain.ClipsDescendants = true
-				DropdownFrameMain.Position = UDim2.new(0, 1, 2.2568965, 0)
+				DropdownFrameMain.Position = UDim2.new(0, 0, 2.2568965, 0)
 				DropdownFrameMain.Selectable = true
 				DropdownFrameMain.Size = UDim2.new(0, mainW, 0, 0)
 				DropdownFrameMain.Visible = false
@@ -3766,7 +3776,7 @@ CloseBtn.MouseButton1Click:Connect(
 				ColorpickerTitle.Parent = Colorpicker
 				ColorpickerTitle.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
 				ColorpickerTitle.BackgroundTransparency = 1.000
-				ColorpickerTitle.Position = UDim2.new(0, 5, 0, 0)
+				ColorpickerTitle.Position = UDim2.new(0, 10, 0, 0)
 				ColorpickerTitle.Size = UDim2.new(0, 200, 0, 29)
 				ColorpickerTitle.Font = Enum.Font.Gotham
 				ColorpickerTitle.Text = text or "Colorpicker"
@@ -3777,7 +3787,7 @@ CloseBtn.MouseButton1Click:Connect(
 				ColorpickerFrameOutline.Name = "ColorpickerFrameOutline"
 				ColorpickerFrameOutline.Parent = ColorpickerTitle
 				ColorpickerFrameOutline.BackgroundColor3 = Color3.fromRGB(37, 40, 43)
-				ColorpickerFrameOutline.Position = UDim2.new(-0.00100000005, 0, 0.991999984, 0)
+				ColorpickerFrameOutline.Position = UDim2.new(0, 0, 0.991999984, 0)
 				ColorpickerFrameOutline.Size = UDim2.new(0, 238, 0, 139)
 
 				ColorpickerFrameOutlineCorner.CornerRadius = UDim.new(0, 3)
@@ -3970,8 +3980,8 @@ CloseBtn.MouseButton1Click:Connect(
 				local TextboxFrameCorner = Instance.new("UICorner")
 				local TextBox = Instance.new("TextBox")
 				local W = targetWidth(403)
-				local mainW = W - 12
-				local outlineW = W - 8
+				local mainW = W - 20
+				local outlineW = W - 16
 
 				Textbox.Name = "Textbox"
 				Textbox.Parent = TargetHolder
@@ -3984,8 +3994,8 @@ CloseBtn.MouseButton1Click:Connect(
 				TextboxTitle.Parent = Textbox
 				TextboxTitle.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
 				TextboxTitle.BackgroundTransparency = 1.000
-				TextboxTitle.Position = UDim2.new(0, 5, 0, 0)
-				TextboxTitle.Size = UDim2.new(0, W - 10, 0, 29)
+				TextboxTitle.Position = UDim2.new(0, 10, 0, 0)
+				TextboxTitle.Size = UDim2.new(0, W - 20, 0, 29)
 				TextboxTitle.Font = Enum.Font.Gotham
 				TextboxTitle.Text = text
 				TextboxTitle.TextColor3 = Color3.fromRGB(127, 131, 137)
@@ -3996,7 +4006,7 @@ CloseBtn.MouseButton1Click:Connect(
 				TextboxFrameOutline.Parent = TextboxTitle
 				TextboxFrameOutline.AnchorPoint = Vector2.new(0.5, 0.5)
 				TextboxFrameOutline.BackgroundColor3 = Color3.fromRGB(37, 40, 43)
-				TextboxFrameOutline.Position = UDim2.new(0, (outlineW / 2) - 1, 1.6197437, 0)
+				TextboxFrameOutline.Position = UDim2.new(0, (outlineW / 2) - 2, 1.6197437, 0)
 				TextboxFrameOutline.Size = UDim2.new(0, outlineW, 0, 36)
 
 				TextboxFrameOutlineCorner.CornerRadius = UDim.new(0, 3)
@@ -4007,7 +4017,7 @@ CloseBtn.MouseButton1Click:Connect(
 				TextboxFrame.Parent = TextboxTitle
 				TextboxFrame.BackgroundColor3 = Color3.fromRGB(48, 51, 57)
 				TextboxFrame.ClipsDescendants = true
-				TextboxFrame.Position = UDim2.new(0, 1, 1.06638527, 0)
+				TextboxFrame.Position = UDim2.new(0, 0, 1.06638527, 0)
 				TextboxFrame.Selectable = true
 				TextboxFrame.Size = UDim2.new(0, mainW, 0, 32)
 
@@ -4057,6 +4067,7 @@ CloseBtn.MouseButton1Click:Connect(
 			
 			function ChannelContent:Label(text)
 				local Label = Instance.new("TextButton")
+				local LabelCorner = Instance.new("UICorner")
 				local LabelTitle = Instance.new("TextLabel")
 
 				Label.Name = "Label"
@@ -4071,12 +4082,16 @@ CloseBtn.MouseButton1Click:Connect(
 				Label.TextColor3 = Color3.fromRGB(255, 255, 255)
 				Label.TextSize = 14.000
 
+				LabelCorner.CornerRadius = UDim.new(0, 5)
+				LabelCorner.Name = "LabelCorner"
+				LabelCorner.Parent = Label
+
 				LabelTitle.Name = "LabelTitle"
 				LabelTitle.Parent = Label
 				LabelTitle.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
 				LabelTitle.BackgroundTransparency = 1.000
-				LabelTitle.Position = UDim2.new(0, 8, 0, 0)
-				LabelTitle.Size = UDim2.new(1, -16, 0, 36)
+				LabelTitle.Position = UDim2.new(0, 10, 0, 0)
+				LabelTitle.Size = UDim2.new(1, -20, 0, 36)
 				LabelTitle.Font = Enum.Font.Gotham
 				LabelTitle.Text = text
 				LabelTitle.TextColor3 = Color3.fromRGB(127, 131, 137)
@@ -4089,6 +4104,7 @@ CloseBtn.MouseButton1Click:Connect(
 			function ChannelContent:Bind(text, presetbind, callback)
 				local Key = presetbind.Name
 				local Keybind = Instance.new("TextButton")
+				local KeybindCorner = Instance.new("UICorner")
 				local KeybindTitle = Instance.new("TextLabel")
 				local KeybindText = Instance.new("TextLabel")
 
@@ -4104,12 +4120,16 @@ CloseBtn.MouseButton1Click:Connect(
 				Keybind.TextColor3 = Color3.fromRGB(255, 255, 255)
 				Keybind.TextSize = 14.000
 
+				KeybindCorner.CornerRadius = UDim.new(0, 5)
+				KeybindCorner.Name = "KeybindCorner"
+				KeybindCorner.Parent = Keybind
+
 				KeybindTitle.Name = "KeybindTitle"
 				KeybindTitle.Parent = Keybind
 				KeybindTitle.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
 				KeybindTitle.BackgroundTransparency = 1.000
-				KeybindTitle.Position = UDim2.new(0, 8, 0, 0)
-				KeybindTitle.Size = UDim2.new(1, -113, 0, 36)
+				KeybindTitle.Position = UDim2.new(0, 10, 0, 0)
+				KeybindTitle.Size = UDim2.new(1, -115, 0, 36)
 				KeybindTitle.Font = Enum.Font.Gotham
 				KeybindTitle.Text = text
 				KeybindTitle.TextColor3 = Color3.fromRGB(127, 131, 137)
@@ -4172,7 +4192,7 @@ CloseBtn.MouseButton1Click:Connect(
 				Panel.Parent = ChannelHolder
 				Panel.BackgroundColor3 = Color3.fromRGB(47, 49, 54)
 				Panel.BorderSizePixel = 0
-				Panel.Size = UDim2.new(0, PANEL_CONTENT_WIDTH + 10, 0, 0)
+				Panel.Size = UDim2.new(0, PANEL_CONTENT_WIDTH + 20, 0, 0)
 				Panel.AutomaticSize = Enum.AutomaticSize.Y
 				Panel.ClipsDescendants = false
 
@@ -4181,8 +4201,8 @@ CloseBtn.MouseButton1Click:Connect(
 
 				PanelPadding.PaddingTop = UDim.new(0, 10)
 				PanelPadding.PaddingBottom = UDim.new(0, 10)
-				PanelPadding.PaddingLeft = UDim.new(0, 5)
-				PanelPadding.PaddingRight = UDim.new(0, 5)
+				PanelPadding.PaddingLeft = UDim.new(0, 10)
+				PanelPadding.PaddingRight = UDim.new(0, 10)
 				PanelPadding.Parent = Panel
 
 				PanelLayout.Name = "PanelLayout"
