@@ -125,6 +125,465 @@ settingsPanel:Button("Перезайти", function()
     game:GetService("TeleportService"):Teleport(game.PlaceId, game:GetService("Players").LocalPlayer)
 end)
 
+-- Интерактивные вопросы по обновлению UI: выбор вариантов прямо в игре.
+local uiQuiz = {}
+do
+    local quizQuestions = {
+        {
+            id = "scope",
+            title = "1. Что обновляем сейчас?",
+            options = {
+                { id = "servers_only", label = "Только серверы: наведение и окошко с названием" },
+                { id = "full_style", label = "Серверы + общий стиль под новый Discord" },
+            },
+        },
+        {
+            id = "tooltip_content",
+            title = "2. Что должно быть в окошке?",
+            options = {
+                { id = "name_only", label = "Только полное название" },
+                { id = "icon_name", label = "Иконка + полное название" },
+                { id = "icon_name_status", label = "Иконка + название + строка статуса" },
+            },
+        },
+        {
+            id = "tooltip_position",
+            title = "3. Где показывать окошко?",
+            options = {
+                { id = "right", label = "Справа от иконки сервера" },
+                { id = "below", label = "Снизу под иконкой" },
+                { id = "cursor", label = "Рядом с курсором" },
+            },
+        },
+        {
+            id = "selected_server",
+            title = "4. Что с выбранным сервером?",
+            options = {
+                { id = "bg_indicator", label = "Оставить фон + индикатор" },
+                { id = "indicator_only", label = "Без фона, только индикатор" },
+            },
+        },
+        {
+            id = "theme_mode",
+            title = "5. Если делаем общий стиль?",
+            options = {
+                { id = "replace_dark", label = "Заменить текущую тёмную тему" },
+                { id = "new_theme", label = "Добавить отдельной темой «Новый Discord»" },
+            },
+        },
+    }
+
+    local ACTIVE_BG = Color3.fromRGB(49, 51, 56)
+    local CARD_BG = Color3.fromRGB(43, 45, 49)
+    local CARD_HOVER = Color3.fromRGB(56, 58, 64)
+    local ACCENT = Color3.fromRGB(88, 101, 242)
+    local ACCENT_HOVER = Color3.fromRGB(71, 82, 196)
+    local TEXT = Color3.fromRGB(242, 243, 245)
+    local TEXT_SOFT = Color3.fromRGB(219, 222, 225)
+    local TEXT_MUTED = Color3.fromRGB(148, 155, 164)
+
+    local function loadAnswers()
+        local saved = nil
+        pcall(function()
+            if DiscordLib.GetSetting then
+                saved = DiscordLib:GetSetting("newUiAnswers", nil)
+            end
+        end)
+        local result = {}
+        if type(saved) == "table" then
+            for k, v in pairs(saved) do
+                if type(k) == "string" and type(v) == "string" then
+                    result[k] = v
+                end
+            end
+        end
+        return result
+    end
+
+    local savedAtStart = loadAnswers()
+    local hasSavedAtStart = next(savedAtStart) ~= nil
+
+    function uiQuiz.Open()
+        local coreGui = nil
+        pcall(function()
+            coreGui = game:GetService("CoreGui")
+        end)
+        local parentGui = coreGui or game:GetService("Players").LocalPlayer:WaitForChild("PlayerGui")
+        local existing = parentGui:FindFirstChild("SpleIIINewUIQuestions")
+        if existing then
+            existing:Destroy()
+        end
+
+        local answers = loadAnswers()
+        local optionButtons = {}
+        local selectedCount = 0
+        local gui = Instance.new("ScreenGui")
+        gui.Name = "SpleIIINewUIQuestions"
+        gui.Parent = parentGui
+        gui.DisplayOrder = 999
+        gui.IgnoreGuiInset = true
+        gui.ResetOnSpawn = false
+
+        local backdrop = Instance.new("TextButton")
+        backdrop.Name = "Backdrop"
+        backdrop.Parent = gui
+        backdrop.BackgroundColor3 = Color3.fromRGB(0, 0, 0)
+        backdrop.BackgroundTransparency = 0.45
+        backdrop.BorderSizePixel = 0
+        backdrop.Size = UDim2.new(1, 0, 1, 0)
+        backdrop.Text = ""
+        backdrop.AutoButtonColor = false
+        backdrop.ZIndex = 1
+
+        local dialog = Instance.new("Frame")
+        dialog.Name = "Dialog"
+        dialog.Parent = gui
+        dialog.AnchorPoint = Vector2.new(0.5, 0.5)
+        dialog.Position = UDim2.new(0.5, 0, 0.5, 0)
+        dialog.Size = UDim2.new(0, 660, 0, 600)
+        dialog.BackgroundColor3 = ACTIVE_BG
+        dialog.BorderSizePixel = 0
+        dialog.ZIndex = 2
+        dialog.ClipsDescendants = true
+
+        local dialogCorner = Instance.new("UICorner")
+        dialogCorner.CornerRadius = UDim.new(0, 12)
+        dialogCorner.Parent = dialog
+
+        local dialogStroke = Instance.new("UIStroke")
+        dialogStroke.Color = Color3.fromRGB(30, 31, 34)
+        dialogStroke.Thickness = 1
+        dialogStroke.Parent = dialog
+
+        local header = Instance.new("Frame")
+        header.Name = "Header"
+        header.Parent = dialog
+        header.Active = true
+        header.BackgroundTransparency = 1
+        header.Size = UDim2.new(1, 0, 0, 68)
+        header.ZIndex = 3
+
+        local title = Instance.new("TextLabel")
+        title.Parent = header
+        title.BackgroundTransparency = 1
+        title.Position = UDim2.new(0, 22, 0, 12)
+        title.Size = UDim2.new(1, -44, 0, 24)
+        title.Font = Enum.Font.GothamSemibold
+        title.Text = "Обновление UI под новый Discord"
+        title.TextColor3 = TEXT
+        title.TextSize = 18
+        title.TextXAlignment = Enum.TextXAlignment.Left
+
+        local subtitle = Instance.new("TextLabel")
+        subtitle.Parent = header
+        subtitle.BackgroundTransparency = 1
+        subtitle.Position = UDim2.new(0, 22, 0, 38)
+        subtitle.Size = UDim2.new(1, -44, 0, 18)
+        subtitle.Font = Enum.Font.Gotham
+        subtitle.Text = "Выбери по одному варианту в каждом вопросе — ответы сохранятся в конфиге"
+        subtitle.TextColor3 = TEXT_MUTED
+        subtitle.TextSize = 13
+        subtitle.TextXAlignment = Enum.TextXAlignment.Left
+
+        local divider = Instance.new("Frame")
+        divider.Parent = dialog
+        divider.BackgroundColor3 = Color3.fromRGB(30, 31, 34)
+        divider.BorderSizePixel = 0
+        divider.Position = UDim2.new(0, 0, 0, 68)
+        divider.Size = UDim2.new(1, 0, 0, 1)
+        divider.ZIndex = 3
+
+        local scroll = Instance.new("ScrollingFrame")
+        scroll.Name = "Questions"
+        scroll.Parent = dialog
+        scroll.BackgroundTransparency = 1
+        scroll.BorderSizePixel = 0
+        scroll.Position = UDim2.new(0, 0, 0, 69)
+        scroll.Size = UDim2.new(1, 0, 1, -69 - 66)
+        scroll.CanvasSize = UDim2.new(0, 0, 0, 0)
+        scroll.AutomaticCanvasSize = Enum.AutomaticSize.Y
+        scroll.ScrollBarThickness = 4
+        scroll.ScrollBarImageColor3 = Color3.fromRGB(30, 31, 34)
+        scroll.ZIndex = 3
+
+        local scrollPadding = Instance.new("UIPadding")
+        scrollPadding.PaddingTop = UDim.new(0, 8)
+        scrollPadding.PaddingBottom = UDim.new(0, 10)
+        scrollPadding.PaddingLeft = UDim.new(0, 20)
+        scrollPadding.PaddingRight = UDim.new(0, 20)
+        scrollPadding.Parent = scroll
+
+        local scrollLayout = Instance.new("UIListLayout")
+        scrollLayout.Parent = scroll
+        scrollLayout.SortOrder = Enum.SortOrder.LayoutOrder
+        scrollLayout.Padding = UDim.new(0, 14)
+
+        local footer = Instance.new("Frame")
+        footer.Name = "Footer"
+        footer.Parent = dialog
+        footer.AnchorPoint = Vector2.new(0, 1)
+        footer.Position = UDim2.new(0, 0, 1, 0)
+        footer.Size = UDim2.new(1, 0, 0, 66)
+        footer.BackgroundTransparency = 1
+        footer.ZIndex = 3
+
+        local footerDivider = Instance.new("Frame")
+        footerDivider.Parent = footer
+        footerDivider.BackgroundColor3 = Color3.fromRGB(30, 31, 34)
+        footerDivider.BorderSizePixel = 0
+        footerDivider.Size = UDim2.new(1, 0, 0, 1)
+
+        local hint = Instance.new("TextLabel")
+        hint.Parent = footer
+        hint.BackgroundTransparency = 1
+        hint.Position = UDim2.new(0, 22, 0, 18)
+        hint.Size = UDim2.new(1, -190, 0, 30)
+        hint.Font = Enum.Font.Gotham
+        hint.Text = ""
+        hint.TextColor3 = TEXT_MUTED
+        hint.TextSize = 13
+        hint.TextXAlignment = Enum.TextXAlignment.Left
+
+        local dragConnection = nil
+
+        local applyButton = Instance.new("TextButton")
+        applyButton.Name = "Apply"
+        applyButton.Parent = footer
+        applyButton.AnchorPoint = Vector2.new(1, 0.5)
+        applyButton.Position = UDim2.new(1, -20, 0.5, 4)
+        applyButton.Size = UDim2.new(0, 150, 0, 36)
+        applyButton.BackgroundColor3 = Color3.fromRGB(63, 65, 72)
+        applyButton.BorderSizePixel = 0
+        applyButton.Font = Enum.Font.GothamSemibold
+        applyButton.Text = "Применить"
+        applyButton.TextColor3 = TEXT_MUTED
+        applyButton.TextSize = 14
+        applyButton.AutoButtonColor = false
+        applyButton.Active = false
+
+        local applyCorner = Instance.new("UICorner")
+        applyCorner.CornerRadius = UDim.new(0, 6)
+        applyCorner.Parent = applyButton
+
+        local closeButton = Instance.new("TextButton")
+        closeButton.Name = "Close"
+        closeButton.Parent = footer
+        closeButton.AnchorPoint = Vector2.new(1, 0.5)
+        closeButton.Position = UDim2.new(1, -182, 0.5, 4)
+        closeButton.Size = UDim2.new(0, 100, 0, 36)
+        closeButton.BackgroundColor3 = CARD_BG
+        closeButton.BorderSizePixel = 0
+        closeButton.Font = Enum.Font.Gotham
+        closeButton.Text = "Позже"
+        closeButton.TextColor3 = TEXT_SOFT
+        closeButton.TextSize = 14
+        closeButton.AutoButtonColor = false
+
+        local closeCorner = Instance.new("UICorner")
+        closeCorner.CornerRadius = UDim.new(0, 6)
+        closeCorner.Parent = closeButton
+
+        local function refreshState()
+            selectedCount = 0
+            for _, question in ipairs(quizQuestions) do
+                if answers[question.id] then
+                    selectedCount = selectedCount + 1
+                end
+            end
+            if selectedCount == #quizQuestions then
+                applyButton.BackgroundColor3 = ACCENT
+                applyButton.TextColor3 = Color3.fromRGB(255, 255, 255)
+                applyButton.Active = true
+                hint.Text = "Всё выбрано — можно применять"
+            else
+                applyButton.BackgroundColor3 = Color3.fromRGB(63, 65, 72)
+                applyButton.TextColor3 = TEXT_MUTED
+                applyButton.Active = false
+                hint.Text = "Выбрано " .. tostring(selectedCount) .. " из " .. tostring(#quizQuestions)
+            end
+            for qid, buttons in pairs(optionButtons) do
+                for oid, button in pairs(buttons) do
+                    local selected = answers[qid] == oid
+                    button.BackgroundColor3 = selected and ACCENT or CARD_BG
+                    button.TextColor3 = selected and Color3.fromRGB(255, 255, 255) or TEXT_SOFT
+                    if button:GetAttribute("Hovered") and not selected then
+                        button.BackgroundColor3 = CARD_HOVER
+                    end
+                end
+            end
+        end
+
+        for index, question in ipairs(quizQuestions) do
+            local block = Instance.new("Frame")
+            block.Name = "Question_" .. question.id
+            block.Parent = scroll
+            block.BackgroundTransparency = 1
+            block.Size = UDim2.new(1, -8, 0, 0)
+            block.AutomaticSize = Enum.AutomaticSize.Y
+            block.LayoutOrder = index
+
+            local blockLayout = Instance.new("UIListLayout")
+            blockLayout.Parent = block
+            blockLayout.SortOrder = Enum.SortOrder.LayoutOrder
+            blockLayout.Padding = UDim.new(0, 5)
+
+            local qLabel = Instance.new("TextLabel")
+            qLabel.Parent = block
+            qLabel.BackgroundTransparency = 1
+            qLabel.Size = UDim2.new(1, 0, 0, 20)
+            qLabel.Font = Enum.Font.GothamSemibold
+            qLabel.Text = question.title
+            qLabel.TextColor3 = TEXT
+            qLabel.TextSize = 14
+            qLabel.TextXAlignment = Enum.TextXAlignment.Left
+            qLabel.LayoutOrder = 1
+
+            optionButtons[question.id] = {}
+            for optIndex, option in ipairs(question.options) do
+                local optionButton = Instance.new("TextButton")
+                optionButton.Name = "Option_" .. option.id
+                optionButton.Parent = block
+                optionButton.BackgroundColor3 = CARD_BG
+                optionButton.BorderSizePixel = 0
+                optionButton.Size = UDim2.new(1, 0, 0, 32)
+                optionButton.Font = Enum.Font.Gotham
+                optionButton.Text = option.label
+                optionButton.TextColor3 = TEXT_SOFT
+                optionButton.TextSize = 14
+                optionButton.TextXAlignment = Enum.TextXAlignment.Left
+                optionButton.AutoButtonColor = false
+                optionButton.LayoutOrder = optIndex + 1
+                optionButton:SetAttribute("Hovered", false)
+
+                local optionCorner = Instance.new("UICorner")
+                optionCorner.CornerRadius = UDim.new(0, 6)
+                optionCorner.Parent = optionButton
+
+                local optionPadding = Instance.new("UIPadding")
+                optionPadding.PaddingLeft = UDim.new(0, 12)
+                optionPadding.PaddingRight = UDim.new(0, 12)
+                optionPadding.Parent = optionButton
+
+                optionButton.MouseEnter:Connect(function()
+                    optionButton:SetAttribute("Hovered", true)
+                    if answers[question.id] ~= option.id then
+                        optionButton.BackgroundColor3 = CARD_HOVER
+                    end
+                end)
+                optionButton.MouseLeave:Connect(function()
+                    optionButton:SetAttribute("Hovered", false)
+                    if answers[question.id] ~= option.id then
+                        optionButton.BackgroundColor3 = CARD_BG
+                    end
+                end)
+                optionButton.MouseButton1Click:Connect(function()
+                    answers[question.id] = option.id
+                    refreshState()
+                end)
+
+                optionButtons[question.id][option.id] = optionButton
+            end
+        end
+        local function closeQuiz()
+            if dragConnection then
+                pcall(function()
+                    dragConnection:Disconnect()
+                end)
+                dragConnection = nil
+            end
+            if gui and gui.Parent then
+                gui:Destroy()
+            end
+        end
+
+        backdrop.MouseButton1Click:Connect(closeQuiz)
+        closeButton.MouseButton1Click:Connect(closeQuiz)
+        closeButton.MouseEnter:Connect(function()
+            closeButton.BackgroundColor3 = CARD_HOVER
+        end)
+        closeButton.MouseLeave:Connect(function()
+            closeButton.BackgroundColor3 = CARD_BG
+        end)
+
+        applyButton.MouseEnter:Connect(function()
+            if applyButton.Active then
+                applyButton.BackgroundColor3 = ACCENT_HOVER
+            end
+        end)
+        applyButton.MouseLeave:Connect(function()
+            refreshState()
+        end)
+        applyButton.MouseButton1Click:Connect(function()
+            if selectedCount < #quizQuestions then
+                hint.Text = "Ответь на все вопросы: выбрано " .. tostring(selectedCount) .. " из " .. tostring(#quizQuestions)
+                return
+            end
+            local saved = {}
+            for _, question in ipairs(quizQuestions) do
+                saved[question.id] = answers[question.id]
+            end
+            pcall(function()
+                if DiscordLib.SetSetting then
+                    DiscordLib:SetSetting("newUiAnswers", saved)
+                end
+            end)
+            pcall(function()
+                if type(getgenv) == "function" then
+                    getgenv().SpleIII_NewUI_Answers = saved
+                end
+            end)
+            pcall(function()
+                if DiscordLib.ApplyNewUIAnswers then
+                    DiscordLib:ApplyNewUIAnswers(saved)
+                end
+            end)
+            hint.Text = "Ответы сохранены"
+            task.delay(0.45, closeQuiz)
+        end)
+
+        -- Перетаскивание окна за заголовок.
+        local dragging = false
+        local dragStart = nil
+        local startPos = nil
+        header.InputBegan:Connect(function(input)
+            if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+                dragging = true
+                dragStart = input.Position
+                startPos = dialog.Position
+                input.Changed:Connect(function()
+                    if input.UserInputState == Enum.UserInputState.End then
+                        dragging = false
+                    end
+                end)
+            end
+        end)
+        dragConnection = HideUiInput.InputChanged:Connect(function(input)
+            if dragging and (input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch) and dragStart then
+                local delta = input.Position - dragStart
+                dialog.Position = UDim2.new(
+                    startPos.X.Scale,
+                    startPos.X.Offset + delta.X,
+                    startPos.Y.Scale,
+                    startPos.Y.Offset + delta.Y
+                )
+            end
+        end)
+
+        refreshState()
+    end
+
+    settingsPanel:Button("Вопросы по обновлению UI", function()
+        uiQuiz.Open()
+    end)
+    settingsPanel:Label("Ответы на вопросы сохраняются автоматически")
+
+    if not hasSavedAtStart then
+        task.delay(0.8, function()
+            pcall(uiQuiz.Open)
+        end)
+    end
+end
+
 -- Функции
 local Section = serv:Channel("Простые функции")
 
