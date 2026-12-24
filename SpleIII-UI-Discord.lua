@@ -849,7 +849,7 @@ function DiscordLib:Window(text)
 	TopFrame.BackgroundTransparency = 1.000
 	TopFrame.BorderSizePixel = 0
 	TopFrame.Position = UDim2.new(-0.000658480625, 0, 0, 0)
-	TopFrame.Size = UDim2.new(0, 681, 0, 22)
+	TopFrame.Size = UDim2.new(0, 681, 0, 32)
 	
 	TopFrameHolder.Name = "TopFrameHolder"
 	TopFrameHolder.Parent = TopFrame
@@ -857,7 +857,7 @@ function DiscordLib:Window(text)
 	TopFrameHolder.BackgroundTransparency = 1.000
 	TopFrameHolder.BorderSizePixel = 0
 	TopFrameHolder.Position = UDim2.new(-0.000658480625, 0, 0, 0)
-	TopFrameHolder.Size = UDim2.new(0, 681, 0, 22)
+	TopFrameHolder.Size = UDim2.new(0, 681, 0, 32)
 
 	Title.Name = "Title"
 	Title.Parent = TopFrame
@@ -866,7 +866,8 @@ function DiscordLib:Window(text)
 	Title.Position = UDim2.new(0.0102790017, 0, 0, 0)
 	Title.Size = UDim2.new(0, 192, 0, 23)
 	Title.Font = Enum.Font.Gotham
-	Title.Text = text
+	Title.Text = ""
+	Title.Visible = false
 	Title.TextColor3 = Color3.fromRGB(99, 102, 109)
 	Title.TextSize = 13.000
 	Title.TextXAlignment = Enum.TextXAlignment.Left
@@ -875,45 +876,61 @@ function DiscordLib:Window(text)
 	CloseBtn.Parent = TopFrame
 	CloseBtn.BackgroundColor3 = Color3.fromRGB(32, 34, 37)
 	CloseBtn.BackgroundTransparency = 0
-	CloseBtn.Position = UDim2.new(0.959063113, 0, -0.0169996787, 0)
-	CloseBtn.Size = UDim2.new(0, 28, 0, 22)
+	CloseBtn.Position = UDim2.new(1, -38, 0, 4)
+	CloseBtn.Size = UDim2.new(0, 30, 0, 24)
 	CloseBtn.Font = Enum.Font.Gotham
 	CloseBtn.Text = ""
 	CloseBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
 	CloseBtn.TextSize = 14.000
 	CloseBtn.BorderSizePixel = 0
 	CloseBtn.AutoButtonColor = false
+	CloseBtn.ZIndex = 10
+
+	local CloseBtnCorner = Instance.new("UICorner")
+	CloseBtnCorner.CornerRadius = UDim.new(0, 6)
+	CloseBtnCorner.Name = "CloseBtnCorner"
+	CloseBtnCorner.Parent = CloseBtn
 
 	CloseIcon.Name = "CloseIcon"
 	CloseIcon.Parent = CloseBtn
 	CloseIcon.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
 	CloseIcon.BackgroundTransparency = 1.000
-	CloseIcon.Position = UDim2.new(0.189182192, 0, 0.128935531, 0)
-	CloseIcon.Size = UDim2.new(0, 17, 0, 17)
+	CloseIcon.AnchorPoint = Vector2.new(0.5, 0.5)
+	CloseIcon.Position = UDim2.new(0.5, 0, 0.5, 0)
+	CloseIcon.Size = UDim2.new(0, 14, 0, 14)
+	CloseIcon.ZIndex = 11
 	CloseIcon.Image = "http://www.roblox.com/asset/?id=6035047409"
-	CloseIcon.ImageColor3 = Color3.fromRGB(220, 221, 222)
+	CloseIcon.ImageColor3 = Color3.fromRGB(184, 186, 189)
 
 	MinimizeBtn.Name = "MinimizeButton"
 	MinimizeBtn.Parent = TopFrame
 	MinimizeBtn.BackgroundColor3 = Color3.fromRGB(32, 34, 37)
 	MinimizeBtn.BackgroundTransparency = 0
-	MinimizeBtn.Position = UDim2.new(0.917947114, 0, -0.0169996787, 0)
-	MinimizeBtn.Size = UDim2.new(0, 28, 0, 22)
+	MinimizeBtn.Position = UDim2.new(1, -70, 0, 4)
+	MinimizeBtn.Size = UDim2.new(0, 30, 0, 24)
 	MinimizeBtn.Font = Enum.Font.Gotham
 	MinimizeBtn.Text = ""
 	MinimizeBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
 	MinimizeBtn.TextSize = 14.000
 	MinimizeBtn.BorderSizePixel = 0
 	MinimizeBtn.AutoButtonColor = false
+	MinimizeBtn.ZIndex = 10
+
+	local MinimizeBtnCorner = Instance.new("UICorner")
+	MinimizeBtnCorner.CornerRadius = UDim.new(0, 6)
+	MinimizeBtnCorner.Name = "MinimizeBtnCorner"
+	MinimizeBtnCorner.Parent = MinimizeBtn
 
 	MinimizeIcon.Name = "MinimizeLabel"
 	MinimizeIcon.Parent = MinimizeBtn
 	MinimizeIcon.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
 	MinimizeIcon.BackgroundTransparency = 1.000
-	MinimizeIcon.Position = UDim2.new(0.189182192, 0, 0.128935531, 0)
-	MinimizeIcon.Size = UDim2.new(0, 17, 0, 17)
+	MinimizeIcon.AnchorPoint = Vector2.new(0.5, 0.5)
+	MinimizeIcon.Position = UDim2.new(0.5, 0, 0.5, 0)
+	MinimizeIcon.Size = UDim2.new(0, 14, 0, 14)
+	MinimizeIcon.ZIndex = 11
 	MinimizeIcon.Image = "http://www.roblox.com/asset/?id=6035067836"
-	MinimizeIcon.ImageColor3 = Color3.fromRGB(220, 221, 222)
+	MinimizeIcon.ImageColor3 = Color3.fromRGB(184, 186, 189)
 
 	ServersHolder.Name = "ServersHolder"
 	ServersHolder.Parent = TopFrameHolder
@@ -999,8 +1016,8 @@ function DiscordLib:Window(text)
 	ServersHold.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
 	ServersHold.BackgroundTransparency = 1.000
 	ServersHold.BorderSizePixel = 0
-	ServersHold.Position = UDim2.new(-0.000359333731, 0, 0.0580808073, 0)
-	ServersHold.Size = UDim2.new(0, 71, 0, 321)
+	ServersHold.Position = UDim2.new(-0.000359333731, 0, 0, 12)
+	ServersHold.Size = UDim2.new(0, 71, 0, 332)
 	ServersHold.ClipsDescendants = true
 	ServersHold.ScrollBarThickness = 1
 	ServersHold.ScrollBarImageTransparency = 1
@@ -1025,24 +1042,28 @@ CloseBtn.MouseButton1Click:Connect(
 	CloseBtn.MouseEnter:Connect(
 		function()
 			setThemedColor(CloseBtn, "BackgroundColor3", Color3.fromRGB(240, 71, 71))
+			setThemedColor(CloseIcon, "ImageColor3", Color3.fromRGB(255, 255, 255))
 		end
 	)
 
 	CloseBtn.MouseLeave:Connect(
 		function()
 			setThemedColor(CloseBtn, "BackgroundColor3", Color3.fromRGB(32, 34, 37))
+			setThemedColor(CloseIcon, "ImageColor3", Color3.fromRGB(184, 186, 189))
 		end
 	)
 
 	MinimizeBtn.MouseEnter:Connect(
 		function()
 			setThemedColor(MinimizeBtn, "BackgroundColor3", Color3.fromRGB(40, 43, 46))
+			setThemedColor(MinimizeIcon, "ImageColor3", Color3.fromRGB(255, 255, 255))
 		end
 	)
 
 	MinimizeBtn.MouseLeave:Connect(
 		function()
 			setThemedColor(MinimizeBtn, "BackgroundColor3", Color3.fromRGB(32, 34, 37))
+			setThemedColor(MinimizeIcon, "ImageColor3", Color3.fromRGB(184, 186, 189))
 		end
 	)
 
@@ -1050,7 +1071,7 @@ CloseBtn.MouseButton1Click:Connect(
 		function()
 			if minimized == false then
 				MainFrame:TweenSize(
-					UDim2.new(0, 681, 0, 22),
+					UDim2.new(0, 681, 0, 32),
 					Enum.EasingDirection.Out,
 					Enum.EasingStyle.Quart,
 					.3,
@@ -2755,8 +2776,8 @@ CloseBtn.MouseButton1Click:Connect(
 		ServerFrame.BackgroundColor3 = Color3.fromRGB(47, 49, 54)
 		ServerFrame.BorderSizePixel = 0
 		ServerFrame.ClipsDescendants = true
-		ServerFrame.Position = UDim2.new(0.105726875, 0, 1.01262593, 0)
-		ServerFrame.Size = UDim2.new(0, 609, 0, 373)
+		ServerFrame.Position = UDim2.new(0.105726875, 0, 0, 0)
+		ServerFrame.Size = UDim2.new(0, 609, 0, 396)
 		ServerFrame.Visible = false
 
 		ServerFrame1.Name = "ServerFrame1"
@@ -2778,8 +2799,8 @@ CloseBtn.MouseButton1Click:Connect(
 		ServerTitleFrame.BackgroundColor3 = Color3.fromRGB(47, 49, 54)
 		ServerTitleFrame.BackgroundTransparency = 1.000
 		ServerTitleFrame.BorderSizePixel = 0
-		ServerTitleFrame.Position = UDim2.new(-0.0010054264, 0, -0.000900391256, 0)
-		ServerTitleFrame.Size = UDim2.new(0, 180, 0, 40)
+		ServerTitleFrame.Position = UDim2.new(-0.0010054264, 0, 0, 0)
+		ServerTitleFrame.Size = UDim2.new(0, 180, 0, 48)
 
 		ServerTitle.Name = "ServerTitle"
 		ServerTitle.Parent = ServerTitleFrame
@@ -2787,11 +2808,11 @@ CloseBtn.MouseButton1Click:Connect(
 		ServerTitle.BackgroundTransparency = 1.000
 		ServerTitle.BorderSizePixel = 0
 		ServerTitle.Position = UDim2.new(0.0751359761, 0, 0, 0)
-		ServerTitle.Size = UDim2.new(0, 97, 0, 39)
+		ServerTitle.Size = UDim2.new(0, 120, 0, 48)
 		ServerTitle.Font = Enum.Font.GothamSemibold
 		ServerTitle.Text = text
 		ServerTitle.TextColor3 = Color3.fromRGB(255, 255, 255)
-		ServerTitle.TextSize = 15.000
+		ServerTitle.TextSize = 16.000
 		ServerTitle.TextXAlignment = Enum.TextXAlignment.Left
 
 		GlowFrame.Name = "GlowFrame"
@@ -2799,8 +2820,8 @@ CloseBtn.MouseButton1Click:Connect(
 		GlowFrame.BackgroundColor3 = Color3.fromRGB(47, 49, 54)
 		GlowFrame.BackgroundTransparency = 1.000
 		GlowFrame.BorderSizePixel = 0
-		GlowFrame.Position = UDim2.new(-0.0010054264, 0, -0.000900391256, 0)
-		GlowFrame.Size = UDim2.new(0, 609, 0, 40)
+		GlowFrame.Position = UDim2.new(-0.0010054264, 0, 0, 0)
+		GlowFrame.Size = UDim2.new(0, 609, 0, 48)
 
 		Glow.Name = "Glow"
 		Glow.Parent = GlowFrame
@@ -2820,10 +2841,10 @@ CloseBtn.MouseButton1Click:Connect(
 		ServerContentFrame.BackgroundColor3 = Color3.fromRGB(47, 49, 54)
 		ServerContentFrame.BackgroundTransparency = 1.000
 		ServerContentFrame.BorderSizePixel = 0
-		ServerContentFrame.Position = UDim2.new(-0.0010054264, 0, 0.106338218, 0)
-		ServerContentFrame.Size = UDim2.new(0, 180, 0, 333)
+		ServerContentFrame.Position = UDim2.new(-0.0010054264, 0, 0, 48)
+		ServerContentFrame.Size = UDim2.new(0, 180, 0, 348)
 
-		ServerCorner.CornerRadius = UDim.new(0, 12)
+		ServerCorner.CornerRadius = UDim.new(0, 0)
 		ServerCorner.Name = "ServerCorner"
 		ServerCorner.Parent = ServerFrame
 
@@ -2831,8 +2852,8 @@ CloseBtn.MouseButton1Click:Connect(
 		ChannelTitleFrame.Parent = ServerFrame
 		ChannelTitleFrame.BackgroundColor3 = Color3.fromRGB(32, 34, 37)
 		ChannelTitleFrame.BorderSizePixel = 0
-		ChannelTitleFrame.Position = UDim2.new(0.294561088, 0, -0.000900391256, 0)
-		ChannelTitleFrame.Size = UDim2.new(0, 429, 0, 40)
+		ChannelTitleFrame.Position = UDim2.new(0.294561088, 0, 0, 0)
+		ChannelTitleFrame.Size = UDim2.new(0, 429, 0, 48)
 
 		Hashtag.Name = "Hashtag"
 		Hashtag.Parent = ChannelTitleFrame
@@ -2840,7 +2861,7 @@ CloseBtn.MouseButton1Click:Connect(
 		Hashtag.BackgroundTransparency = 1.000
 		Hashtag.BorderSizePixel = 0
 		Hashtag.Position = UDim2.new(0.0279720277, 0, 0, 0)
-		Hashtag.Size = UDim2.new(0, 19, 0, 39)
+		Hashtag.Size = UDim2.new(0, 19, 0, 48)
 		Hashtag.Font = Enum.Font.Gotham
 		Hashtag.Text = "#"
 		Hashtag.TextColor3 = Color3.fromRGB(114, 118, 125)
@@ -2852,11 +2873,11 @@ CloseBtn.MouseButton1Click:Connect(
 		ChannelTitle.BackgroundTransparency = 1.000
 		ChannelTitle.BorderSizePixel = 0
 		ChannelTitle.Position = UDim2.new(0.0862470865, 0, 0, 0)
-		ChannelTitle.Size = UDim2.new(0, 95, 0, 39)
+		ChannelTitle.Size = UDim2.new(0, 160, 0, 48)
 		ChannelTitle.Font = Enum.Font.GothamSemibold
 		ChannelTitle.Text = ""
 		ChannelTitle.TextColor3 = Color3.fromRGB(255, 255, 255)
-		ChannelTitle.TextSize = 15.000
+		ChannelTitle.TextSize = 16.000
 		ChannelTitle.TextXAlignment = Enum.TextXAlignment.Left
 
 		ChannelContentFrame.Name = "ChannelContentFrame"
@@ -2864,8 +2885,8 @@ CloseBtn.MouseButton1Click:Connect(
 		ChannelContentFrame.BackgroundColor3 = Color3.fromRGB(32, 34, 37)
 		ChannelContentFrame.BorderSizePixel = 0
 		ChannelContentFrame.ClipsDescendants = true
-		ChannelContentFrame.Position = UDim2.new(0.294561088, 0, 0.106338218, 0)
-		ChannelContentFrame.Size = UDim2.new(0, 429, 0, 333)
+		ChannelContentFrame.Position = UDim2.new(0.294561088, 0, 0, 48)
+		ChannelContentFrame.Size = UDim2.new(0, 429, 0, 348)
 
 		GlowChannel.Name = "GlowChannel"
 		GlowChannel.Parent = ChannelContentFrame
@@ -2886,9 +2907,9 @@ CloseBtn.MouseButton1Click:Connect(
 		ServerChannelHolder.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
 		ServerChannelHolder.BackgroundTransparency = 1.000
 		ServerChannelHolder.BorderSizePixel = 0
-		ServerChannelHolder.Position = UDim2.new(0.00535549596, 0, 0.0241984241, 0)
+		ServerChannelHolder.Position = UDim2.new(0.00535549596, 0, 0, 6)
 		ServerChannelHolder.Selectable = false
-		ServerChannelHolder.Size = UDim2.new(0, 179, 0, 274)
+		ServerChannelHolder.Size = UDim2.new(0, 179, 0, 290)
 		ServerChannelHolder.ClipsDescendants = true
 		ServerChannelHolder.CanvasSize = UDim2.new(0, 0, 0, 0)
 		ServerChannelHolder.ScrollBarThickness = 4
@@ -3031,8 +3052,8 @@ CloseBtn.MouseButton1Click:Connect(
 			ChannelHolder.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
 			ChannelHolder.BackgroundTransparency = 1.000
 			ChannelHolder.BorderSizePixel = 0
-			ChannelHolder.Position = UDim2.new(0.0360843192, 0, 0.0241984241, 0)
-			ChannelHolder.Size = UDim2.new(0, 412, 0, 314)
+			ChannelHolder.Position = UDim2.new(0.0360843192, 0, 0, 8)
+			ChannelHolder.Size = UDim2.new(0, 412, 0, 330)
 			ChannelHolder.ScrollBarThickness = 6
 			ChannelHolder.CanvasSize = UDim2.new(0,0,0,0)
 			ChannelHolder.ScrollBarImageTransparency = 0
