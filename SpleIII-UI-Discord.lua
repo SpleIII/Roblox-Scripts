@@ -701,6 +701,12 @@ Discord.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
 		MouseButton1 = "ЛКМ",
 		MouseButton2 = "ПКМ",
 		MouseButton3 = "СКМ",
+		MouseButton4 = "M4",
+		MouseButton5 = "M5",
+	}
+	local MOUSE_BIND_ALIASES = {
+		MouseBackButton = "MouseButton4",
+		MouseForwardButton = "MouseButton5",
 	}
 
 	local function getInputBindName(input)
@@ -709,10 +715,18 @@ Discord.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
 		if userInputType and MOUSE_BIND_NAMES[userInputType] then
 			return MOUSE_BIND_NAMES[userInputType]
 		end
-		if userInputType == Enum.UserInputType.Keyboard then
-			local keyCode = input.KeyCode
-			if keyCode and keyCode.Name ~= "Unknown" then
-				return keyCode.Name
+		local typeName = userInputType and userInputType.Name
+		if type(typeName) == "string" and string.match(typeName, "^MouseButton%d+$") then
+			return typeName
+		end
+		local keyCode = input.KeyCode
+		local keyName = keyCode and keyCode.Name
+		if type(keyName) == "string" and keyName ~= "Unknown" and keyName ~= "None" then
+			if MOUSE_BIND_ALIASES[keyName] then
+				return MOUSE_BIND_ALIASES[keyName]
+			end
+			if userInputType == Enum.UserInputType.Keyboard then
+				return keyName
 			end
 		end
 		return nil
@@ -726,7 +740,16 @@ Discord.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
 	end
 
 	local function formatBindName(name)
-		return MOUSE_BIND_LABELS[name] or name
+		if MOUSE_BIND_LABELS[name] then
+			return MOUSE_BIND_LABELS[name]
+		end
+		if type(name) == "string" then
+			local mouseNumber = string.match(name, "^MouseButton(%d+)$")
+			if mouseNumber then
+				return "M" .. mouseNumber
+			end
+		end
+		return name
 	end
 
 	registerThemeRoot(Discord)
