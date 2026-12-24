@@ -922,14 +922,18 @@ function DiscordLib:Window(text)
 	Userpad.Parent = TopFrameHolder
 	Userpad.BackgroundColor3 = Color3.fromRGB(41, 43, 47)
 	Userpad.BorderSizePixel = 0
-	Userpad.Position = UDim2.new(0.106243297, 0, 15.9807148, 0)
-	Userpad.Size = UDim2.new(0, 179, 0, 43)
+	Userpad.Position = UDim2.new(0, 4, 0, 348)
+	Userpad.Size = UDim2.new(0, 243, 0, 44)
+
+	local UserpadCorner = Instance.new("UICorner")
+	UserpadCorner.CornerRadius = UDim.new(0, 10)
+	UserpadCorner.Parent = Userpad
 
 	UserIcon.Name = "UserIcon"
 	UserIcon.Parent = Userpad
 	UserIcon.BackgroundColor3 = Color3.fromRGB(31, 33, 36)
 	UserIcon.BorderSizePixel = 0
-	UserIcon.Position = UDim2.new(0.0340000018, 0, 0.123999998, 0)
+	UserIcon.Position = UDim2.new(0, 8, 0, 6)
 	UserIcon.Size = UDim2.new(0, 32, 0, 32)
 
 	UserIconCorner.CornerRadius = UDim.new(1, 8)
@@ -956,8 +960,8 @@ function DiscordLib:Window(text)
 	UserName.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
 	UserName.BackgroundTransparency = 1.000
 	UserName.BorderSizePixel = 0
-	UserName.Position = UDim2.new(0.230000004, 0, 0.115999997, 0)
-	UserName.Size = UDim2.new(0, 98, 0, 17)
+	UserName.Position = UDim2.new(0, 46, 0, 5)
+	UserName.Size = UDim2.new(0, 155, 0, 17)
 	UserName.Font = Enum.Font.GothamSemibold
 	UserName.TextColor3 = Color3.fromRGB(255, 255, 255)
 	UserName.TextSize = 13.000
@@ -969,8 +973,8 @@ function DiscordLib:Window(text)
 	UserTag.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
 	UserTag.BackgroundTransparency = 1.000
 	UserTag.BorderSizePixel = 0
-	UserTag.Position = UDim2.new(0.230000004, 0, 0.455000013, 0)
-	UserTag.Size = UDim2.new(0, 95, 0, 17)
+	UserTag.Position = UDim2.new(0, 46, 0, 21)
+	UserTag.Size = UDim2.new(0, 155, 0, 17)
 	UserTag.Font = Enum.Font.Gotham
 	UserTag.TextColor3 = Color3.fromRGB(255, 255, 255)
 	UserTag.TextSize = 13.000
@@ -1070,7 +1074,7 @@ CloseBtn.MouseButton1Click:Connect(
 	SettingsOpenBtn.Parent = Userpad
 	SettingsOpenBtn.BackgroundColor3 = Color3.fromRGB(53, 56, 62)
 	SettingsOpenBtn.BackgroundTransparency = 1.000
-	SettingsOpenBtn.Position = UDim2.new(0.849161983, 0, 0.279069781, 0)
+	SettingsOpenBtn.Position = UDim2.new(1, -28, 0, 12)
 	SettingsOpenBtn.Size = UDim2.new(0, 18, 0, 18)
 	SettingsOpenBtn.Font = Enum.Font.SourceSans
 	SettingsOpenBtn.Text = ""
