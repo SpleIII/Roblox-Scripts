@@ -2934,7 +2934,7 @@ CloseBtn.MouseButton1Click:Connect(
 			ChannelHolderLayout.Name = "ChannelHolderLayout"
 			ChannelHolderLayout.Parent = ChannelHolder
 			ChannelHolderLayout.SortOrder = Enum.SortOrder.LayoutOrder
-			ChannelHolderLayout.Padding = UDim.new(0, 6)
+			ChannelHolderLayout.Padding = UDim.new(0, 10)
 
 			--// Группы (панельки) внутри канала: элементы модуля складываются в отдельную
 			-- карточку цвета панели категорий.
@@ -3013,7 +3013,7 @@ CloseBtn.MouseButton1Click:Connect(
 				Button.Name = "Button"
 				Button.Parent = TargetHolder
 				Button.BackgroundColor3 = Color3.fromRGB(114, 137, 228)
-				Button.Size = UDim2.new(0, targetWidth(401), 0, 30)
+				Button.Size = UDim2.new(0, targetWidth(401), 0, 36)
 				Button.AutoButtonColor = false
 				Button.Font = Enum.Font.Gotham
 				Button.TextColor3 = Color3.fromRGB(255, 255, 255)
@@ -3066,7 +3066,7 @@ CloseBtn.MouseButton1Click:Connect(
 				Toggle.BackgroundColor3 = Color3.fromRGB(54, 57, 63)
 				Toggle.BorderSizePixel = 0
 				Toggle.Position = UDim2.new(0.261979163, 0, 0.190789461, 0)
-				Toggle.Size = UDim2.new(0, targetWidth(401), 0, 30)
+				Toggle.Size = UDim2.new(0, targetWidth(401), 0, 36)
 				Toggle.AutoButtonColor = false
 				Toggle.Font = Enum.Font.Gotham
 				Toggle.Text = ""
@@ -3077,8 +3077,8 @@ CloseBtn.MouseButton1Click:Connect(
 				ToggleTitle.Parent = Toggle
 				ToggleTitle.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
 				ToggleTitle.BackgroundTransparency = 1.000
-				ToggleTitle.Position = UDim2.new(0, 5, 0, 0)
-				ToggleTitle.Size = UDim2.new(1, -60, 0, 30)
+				ToggleTitle.Position = UDim2.new(0, 8, 0, 0)
+				ToggleTitle.Size = UDim2.new(1, -68, 0, 36)
 				ToggleTitle.Font = Enum.Font.Gotham
 				ToggleTitle.Text = text
 				ToggleTitle.TextColor3 = Color3.fromRGB(127, 131, 137)
@@ -3088,7 +3088,7 @@ CloseBtn.MouseButton1Click:Connect(
 				ToggleFrame.Name = "ToggleFrame"
 				ToggleFrame.Parent = Toggle
 				ToggleFrame.BackgroundColor3 = Color3.fromRGB(114, 118, 125)
-				ToggleFrame.Position = UDim2.new(1, -48, 0.13300018, 0)
+				ToggleFrame.Position = UDim2.new(1, -52, 0, 8)
 				ToggleFrame.Size = UDim2.new(0, 40, 0, 21)
 
 				ToggleFrameCorner.CornerRadius = UDim.new(1, 8)
@@ -3216,7 +3216,7 @@ CloseBtn.MouseButton1Click:Connect(
 				Slider.BackgroundColor3 = Color3.fromRGB(54, 57, 63)
 				Slider.BorderSizePixel = 0
 				Slider.Position = UDim2.new(0, 0, 0.216560602, 0)
-				Slider.Size = UDim2.new(0, targetWidth(401), 0, 38)
+				Slider.Size = UDim2.new(0, targetWidth(401), 0, 44)
 				Slider.AutoButtonColor = false
 				Slider.Font = Enum.Font.Gotham
 				Slider.Text = ""
@@ -3227,8 +3227,8 @@ CloseBtn.MouseButton1Click:Connect(
 				SliderTitle.Parent = Slider
 				SliderTitle.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
 				SliderTitle.BackgroundTransparency = 1.000
-				SliderTitle.Position = UDim2.new(0, 5, 0, -4)
-				SliderTitle.Size = UDim2.new(1, -10, 0, 27)
+				SliderTitle.Position = UDim2.new(0, 8, 0, 0)
+				SliderTitle.Size = UDim2.new(1, -16, 0, 26)
 				SliderTitle.Font = Enum.Font.Gotham
 				SliderTitle.Text = text
 				SliderTitle.TextColor3 = Color3.fromRGB(127, 131, 137)
@@ -3239,7 +3239,7 @@ CloseBtn.MouseButton1Click:Connect(
 				SliderFrame.Parent = Slider
 				SliderFrame.AnchorPoint = Vector2.new(0.5, 0.5)
 				SliderFrame.BackgroundColor3 = Color3.fromRGB(79, 84, 92)
-				SliderFrame.Position = UDim2.new(0.5, 0, 0.757000029, 0)
+				SliderFrame.Position = UDim2.new(0.5, 0, 0, 33)
 				SliderFrame.Size = UDim2.new(1, -16, 0, 8)
 
 				SliderFrameCorner.Name = "SliderFrameCorner"
@@ -4064,7 +4064,7 @@ CloseBtn.MouseButton1Click:Connect(
 				Label.BackgroundColor3 = Color3.fromRGB(54, 57, 63)
 				Label.BorderSizePixel = 0
 				Label.Position = UDim2.new(0.261979163, 0, 0.190789461, 0)
-				Label.Size = UDim2.new(0, targetWidth(401), 0, 30)
+				Label.Size = UDim2.new(0, targetWidth(401), 0, 36)
 				Label.AutoButtonColor = false
 				Label.Font = Enum.Font.Gotham
 				Label.Text = ""
@@ -4075,8 +4075,8 @@ CloseBtn.MouseButton1Click:Connect(
 				LabelTitle.Parent = Label
 				LabelTitle.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
 				LabelTitle.BackgroundTransparency = 1.000
-				LabelTitle.Position = UDim2.new(0, 5, 0, 0)
-				LabelTitle.Size = UDim2.new(1, -10, 0, 30)
+				LabelTitle.Position = UDim2.new(0, 8, 0, 0)
+				LabelTitle.Size = UDim2.new(1, -16, 0, 36)
 				LabelTitle.Font = Enum.Font.Gotham
 				LabelTitle.Text = text
 				LabelTitle.TextColor3 = Color3.fromRGB(127, 131, 137)
@@ -4097,7 +4097,7 @@ CloseBtn.MouseButton1Click:Connect(
 				Keybind.BackgroundColor3 = Color3.fromRGB(54, 57, 63)
 				Keybind.BorderSizePixel = 0
 				Keybind.Position = UDim2.new(0.261979163, 0, 0.190789461, 0)
-				Keybind.Size = UDim2.new(0, targetWidth(401), 0, 30)
+				Keybind.Size = UDim2.new(0, targetWidth(401), 0, 36)
 				Keybind.AutoButtonColor = false
 				Keybind.Font = Enum.Font.Gotham
 				Keybind.Text = ""
@@ -4108,8 +4108,8 @@ CloseBtn.MouseButton1Click:Connect(
 				KeybindTitle.Parent = Keybind
 				KeybindTitle.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
 				KeybindTitle.BackgroundTransparency = 1.000
-				KeybindTitle.Position = UDim2.new(0, 5, 0, 0)
-				KeybindTitle.Size = UDim2.new(1, -105, 0, 30)
+				KeybindTitle.Position = UDim2.new(0, 8, 0, 0)
+				KeybindTitle.Size = UDim2.new(1, -113, 0, 36)
 				KeybindTitle.Font = Enum.Font.Gotham
 				KeybindTitle.Text = text
 				KeybindTitle.TextColor3 = Color3.fromRGB(127, 131, 137)
@@ -4120,8 +4120,8 @@ CloseBtn.MouseButton1Click:Connect(
 				KeybindText.Parent = Keybind
 				KeybindText.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
 				KeybindText.BackgroundTransparency = 1.000
-				KeybindText.Position = UDim2.new(1, -95, 0, 0)
-				KeybindText.Size = UDim2.new(0, 85, 0, 30)
+				KeybindText.Position = UDim2.new(1, -97, 0, 0)
+				KeybindText.Size = UDim2.new(0, 85, 0, 36)
 				KeybindText.Font = Enum.Font.Gotham
 				KeybindText.Text = presetbind.Name
 				KeybindText.TextColor3 = Color3.fromRGB(127, 131, 137)
@@ -4179,8 +4179,8 @@ CloseBtn.MouseButton1Click:Connect(
 				PanelCorner.CornerRadius = UDim.new(0, 7)
 				PanelCorner.Parent = Panel
 
-				PanelPadding.PaddingTop = UDim.new(0, 7)
-				PanelPadding.PaddingBottom = UDim.new(0, 7)
+				PanelPadding.PaddingTop = UDim.new(0, 10)
+				PanelPadding.PaddingBottom = UDim.new(0, 10)
 				PanelPadding.PaddingLeft = UDim.new(0, 5)
 				PanelPadding.PaddingRight = UDim.new(0, 5)
 				PanelPadding.Parent = Panel
@@ -4188,14 +4188,14 @@ CloseBtn.MouseButton1Click:Connect(
 				PanelLayout.Name = "PanelLayout"
 				PanelLayout.Parent = Panel
 				PanelLayout.SortOrder = Enum.SortOrder.LayoutOrder
-				PanelLayout.Padding = UDim.new(0, 3)
+				PanelLayout.Padding = UDim.new(0, 5)
 
 				if title and title ~= "" then
 					local PanelTitle = Instance.new("TextLabel")
 					PanelTitle.Name = "PanelTitle"
 					PanelTitle.Parent = Panel
 					PanelTitle.BackgroundTransparency = 1
-					PanelTitle.Size = UDim2.new(0, PANEL_CONTENT_WIDTH, 0, 22)
+					PanelTitle.Size = UDim2.new(0, PANEL_CONTENT_WIDTH, 0, 24)
 					PanelTitle.Font = Enum.Font.GothamSemibold
 					PanelTitle.Text = title
 					PanelTitle.TextColor3 = Color3.fromRGB(255, 255, 255)
@@ -4217,7 +4217,7 @@ CloseBtn.MouseButton1Click:Connect(
 				PanelContentLayout.Name = "PanelContentLayout"
 				PanelContentLayout.Parent = PanelContent
 				PanelContentLayout.SortOrder = Enum.SortOrder.LayoutOrder
-				PanelContentLayout.Padding = UDim.new(0, 4)
+				PanelContentLayout.Padding = UDim.new(0, 5)
 
 				panelFrames[#panelFrames + 1] = Panel
 				refreshChannelCanvas()
