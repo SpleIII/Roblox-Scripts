@@ -84,6 +84,553 @@ Discord.Name = "SpleIII"
 Discord.Parent = game.CoreGui
 Discord.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
 
+	--// Темы интерфейса и сохранение настроек между запусками.
+	local CONFIG_FILE = "SpleIII-Config.json"
+
+	local function loadConfig()
+		local cfg = {}
+		pcall(function()
+			if type(isfile) == "function" and isfile(CONFIG_FILE) and type(readfile) == "function" then
+				local content = readfile(CONFIG_FILE)
+				if content and content ~= "" then
+					local ok, decoded = pcall(HttpService.JSONDecode, HttpService, content)
+					if ok and type(decoded) == "table" then
+						for k, v in pairs(decoded) do
+							cfg[k] = v
+						end
+					end
+				end
+			end
+		end)
+		pcall(function()
+			if type(getgenv) == "function" then
+				local env = getgenv()
+				if type(env.SpleIII_Config) == "table" then
+					for k, v in pairs(env.SpleIII_Config) do
+						cfg[k] = v
+					end
+				end
+			end
+		end)
+		return cfg
+	end
+
+	local DiscordConfig = loadConfig()
+
+	local function saveConfig()
+		pcall(function()
+			if type(getgenv) == "function" then
+				local env = getgenv()
+				env.SpleIII_Config = DiscordConfig
+			end
+		end)
+		pcall(function()
+			if type(writefile) == "function" then
+				writefile(CONFIG_FILE, HttpService:JSONEncode(DiscordConfig))
+			end
+		end)
+	end
+
+	local THEME_ROLE_DEFAULTS = {
+		window = {{32, 34, 37}},
+		windowHover = {{40, 43, 46}},
+		userpad = {{41, 43, 47}},
+		inset = {{31, 33, 36}},
+		panel = {{47, 49, 54}},
+		card = {{54, 57, 63}},
+		inputOuter = {{37, 40, 43}},
+		input = {{48, 51, 57}},
+		inputInner = {{42, 44, 48}},
+		channel = {{52, 55, 60}},
+		channelSelected = {{57, 60, 67}},
+		soft = {{53, 56, 62}},
+		hover = {{72, 76, 82}},
+		sep = {{64, 68, 73}, {66, 69, 74}, {27, 42, 53}},
+		sliderTrack = {{79, 84, 92}},
+		overlay = {{22, 22, 22}},
+		bubble = {{38, 38, 38}},
+		scroll = {{18, 19, 21}, {28, 29, 32}},
+		avatarBg = {{80, 83, 88}},
+		edit = {{116, 127, 141}},
+		editHover = {{104, 114, 127}},
+		glow = {{15, 15, 15}},
+		text = {{255, 255, 255}},
+		textSoft = {{212, 212, 212}, {220, 221, 222}, {220, 220, 220}, {222, 222, 222}, {210, 210, 210}},
+		textLight = {{184, 186, 189}, {171, 172, 176}, {193, 195, 197}, {200, 200, 200}},
+		textMuted = {{127, 131, 137}, {142, 146, 152}, {126, 130, 136}, {119, 122, 127}, {113, 117, 123}, {114, 118, 125}, {101, 108, 116}, {99, 102, 109}, {150, 153, 158}},
+		textMuted2 = {{79, 82, 88}, {91, 95, 101}, {210, 211, 212}},
+		accent = {{114, 137, 228}, {114, 137, 218}},
+		accentHover = {{103, 123, 196}},
+		success = {{67, 181, 129}},
+		danger = {{240, 71, 71}},
+	}
+
+	local DEFAULT_ROLE_COLORS = {}
+	for role, defaults in pairs(THEME_ROLE_DEFAULTS) do
+		DEFAULT_ROLE_COLORS[role] = defaults[1]
+	end
+
+	local THEME_DEFS = {
+		{ id = "dark", name = "Тёмная", colors = {} },
+		{
+			id = "light",
+			name = "Светлая",
+			colors = {
+				window = {242, 243, 246},
+				windowHover = {226, 229, 234},
+				userpad = {230, 232, 237},
+				inset = {218, 221, 227},
+				panel = {255, 255, 255},
+				card = {233, 235, 240},
+				inputOuter = {210, 214, 221},
+				input = {232, 234, 239},
+				inputInner = {242, 243, 246},
+				channel = {224, 227, 233},
+				channelSelected = {208, 214, 226},
+				soft = {228, 231, 236},
+				hover = {200, 205, 215},
+				sep = {205, 209, 217},
+				sliderTrack = {190, 195, 205},
+				overlay = {22, 22, 22},
+				bubble = {245, 246, 248},
+				scroll = {180, 185, 195},
+				avatarBg = {205, 210, 218},
+				edit = {100, 112, 130},
+				editHover = {82, 94, 112},
+				glow = {15, 15, 15},
+				text = {26, 28, 32},
+				textSoft = {45, 48, 54},
+				textLight = {72, 76, 84},
+				textMuted = {100, 105, 115},
+				textMuted2 = {125, 130, 140},
+				accent = {98, 116, 226},
+				accentHover = {82, 99, 205},
+				success = {42, 158, 104},
+				danger = {225, 72, 72},
+			},
+		},
+		{
+			id = "midnight",
+			name = "Полночь",
+			colors = {
+				window = {12, 16, 30},
+				windowHover = {22, 28, 48},
+				userpad = {18, 23, 42},
+				inset = {10, 13, 26},
+				panel = {20, 26, 48},
+				card = {26, 34, 60},
+				inputOuter = {11, 15, 29},
+				input = {30, 39, 69},
+				inputInner = {35, 45, 79},
+				channel = {28, 36, 66},
+				channelSelected = {42, 55, 98},
+				soft = {24, 31, 55},
+				hover = {48, 62, 108},
+				sep = {38, 48, 82},
+				sliderTrack = {50, 64, 108},
+				scroll = {8, 11, 22},
+				avatarBg = {62, 78, 124},
+				edit = {78, 98, 148},
+				editHover = {62, 80, 126},
+				textSoft = {208, 216, 236},
+				textLight = {172, 182, 208},
+				textMuted = {118, 132, 166},
+				textMuted2 = {88, 102, 136},
+				accent = {96, 140, 255},
+				accentHover = {74, 116, 232},
+				success = {58, 178, 138},
+				danger = {238, 86, 96},
+			},
+		},
+		{
+			id = "emerald",
+			name = "Изумрудная",
+			colors = {
+				window = {14, 22, 19},
+				windowHover = {23, 34, 29},
+				userpad = {19, 29, 25},
+				inset = {10, 17, 14},
+				panel = {21, 34, 28},
+				card = {27, 43, 36},
+				inputOuter = {12, 20, 17},
+				input = {31, 48, 40},
+				inputInner = {36, 55, 46},
+				channel = {29, 45, 38},
+				channelSelected = {43, 68, 56},
+				soft = {25, 40, 34},
+				hover = {50, 78, 64},
+				sep = {40, 62, 52},
+				sliderTrack = {52, 82, 67},
+				scroll = {8, 14, 12},
+				avatarBg = {62, 92, 79},
+				edit = {78, 112, 96},
+				editHover = {62, 92, 78},
+				textSoft = {210, 232, 220},
+				textLight = {172, 204, 188},
+				textMuted = {116, 150, 134},
+				textMuted2 = {86, 116, 102},
+				accent = {46, 170, 110},
+				accentHover = {34, 140, 90},
+				success = {72, 190, 132},
+				danger = {232, 84, 84},
+			},
+		},
+		{
+			id = "amethyst",
+			name = "Аметист",
+			colors = {
+				window = {22, 17, 33},
+				windowHover = {32, 26, 48},
+				userpad = {27, 21, 41},
+				inset = {15, 11, 25},
+				panel = {31, 24, 48},
+				card = {39, 30, 59},
+				inputOuter = {18, 13, 28},
+				input = {43, 34, 66},
+				inputInner = {49, 39, 75},
+				channel = {39, 31, 60},
+				channelSelected = {58, 47, 90},
+				soft = {34, 26, 52},
+				hover = {72, 58, 108},
+				sep = {56, 44, 86},
+				sliderTrack = {74, 59, 110},
+				scroll = {12, 8, 20},
+				avatarBg = {88, 74, 124},
+				edit = {108, 90, 148},
+				editHover = {88, 72, 124},
+				textSoft = {226, 216, 242},
+				textLight = {190, 178, 212},
+				textMuted = {136, 122, 164},
+				textMuted2 = {102, 88, 130},
+				accent = {154, 112, 246},
+				accentHover = {130, 88, 224},
+				success = {74, 182, 140},
+				danger = {238, 84, 104},
+			},
+		},
+		{
+			id = "crimson",
+			name = "Кровавая",
+			colors = {
+				window = {24, 15, 17},
+				windowHover = {36, 23, 27},
+				userpad = {30, 20, 23},
+				inset = {17, 10, 12},
+				panel = {34, 22, 26},
+				card = {43, 28, 33},
+				inputOuter = {20, 12, 14},
+				input = {48, 32, 38},
+				inputInner = {55, 37, 44},
+				channel = {44, 29, 34},
+				channelSelected = {66, 44, 51},
+				soft = {38, 25, 29},
+				hover = {82, 56, 63},
+				sep = {64, 43, 49},
+				sliderTrack = {84, 56, 63},
+				scroll = {13, 8, 10},
+				avatarBg = {98, 72, 79},
+				edit = {118, 88, 96},
+				editHover = {96, 70, 78},
+				textSoft = {240, 216, 220},
+				textLight = {206, 178, 184},
+				textMuted = {150, 122, 128},
+				textMuted2 = {114, 88, 94},
+				accent = {210, 68, 82},
+				accentHover = {182, 48, 62},
+				success = {68, 178, 130},
+				danger = {244, 96, 96},
+			},
+		},
+	}
+
+	local function rgbKey(rgb)
+		return string.format("%d,%d,%d", rgb[1], rgb[2], rgb[3])
+	end
+
+	local function colorKey(color)
+		return string.format(
+			"%d,%d,%d",
+			math.floor(color.R * 255 + 0.5),
+			math.floor(color.G * 255 + 0.5),
+			math.floor(color.B * 255 + 0.5)
+		)
+	end
+
+	local THEME_BY_ID = {}
+	for _, theme in ipairs(THEME_DEFS) do
+		THEME_BY_ID[theme.id] = theme
+		local bg = theme.colors.window or DEFAULT_ROLE_COLORS.window
+		local panel = theme.colors.panel or DEFAULT_ROLE_COLORS.panel
+		local accent = theme.colors.accent or DEFAULT_ROLE_COLORS.accent
+		theme.preview = {
+			bg = Color3.fromRGB(bg[1], bg[2], bg[3]),
+			panel = Color3.fromRGB(panel[1], panel[2], panel[3]),
+			accent = Color3.fromRGB(accent[1], accent[2], accent[3]),
+		}
+	end
+
+	local function resolveThemeId(value)
+		if type(value) ~= "string" then return nil end
+		local lowered = string.lower(value)
+		for _, theme in ipairs(THEME_DEFS) do
+			if string.lower(theme.id) == lowered or string.lower(theme.name) == lowered then
+				return theme.id
+			end
+		end
+		return nil
+	end
+
+	local ThemeState = { id = resolveThemeId(DiscordConfig.theme) or "dark" }
+
+	local ThemeMaps = {}
+	for _, theme in ipairs(THEME_DEFS) do
+		local map = {}
+		for role, defaults in pairs(THEME_ROLE_DEFAULTS) do
+			local targetRgb = theme.colors[role] or DEFAULT_ROLE_COLORS[role]
+			local targetColor = Color3.fromRGB(targetRgb[1], targetRgb[2], targetRgb[3])
+			for _, rgb in ipairs(defaults) do
+				map[rgbKey(rgb)] = targetColor
+			end
+		end
+		ThemeMaps[theme.id] = map
+	end
+
+	local ACCENT_BACKGROUND_KEYS = {}
+	for _, theme in ipairs(THEME_DEFS) do
+		for _, role in ipairs({"accent", "accentHover", "success", "danger", "edit", "editHover"}) do
+			local rgb = theme.colors[role] or DEFAULT_ROLE_COLORS[role]
+			ACCENT_BACKGROUND_KEYS[rgbKey(rgb)] = true
+			for _, defaultRgb in ipairs(THEME_ROLE_DEFAULTS[role]) do
+				ACCENT_BACKGROUND_KEYS[rgbKey(defaultRgb)] = true
+			end
+		end
+	end
+
+	local windowThemeRefresh = nil
+	local themeChangedCallbacks = {}
+	local themeRecords = setmetatable({}, {__mode = "k"})
+	local themeHooked = setmetatable({}, {__mode = "k"})
+	local themeRoots = setmetatable({}, {__mode = "k"})
+	local applyingTheme = false
+	local THEME_COLOR_PROPS = {
+		"BackgroundColor3",
+		"TextColor3",
+		"ImageColor3",
+		"BorderColor3",
+		"PlaceholderColor3",
+		"ScrollBarImageColor3",
+	}
+
+	local function isThemeExempt(instance)
+		if not instance then return true end
+		local okAttr, attr = pcall(function() return instance:GetAttribute("SpleIII_NoTheme") end)
+		if okAttr and attr then return true end
+		local parent = instance.Parent
+		local depth = 0
+		while parent and parent ~= Discord and depth < 12 do
+			local okAttr2, attr2 = pcall(function() return parent:GetAttribute("SpleIII_NoTheme") end)
+			if okAttr2 and attr2 then return true end
+			if parent.Name == "ColorpickerFrame" then return true end
+			parent = parent.Parent
+			depth = depth + 1
+		end
+		return false
+	end
+
+	local function isOnAccentText(instance)
+		local parent = instance.Parent
+		local depth = 0
+		while parent and parent ~= Discord and depth < 6 do
+			if parent:IsA("GuiObject") then
+				local ok, bg = pcall(function() return parent.BackgroundColor3 end)
+				if ok and typeof(bg) == "Color3" then
+					local okTr, tr = pcall(function() return parent.BackgroundTransparency end)
+					if (not okTr) or tr < 0.9 then
+						if ACCENT_BACKGROUND_KEYS[colorKey(bg)] then
+							return true
+						end
+					end
+				end
+			end
+			parent = parent.Parent
+			depth = depth + 1
+		end
+		return false
+	end
+
+	local function resolveThemeColor(instance, prop, key)
+		local target = ThemeMaps[ThemeState.id][key]
+		if not target then return nil end
+		if key == "255,255,255" then
+			if prop == "BackgroundColor3" then
+				return Color3.fromRGB(255, 255, 255)
+			end
+			if (prop == "TextColor3" or prop == "ImageColor3") and isOnAccentText(instance) then
+				return Color3.fromRGB(255, 255, 255)
+			end
+		end
+		return target
+	end
+
+	local function applyColorToInstance(instance, prop, key)
+		local target = resolveThemeColor(instance, prop, key)
+		if not target then return end
+		local okRead, current = pcall(function() return instance[prop] end)
+		if not okRead or typeof(current) ~= "Color3" then return end
+		if current ~= target then
+			applyingTheme = true
+			pcall(function() instance[prop] = target end)
+			applyingTheme = false
+		end
+	end
+
+	local function processColor(instance, prop, color)
+		local key = colorKey(color)
+		if not ThemeMaps[ThemeState.id][key] then return end
+		local rec = themeRecords[instance]
+		if not rec then
+			rec = {}
+			themeRecords[instance] = rec
+		end
+		rec[prop] = key
+		applyColorToInstance(instance, prop, key)
+	end
+
+	local function hookThemeInstance(instance)
+		if not instance or not instance:IsA("GuiObject") then return end
+		if themeHooked[instance] then return end
+		themeHooked[instance] = true
+		if isThemeExempt(instance) then return end
+		for _, prop in ipairs(THEME_COLOR_PROPS) do
+			local ok, value = pcall(function() return instance[prop] end)
+			if ok and typeof(value) == "Color3" then
+				pcall(function()
+					instance:GetPropertyChangedSignal(prop):Connect(function()
+						if applyingTheme or isThemeExempt(instance) then return end
+						local ok2, newValue = pcall(function() return instance[prop] end)
+						if not ok2 or typeof(newValue) ~= "Color3" then return end
+						local rec = themeRecords[instance]
+						if rec and rec[prop] then
+							local expected = resolveThemeColor(instance, prop, rec[prop])
+							if expected and newValue == expected then return end
+						end
+						processColor(instance, prop, newValue)
+					end)
+				end)
+				processColor(instance, prop, value)
+			end
+		end
+	end
+
+	local function registerThemeRoot(root)
+		if not root or themeRoots[root] then return end
+		themeRoots[root] = true
+		pcall(function()
+			root.DescendantAdded:Connect(function(desc)
+				if desc:IsA("GuiObject") then
+					hookThemeInstance(desc)
+					task.defer(function()
+						if desc and desc.Parent then
+							hookThemeInstance(desc)
+						end
+					end)
+				end
+			end)
+		end)
+		if root:IsA("GuiObject") then
+			hookThemeInstance(root)
+		end
+		for _, desc in ipairs(root:GetDescendants()) do
+			if desc:IsA("GuiObject") then
+				hookThemeInstance(desc)
+			end
+		end
+	end
+
+	local function applyCurrentTheme()
+		local map = ThemeMaps[ThemeState.id]
+		if not map then return end
+		applyingTheme = true
+		for instance, rec in pairs(themeRecords) do
+			if instance and instance.Parent and not isThemeExempt(instance) then
+				for prop, key in pairs(rec) do
+					local target = resolveThemeColor(instance, prop, key)
+					if target then
+						local okRead, current = pcall(function() return instance[prop] end)
+						if okRead and typeof(current) == "Color3" and current ~= target then
+							pcall(function() instance[prop] = target end)
+						end
+					end
+				end
+			end
+		end
+		applyingTheme = false
+	end
+
+	local function refreshThemeVisuals()
+		applyCurrentTheme()
+		if windowThemeRefresh then
+			pcall(windowThemeRefresh)
+		end
+		local theme = THEME_BY_ID[ThemeState.id]
+		for _, callback in ipairs(themeChangedCallbacks) do
+			pcall(callback, ThemeState.id, theme and theme.name or "")
+		end
+	end
+
+	function DiscordLib:GetTheme()
+		return ThemeState.id
+	end
+
+	function DiscordLib:GetThemeName()
+		local theme = THEME_BY_ID[ThemeState.id]
+		return theme and theme.name or "Тёмная"
+	end
+
+	function DiscordLib:GetThemes()
+		local list = {}
+		for _, theme in ipairs(THEME_DEFS) do
+			list[#list + 1] = { id = theme.id, name = theme.name }
+		end
+		return list
+	end
+
+	function DiscordLib:GetThemeList()
+		return self:GetThemes()
+	end
+
+	function DiscordLib:OnThemeChanged(callback)
+		if type(callback) == "function" then
+			themeChangedCallbacks[#themeChangedCallbacks + 1] = callback
+		end
+	end
+
+	function DiscordLib:SetTheme(theme)
+		local id = resolveThemeId(theme)
+		if not id then return false end
+		if id ~= ThemeState.id then
+			ThemeState.id = id
+			DiscordConfig.theme = id
+			saveConfig()
+			refreshThemeVisuals()
+		end
+		return true
+	end
+
+	function DiscordLib:GetSetting(key, default)
+		local value = DiscordConfig[key]
+		if value == nil then return default end
+		return value
+	end
+
+	function DiscordLib:SetSetting(key, value)
+		if key == nil then return false end
+		DiscordConfig[key] = value
+		saveConfig()
+		return true
+	end
+
+	registerThemeRoot(Discord)
 function DiscordLib:Window(text)
 	local currentservertoggled = ""
 	local minimized = false
@@ -396,6 +943,10 @@ CloseBtn.MouseButton1Click:Connect(
 	local MyAccountBtn = Instance.new("TextButton")
 	local MyAccountBtnCorner = Instance.new("UICorner")
 	local MyAccountBtnTitle = Instance.new("TextLabel")
+	local AppearanceBtn = Instance.new("TextButton")
+	local AppearanceBtnCorner = Instance.new("UICorner")
+	local AppearanceBtnTitle = Instance.new("TextLabel")
+	local AppearancePanel = Instance.new("Frame")
 	local SettingsTitle = Instance.new("TextLabel")
 	local DiscordInfo = Instance.new("TextLabel")
 	local CurrentSettingOpen = Instance.new("TextLabel")
@@ -1120,14 +1671,238 @@ CloseBtn.MouseButton1Click:Connect(
 	CurrentSettingOpen.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
 	CurrentSettingOpen.BackgroundTransparency = 1.000
 	CurrentSettingOpen.Position = UDim2.new(1.07294846, 0, 0.0450000018, 0)
-	CurrentSettingOpen.Size = UDim2.new(0, 65, 0, 19)
+	CurrentSettingOpen.Size = UDim2.new(0, 220, 0, 19)
 	CurrentSettingOpen.Font = Enum.Font.GothamBlack
 	CurrentSettingOpen.Text = "MY ACCOUNT"
 	CurrentSettingOpen.TextColor3 = Color3.fromRGB(255, 255, 255)
 	CurrentSettingOpen.TextSize = 14.000
 	CurrentSettingOpen.TextXAlignment = Enum.TextXAlignment.Left
 
-	
+	--// Вкладка «Внешний вид» в настройках: выбор темы с сохранением между запусками.
+	AppearanceBtn.Name = "AppearanceBtn"
+	AppearanceBtn.Parent = LeftFrame
+	AppearanceBtn.BackgroundColor3 = Color3.fromRGB(47, 49, 54)
+	AppearanceBtn.BorderSizePixel = 0
+	AppearanceBtn.Position = UDim2.new(0, 63, 0, 76)
+	AppearanceBtn.Size = UDim2.new(0, 160, 0, 30)
+	AppearanceBtn.AutoButtonColor = false
+	AppearanceBtn.Font = Enum.Font.SourceSans
+	AppearanceBtn.Text = ""
+	AppearanceBtn.TextColor3 = Color3.fromRGB(0, 0, 0)
+	AppearanceBtn.TextSize = 14.000
+
+	AppearanceBtnCorner.CornerRadius = UDim.new(0, 6)
+	AppearanceBtnCorner.Name = "AppearanceBtnCorner"
+	AppearanceBtnCorner.Parent = AppearanceBtn
+
+	AppearanceBtnTitle.Name = "AppearanceBtnTitle"
+	AppearanceBtnTitle.Parent = AppearanceBtn
+	AppearanceBtnTitle.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
+	AppearanceBtnTitle.BackgroundTransparency = 1.000
+	AppearanceBtnTitle.BorderSizePixel = 0
+	AppearanceBtnTitle.Position = UDim2.new(0.0759999976, 0, -0.166999996, 0)
+	AppearanceBtnTitle.Size = UDim2.new(0, 120, 0, 39)
+	AppearanceBtnTitle.Font = Enum.Font.GothamSemibold
+	AppearanceBtnTitle.Text = "Внешний вид"
+	AppearanceBtnTitle.TextColor3 = Color3.fromRGB(150, 153, 158)
+	AppearanceBtnTitle.TextSize = 14.000
+	AppearanceBtnTitle.TextXAlignment = Enum.TextXAlignment.Left
+
+	AppearancePanel.Name = "AppearancePanel"
+	AppearancePanel.Parent = SettingsHolder
+	AppearancePanel.BackgroundColor3 = Color3.fromRGB(47, 49, 54)
+	AppearancePanel.BorderSizePixel = 0
+	AppearancePanel.Position = UDim2.new(0.365638763, 0, 0.130666673, 0)
+	AppearancePanel.Size = UDim2.new(0, 362, 0, 320)
+	AppearancePanel.Visible = false
+
+	local AppearancePanelCorner = Instance.new("UICorner")
+	AppearancePanelCorner.CornerRadius = UDim.new(0, 6)
+	AppearancePanelCorner.Parent = AppearancePanel
+
+	local AppearancePadding = Instance.new("UIPadding")
+	AppearancePadding.PaddingTop = UDim.new(0, 10)
+	AppearancePadding.PaddingBottom = UDim.new(0, 10)
+	AppearancePadding.PaddingLeft = UDim.new(0, 10)
+	AppearancePadding.PaddingRight = UDim.new(0, 10)
+	AppearancePadding.Parent = AppearancePanel
+
+	local AppearanceLayout = Instance.new("UIListLayout")
+	AppearanceLayout.SortOrder = Enum.SortOrder.LayoutOrder
+	AppearanceLayout.Padding = UDim.new(0, 5)
+	AppearanceLayout.Parent = AppearancePanel
+
+	local AppearanceTitle = Instance.new("TextLabel")
+	AppearanceTitle.Name = "AppearanceTitle"
+	AppearanceTitle.Parent = AppearancePanel
+	AppearanceTitle.BackgroundTransparency = 1
+	AppearanceTitle.Size = UDim2.new(0, 342, 0, 24)
+	AppearanceTitle.Font = Enum.Font.GothamSemibold
+	AppearanceTitle.Text = "Внешний вид"
+	AppearanceTitle.TextColor3 = Color3.fromRGB(255, 255, 255)
+	AppearanceTitle.TextSize = 17
+	AppearanceTitle.TextXAlignment = Enum.TextXAlignment.Left
+
+	local AppearanceDesc = Instance.new("TextLabel")
+	AppearanceDesc.Name = "AppearanceDesc"
+	AppearanceDesc.Parent = AppearancePanel
+	AppearanceDesc.BackgroundTransparency = 1
+	AppearanceDesc.Size = UDim2.new(0, 342, 0, 30)
+	AppearanceDesc.Font = Enum.Font.Gotham
+	AppearanceDesc.Text = "Тема интерфейса. Выбор сохраняется автоматически."
+	AppearanceDesc.TextColor3 = Color3.fromRGB(127, 131, 137)
+	AppearanceDesc.TextSize = 13
+	AppearanceDesc.TextWrapped = true
+	AppearanceDesc.TextXAlignment = Enum.TextXAlignment.Left
+
+	local themeButtons = {}
+	local function updateThemeButtons()
+		for _, theme in ipairs(THEME_DEFS) do
+			local info = themeButtons[theme.id]
+			if info then
+				local selected = ThemeState.id == theme.id
+				if selected then
+					info.button.BackgroundColor3 = Color3.fromRGB(114, 137, 228)
+				elseif info.hovered then
+					info.button.BackgroundColor3 = Color3.fromRGB(57, 60, 67)
+				else
+					info.button.BackgroundColor3 = Color3.fromRGB(54, 57, 63)
+				end
+				info.label.TextColor3 = selected and Color3.fromRGB(255, 255, 255) or Color3.fromRGB(212, 212, 212)
+				info.check.Visible = selected
+			end
+		end
+	end
+	windowThemeRefresh = updateThemeButtons
+
+	for index, theme in ipairs(THEME_DEFS) do
+		local btn = Instance.new("TextButton")
+		btn.Name = "Theme_" .. theme.id
+		btn.Parent = AppearancePanel
+		btn.LayoutOrder = index + 1
+		btn.BackgroundColor3 = Color3.fromRGB(54, 57, 63)
+		btn.BorderSizePixel = 0
+		btn.Size = UDim2.new(0, 342, 0, 31)
+		btn.AutoButtonColor = false
+		btn.Text = ""
+		btn.TextColor3 = Color3.fromRGB(0, 0, 0)
+		btn.TextSize = 14
+
+		local btnCorner = Instance.new("UICorner")
+		btnCorner.CornerRadius = UDim.new(0, 5)
+		btnCorner.Parent = btn
+
+		local swatch = Instance.new("Frame")
+		swatch.Name = "ThemeSwatch"
+		swatch:SetAttribute("SpleIII_NoTheme", true)
+		swatch.BackgroundColor3 = theme.preview.bg
+		swatch.BorderSizePixel = 0
+		swatch.Position = UDim2.new(0, 8, 0, 7)
+		swatch.Size = UDim2.new(0, 44, 0, 17)
+		swatch.ClipsDescendants = true
+		swatch.Parent = btn
+
+		local swatchCorner = Instance.new("UICorner")
+		swatchCorner.CornerRadius = UDim.new(0, 4)
+		swatchCorner.Parent = swatch
+
+		local swatchPanel = Instance.new("Frame")
+		swatchPanel.Name = "SwatchPanel"
+		swatchPanel.Parent = swatch
+		swatchPanel.BackgroundColor3 = theme.preview.panel
+		swatchPanel.BorderSizePixel = 0
+		swatchPanel.Position = UDim2.new(0, 14, 0, 0)
+		swatchPanel.Size = UDim2.new(0, 15, 1, 0)
+
+		local swatchAccent = Instance.new("Frame")
+		swatchAccent.Name = "SwatchAccent"
+		swatchAccent.Parent = swatch
+		swatchAccent.BackgroundColor3 = theme.preview.accent
+		swatchAccent.BorderSizePixel = 0
+		swatchAccent.Position = UDim2.new(0, 29, 0, 0)
+		swatchAccent.Size = UDim2.new(0, 15, 1, 0)
+
+		local label = Instance.new("TextLabel")
+		label.Name = "ThemeName"
+		label.Parent = btn
+		label.BackgroundTransparency = 1
+		label.Position = UDim2.new(0, 62, 0, 0)
+		label.Size = UDim2.new(0, 230, 1, 0)
+		label.Font = Enum.Font.GothamSemibold
+		label.Text = theme.name
+		label.TextColor3 = Color3.fromRGB(212, 212, 212)
+		label.TextSize = 14
+		label.TextXAlignment = Enum.TextXAlignment.Left
+
+		local check = Instance.new("TextLabel")
+		check.Name = "ThemeCheck"
+		check.Parent = btn
+		check.BackgroundTransparency = 1
+		check.Position = UDim2.new(0, 300, 0, 0)
+		check.Size = UDim2.new(0, 34, 1, 0)
+		check.Font = Enum.Font.GothamSemibold
+		check.Text = "✓"
+		check.TextColor3 = Color3.fromRGB(255, 255, 255)
+		check.TextSize = 14
+		check.TextXAlignment = Enum.TextXAlignment.Right
+		check.Visible = false
+
+		local info = {
+			button = btn,
+			label = label,
+			check = check,
+			hovered = false,
+		}
+		themeButtons[theme.id] = info
+
+		btn.MouseEnter:Connect(function()
+			info.hovered = true
+			updateThemeButtons()
+		end)
+		btn.MouseLeave:Connect(function()
+			info.hovered = false
+			updateThemeButtons()
+		end)
+		btn.MouseButton1Click:Connect(function()
+			DiscordLib:SetTheme(theme.id)
+		end)
+	end
+
+	local activeSettingsSection = "account"
+	local function applySettingsSection()
+		local showAppearance = activeSettingsSection == "appearance"
+		UserPanel.Visible = not showAppearance
+		AppearancePanel.Visible = showAppearance
+		if showAppearance then
+			AppearancePanel.BackgroundTransparency = 0
+		else
+			UserPanel.BackgroundTransparency = 0
+		end
+		CurrentSettingOpen.Text = showAppearance and "ВНЕШНИЙ ВИД" or "MY ACCOUNT"
+		if showAppearance then
+			MyAccountBtn.BackgroundColor3 = Color3.fromRGB(47, 49, 54)
+			MyAccountBtnTitle.TextColor3 = Color3.fromRGB(150, 153, 158)
+			AppearanceBtn.BackgroundColor3 = Color3.fromRGB(57, 60, 67)
+			AppearanceBtnTitle.TextColor3 = Color3.fromRGB(255, 255, 255)
+		else
+			MyAccountBtn.BackgroundColor3 = Color3.fromRGB(57, 60, 67)
+			MyAccountBtnTitle.TextColor3 = Color3.fromRGB(255, 255, 255)
+			AppearanceBtn.BackgroundColor3 = Color3.fromRGB(47, 49, 54)
+			AppearanceBtnTitle.TextColor3 = Color3.fromRGB(150, 153, 158)
+		end
+	end
+
+	MyAccountBtn.MouseButton1Click:Connect(function()
+		activeSettingsSection = "account"
+		applySettingsSection()
+	end)
+	AppearanceBtn.MouseButton1Click:Connect(function()
+		activeSettingsSection = "appearance"
+		applySettingsSection()
+	end)
+	updateThemeButtons()
+	applySettingsSection()
+
 	SettingsOpenBtn.MouseButton1Click:Connect(function ()
 		settingsopened = true
 			TopFrameHolder.Visible = false
@@ -1511,6 +2286,7 @@ CloseBtn.MouseButton1Click:Connect(
             NotifGui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
             NotifGui.ResetOnSpawn = false
         end
+        registerThemeRoot(NotifGui)
 
         -- Контейнер для стека уведомлений
         local NotifContainer = NotifGui:FindFirstChild("NotifContainer")
@@ -2866,6 +3642,11 @@ CloseBtn.MouseButton1Click:Connect(
 					DropdownFrameMain.Size = UDim2.new(0, 392, 0, framesize + 6)
 					DropdownFrameMainOutline.Size = UDim2.new(0, 396, 0, framesize + 10)
 				end
+
+				function DropFunc:Set(textadd)
+					CurrentSelectedText.Text = textadd or "..."
+				end
+
 				return DropFunc
 			end
 			function ChannelContent:Colorpicker(text, preset, callback)

@@ -53,6 +53,58 @@ end)
 
 local SettingsChannel = Settings:Channel("Настройки")
 local settingsPanel = uiPanel(SettingsChannel, "Настройки")
+local appearancePanel = uiPanel(SettingsChannel, "Внешний вид")
+
+-- Выбор темы: сама тема и её сохранение живут в UI-библиотеке (файл SpleIII-Config.json).
+local themeNames = {"Тёмная", "Светлая", "Полночь", "Изумрудная", "Аметист", "Кровавая"}
+pcall(function()
+    if DiscordLib.GetThemes then
+        local themes = DiscordLib:GetThemes()
+        if type(themes) == "table" and #themes > 0 then
+            themeNames = {}
+            for _, theme in ipairs(themes) do
+                themeNames[#themeNames + 1] = theme.name or theme.id
+            end
+        end
+    end
+end)
+local currentThemeName = nil
+pcall(function()
+    if DiscordLib.GetThemeName then
+        currentThemeName = DiscordLib:GetThemeName()
+    elseif DiscordLib.GetTheme then
+        local idMap = {
+            dark = "Тёмная",
+            light = "Светлая",
+            midnight = "Полночь",
+            emerald = "Изумрудная",
+            amethyst = "Аметист",
+            crimson = "Кровавая",
+        }
+        currentThemeName = idMap[DiscordLib:GetTheme()] or "Тёмная"
+    end
+end)
+appearancePanel:Label("Тема сохраняется между запусками")
+local themeDropdown = appearancePanel:Dropdown("Тема", themeNames, function(selected)
+    pcall(function()
+        if DiscordLib.SetTheme then
+            DiscordLib:SetTheme(selected)
+        end
+    end)
+end)
+pcall(function()
+    if themeDropdown and themeDropdown.Set and currentThemeName then
+        themeDropdown:Set(currentThemeName)
+    end
+end)
+pcall(function()
+    if DiscordLib.OnThemeChanged and themeDropdown and themeDropdown.Set then
+        DiscordLib:OnThemeChanged(function(_, themeNameArg)
+            themeDropdown:Set(themeNameArg)
+        end)
+    end
+end)
+
 local hideBindOk = pcall(function()
     settingsPanel:Bind("Скрыть UI", Enum.KeyCode.RightShift, function(_, pressed)
         if pressed == false then return end
