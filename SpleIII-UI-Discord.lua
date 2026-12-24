@@ -173,7 +173,7 @@ Discord.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
 	local THEME_DEFS = {
 		{
 			id = "dark",
-			name = "Тёмная",
+			name = "Dark",
 			colors = {
 				window = {49, 51, 56},
 				windowHover = {66, 69, 75},
@@ -210,7 +210,7 @@ Discord.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
 		},
 		{
 			id = "light",
-			name = "Светлая",
+			name = "Light",
 			colors = {
 				window = {255, 255, 255},
 				windowHover = {232, 234, 238},
@@ -247,7 +247,7 @@ Discord.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
 		},
 		{
 			id = "midnight",
-			name = "Полночь",
+			name = "Midnight",
 			colors = {
 				window = {26, 28, 39},
 				windowHover = {38, 41, 57},
@@ -284,7 +284,7 @@ Discord.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
 		},
 		{
 			id = "emerald",
-			name = "Изумрудная",
+			name = "Emerald",
 			colors = {
 				window = {28, 37, 33},
 				windowHover = {41, 54, 48},
@@ -321,7 +321,7 @@ Discord.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
 		},
 		{
 			id = "amethyst",
-			name = "Аметист",
+			name = "Amethyst",
 			colors = {
 				window = {35, 31, 47},
 				windowHover = {51, 45, 68},
@@ -358,7 +358,7 @@ Discord.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
 		},
 		{
 			id = "crimson",
-			name = "Кровавая",
+			name = "Crimson",
 			colors = {
 				window = {40, 30, 33},
 				windowHover = {58, 44, 48},
@@ -420,11 +420,297 @@ Discord.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
 		}
 	end
 
+	--// Язык интерфейса: английский по умолчанию, русский и английский в списке.
+	local LANGUAGE_PAIRS = {
+		--// Названия тем.
+		{ "Dark", "Тёмная" },
+		{ "Light", "Светлая" },
+		{ "Midnight", "Полночь" },
+		{ "Emerald", "Изумрудная" },
+		{ "Amethyst", "Аметист" },
+		{ "Crimson", "Кровавая" },
+		--// Собственные строки UI-библиотеки.
+		{ "My Account", "Учётная запись" },
+		{ "Appearance", "Внешний вид" },
+		{ "Language", "Язык" },
+		{ "SETTINGS", "НАСТРОЙКИ" },
+		{ "MY ACCOUNT", "УЧЁТНАЯ ЗАПИСЬ" },
+		{ "APPEARANCE", "ВНЕШНИЙ ВИД" },
+		{ "LANGUAGE", "ЯЗЫК" },
+		{ "Interface theme. Your choice is saved automatically.", "Тема интерфейса. Выбор сохраняется автоматически." },
+		{ "Edit", "Изменить" },
+		{ "Change", "Сменить" },
+		{ "Close", "Закрыть" },
+		{ "Reset", "Сбросить" },
+		{ "Change your avatar", "Сменить аватар" },
+		{ "Enter your new profile in a Roblox decal link.", "Введите ссылку на новую деколь Roblox." },
+		{ "Change your username", "Сменить имя пользователя" },
+		{ "Enter your new username.", "Введите новое имя пользователя." },
+		{ "USERNAME", "ИМЯ ПОЛЬЗОВАТЕЛЯ" },
+		{ "CHAGNE    AVATAR", "СМЕНИТЬ    АВАТАР" },
+		{ "LMB", "ЛКМ" },
+		{ "RMB", "ПКМ" },
+		{ "MMB", "СКМ" },
+		--// Серверы, каналы и панели хаба.
+		{ "Functions", "Функции" },
+		{ "Shooters", "Шутеры" },
+		{ "Clicker", "Кликер" },
+		{ "World", "Мир" },
+		{ "Misc", "Прочее" },
+		{ "Settings", "Настройки" },
+		{ "Links", "Ссылки" },
+		{ "SCREAMER", "СКРИМЕР" },
+		{ "Simple functions", "Простые функции" },
+		{ "Chams", "Чамсы" },
+		{ "Checks", "Проверки" },
+		{ "Aim settings", "Настройки наведения" },
+		{ "Zoom", "Зум" },
+		{ "Teleport to players", "Телепорт к игрокам" },
+		{ "DO NOT PRESS", "НЕ НАЖИМАЙ" },
+		{ "Theme is saved between launches", "Тема сохраняется между запусками" },
+		{ "Theme", "Тема" },
+		{ "Hide UI", "Скрыть UI" },
+		{ "Rejoin", "Перезайти" },
+		--// Уведомления и простые функции.
+		{ "Cheats", "Читы" },
+		{ "OK", "Ок" },
+		{ "Fly", "Флай" },
+		{ "Fly - Enabled", "Флай - Включён" },
+		{ "Fly - Disabled", "Флай - Выключен" },
+		{ "Fly key", "Клавиша флая" },
+		{ "Noclip", "Ноклип" },
+		{ "Noclip - Enabled", "Ноклип - Включён" },
+		{ "Noclip - Disabled", "Ноклип - Выключен" },
+		{ "Noclip key", "Клавиша ноклипа" },
+		{ "Freecam", "Свободная камера" },
+		{ "Freecam - Enabled", "Свободная камера - Включена" },
+		{ "Freecam - Disabled", "Свободная камера - Выключена" },
+		{ "Freecam key", "Клавиша свободной камеры" },
+		{ "Character settings", "Параметры персонажа" },
+		{ "Walk speed", "Скорость бега" },
+		{ "Reset speed", "Сбросить скорость" },
+		{ "Jump power", "Сила прыжка" },
+		{ "Reset jump", "Сбросить прыжок" },
+		{ "Gravity", "Гравитация" },
+		{ "Reset gravity", "Сбросить гравитацию" },
+		--// WallHack / ESP / Chams.
+		{ "WallHack", "ВаллХак" },
+		{ "WallHack - Enabled", "WallHack - Включён" },
+		{ "WallHack - Disabled", "WallHack - Выключен" },
+		{ "Box", "Бокс" },
+		{ "Nickname", "Никнейм" },
+		{ "Health", "Здоровье" },
+		{ "Tracer", "Трасер" },
+		{ "Distance", "Дистанция" },
+		{ "Ignore bots", "Игнорировать ботов" },
+		{ "Team check", "Проверка команды" },
+		{ "Wall check", "Проверка стен" },
+		{ "Skeleton", "Скелет" },
+		{ "Bypass #2: ESP objects", "Обход №2: ESP объектами" },
+		{ "Visible", "Видимые" },
+		{ "Visible color", "Цвет видимых" },
+		{ "Invisible", "Невидимые" },
+		{ "Invisible color", "Цвет невидимых" },
+		{ "Chams transparency", "Прозрачность чамсов" },
+		--// AimBot / Silent Aim.
+		{ "Aimbot", "АимБот" },
+		{ "Silent Aim - Enabled (weapon/bodycam)", "Silent Aim - Включён (оружие/bodycam)" },
+		{ "Silent Aim - Enabled", "Silent Aim - Включён" },
+		{ "Silent Aim is not supported by this executor", "Silent Aim не поддерживается этим экзекутором" },
+		{ "Silent Aim - Disabled", "Silent Aim - Выключен" },
+		{ "Keep target", "Сохранять цель" },
+		{ "Aimbot mode (Toggle/Hold)", "Режим аимбота (Toggle/Hold)" },
+		{ "Aimbot mode: Toggle", "Режим аимбота: Toggle" },
+		{ "Aimbot mode: Hold", "Режим аимбота: Hold" },
+		{ "Aimbot key", "Клавиша аимбота" },
+		{ "Aimbot: Active", "АимБот: Активен" },
+		{ "Aimbot: Paused", "АимБот: На паузе" },
+		{ "Smoothing (0 — sharp, 100 — smooth)", "Сглаживание (0 — резко, 100 — плавно)" },
+		{ "Max distance (0 = unlimited)", "Макс. дистанция (0 = без лимита)" },
+		{ "Target priority", "Приоритет цели" },
+		{ "Priority: FOV", "Приоритет: FOV" },
+		{ "Priority: Distance", "Приоритет: Дистанция" },
+		{ "Priority: Health", "Приоритет: Здоровье" },
+		{ "Aim mode", "Режим наведения" },
+		{ "Auto", "Авто" },
+		{ "Mouse (camera)", "Мышь (камера)" },
+		{ "Cursor", "Курсор" },
+		{ "Weapon (bodycam)", "Оружие (bodycam)" },
+		{ "Weapon bodycam not found, auto mode enabled", "Оружие bodycam не найдено, включён авто-режим" },
+		{ "Aim: Auto", "Наведение: Авто" },
+		{ "Aim: Mouse (camera)", "Наведение: Мышь (камера)" },
+		{ "Aim: Cursor", "Наведение: Курсор" },
+		{ "Aim: CFrame (bodycam)", "Наведение: CFrame (bodycam)" },
+		{ "Aim: Weapon (bodycam)", "Наведение: Оружие (bodycam)" },
+		--// TriggerBot.
+		{ "Enable", "Включить" },
+		{ "Mode (Toggle/Hold)", "Режим (Toggle/Hold)" },
+		{ "Trigger key", "Клавиша триггера" },
+		{ "Shoot at bots/NPC", "Стрелять по ботам/NPC" },
+		{ "Capture radius (px)", "Радиус захвата (px)" },
+		{ "Delay between shots (ms)", "Задержка между выстрелами (мс)" },
+		--// Clicker / World / Misc / Socials.
+		{ "Auto clicker", "Авто-кликер" },
+		{ "Speed (sec)", "Скорость (сек)" },
+		{ "Clicker key", "Клавиша кликера" },
+		{ "Change time", "Изменить время" },
+		{ "Time of day", "Время суток" },
+		{ "Reset time", "Сбросить время" },
+		{ "Enable zoom", "Включить зум" },
+		{ "Select player", "Выбрать игрока" },
+		{ "Refresh list", "Обновить список" },
+		{ "Teleport to player", "Телепорт к игроку" },
+		{ "Discord Server", "Дискорд Сервер" },
+		{ "Discord Studio", "Дискорд Студия" },
+		{ "Telegram", "Телеграм" },
+	}
+
+	local LANGUAGES = {
+		{ id = "en", native = "English, US", names = { en = "English, US", ru = "Английский, США" } },
+		{ id = "ru", native = "Русский", names = { en = "Russian", ru = "Русский" } },
+	}
+
+	local function resolveLanguageId(value)
+		if type(value) ~= "string" then return nil end
+		local lowered = string.lower(value)
+		for _, lang in ipairs(LANGUAGES) do
+			if string.lower(lang.id) == lowered or string.lower(lang.native) == lowered then
+				return lang.id
+			end
+			for _, name in pairs(lang.names) do
+				if string.lower(name) == lowered then return lang.id end
+			end
+		end
+		if lowered == "english" or lowered == "en-us" then return "en" end
+		if lowered == "russian" or lowered == "ru-ru" then return "ru" end
+		return nil
+	end
+
+	local function getLanguage(id)
+		for _, lang in ipairs(LANGUAGES) do
+			if lang.id == id then return lang end
+		end
+		return nil
+	end
+
+	local LanguageState = { id = resolveLanguageId(DiscordConfig.language) or "en" }
+
+	local RU_TEXT = {}
+	local EN_TEXT = {}
+	for _, pair in ipairs(LANGUAGE_PAIRS) do
+		if pair[1] ~= pair[2] then
+			RU_TEXT[pair[1]] = pair[2]
+			EN_TEXT[pair[2]] = pair[1]
+		end
+	end
+
+	local function translateText(text)
+		if type(text) ~= "string" or text == "" then return text end
+		if LanguageState.id == "ru" then
+			return RU_TEXT[text] or text
+		end
+		return EN_TEXT[text] or text
+	end
+
+	local languageChangedCallbacks = {}
+	local languageRecords = setmetatable({}, {__mode = "k"})
+	local languageHooked = setmetatable({}, {__mode = "k"})
+	local applyingLanguage = false
+	local languageUiRefresh = nil
+
+	local function isLangExempt(instance)
+		if not instance then return true end
+		local okAttr, attr = pcall(function() return instance:GetAttribute("SpleIII_NoLang") end)
+		if okAttr and attr then return true end
+		local parent = instance.Parent
+		local depth = 0
+		while parent and parent ~= Discord and depth < 12 do
+			local okAttr2, attr2 = pcall(function() return parent:GetAttribute("SpleIII_NoLang") end)
+			if okAttr2 and attr2 then return true end
+			parent = parent.Parent
+			depth = depth + 1
+		end
+		return false
+	end
+
+	local function applyLanguageRecord(instance, rec)
+		if not instance or not rec or not instance.Parent then return end
+		local target = translateText(rec.key)
+		local okRead, current = pcall(function() return instance.Text end)
+		if not okRead or current == target then return end
+		local prev = applyingLanguage
+		applyingLanguage = true
+		pcall(function() instance.Text = target end)
+		applyingLanguage = prev
+	end
+
+	local function processLanguageText(instance)
+		if not instance or isLangExempt(instance) then return end
+		local ok, current = pcall(function() return instance.Text end)
+		if not ok or type(current) ~= "string" then return end
+		if current == "" or current == "..." then
+			languageRecords[instance] = nil
+			return
+		end
+		local rec = languageRecords[instance]
+		if rec then
+			if current == rec.key then
+				if translateText(rec.key) ~= current then
+					applyLanguageRecord(instance, rec)
+				end
+				return
+			end
+			if current == translateText(rec.key) then
+				return
+			end
+		end
+		if not RU_TEXT[current] and not EN_TEXT[current] then
+			languageRecords[instance] = nil
+			return
+		end
+		rec = { key = current }
+		languageRecords[instance] = rec
+		applyLanguageRecord(instance, rec)
+	end
+
+	local function hookTextInstance(instance)
+		if not instance then return end
+		if not (instance:IsA("TextLabel") or instance:IsA("TextButton")) then return end
+		if languageHooked[instance] then
+			processLanguageText(instance)
+			return
+		end
+		languageHooked[instance] = true
+		pcall(function()
+			instance:GetPropertyChangedSignal("Text"):Connect(function()
+				if applyingLanguage then return end
+				processLanguageText(instance)
+			end)
+		end)
+		processLanguageText(instance)
+	end
+
+	local function refreshLanguageVisuals()
+		for instance, rec in pairs(languageRecords) do
+			if instance and instance.Parent then
+				applyLanguageRecord(instance, rec)
+			end
+		end
+		if languageUiRefresh then
+			pcall(languageUiRefresh)
+		end
+		for _, callback in ipairs(languageChangedCallbacks) do
+			pcall(callback, LanguageState.id)
+		end
+	end
+
 	local function resolveThemeId(value)
 		if type(value) ~= "string" then return nil end
 		local lowered = string.lower(value)
 		for _, theme in ipairs(THEME_DEFS) do
-			if string.lower(theme.id) == lowered or string.lower(theme.name) == lowered then
+			local enName = string.lower(theme.name)
+			local ruName = string.lower(translateText(theme.name))
+			if string.lower(theme.id) == lowered or enName == lowered or ruName == lowered then
 				return theme.id
 			end
 		end
@@ -583,9 +869,11 @@ Discord.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
 			root.DescendantAdded:Connect(function(desc)
 				if desc:IsA("GuiObject") then
 					hookThemeInstance(desc)
+					hookTextInstance(desc)
 					task.defer(function()
 						if desc and desc.Parent then
 							hookThemeInstance(desc)
+							hookTextInstance(desc)
 						end
 					end)
 				end
@@ -597,6 +885,7 @@ Discord.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
 		for _, desc in ipairs(root:GetDescendants()) do
 			if desc:IsA("GuiObject") then
 				hookThemeInstance(desc)
+				hookTextInstance(desc)
 			end
 		end
 	end
@@ -638,13 +927,57 @@ Discord.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
 
 	function DiscordLib:GetThemeName()
 		local theme = THEME_BY_ID[ThemeState.id]
-		return theme and theme.name or "Тёмная"
+		return theme and translateText(theme.name) or "Dark"
+	end
+
+	function DiscordLib:GetLanguage()
+		return LanguageState.id
+	end
+
+	function DiscordLib:GetLanguageName()
+		local lang = getLanguage(LanguageState.id) or LANGUAGES[1]
+		return lang.names[LanguageState.id] or lang.native
+	end
+
+	function DiscordLib:GetLanguages()
+		local list = {}
+		for _, lang in ipairs(LANGUAGES) do
+			list[#list + 1] = {
+				id = lang.id,
+				native = lang.native,
+				name = lang.names[LanguageState.id] or lang.native,
+			}
+		end
+		return list
+	end
+
+	function DiscordLib:SetLanguage(lang)
+		local id = resolveLanguageId(lang)
+		if not id then return false end
+		local changed = id ~= LanguageState.id
+		LanguageState.id = id
+		DiscordConfig.language = id
+		saveConfig()
+		if changed then
+			refreshLanguageVisuals()
+		end
+		return true
+	end
+
+	function DiscordLib:OnLanguageChanged(callback)
+		if type(callback) == "function" then
+			languageChangedCallbacks[#languageChangedCallbacks + 1] = callback
+		end
+	end
+
+	function DiscordLib:Translate(text)
+		return translateText(text)
 	end
 
 	function DiscordLib:GetThemes()
 		local list = {}
 		for _, theme in ipairs(THEME_DEFS) do
-			list[#list + 1] = { id = theme.id, name = theme.name }
+			list[#list + 1] = { id = theme.id, name = translateText(theme.name) }
 		end
 		return list
 	end
@@ -895,6 +1228,7 @@ function DiscordLib:Window(text)
 
 	Title.Name = "Title"
 	Title.Parent = TopFrame
+	Title:SetAttribute("SpleIII_NoLang", true)
 	Title.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
 	Title.BackgroundTransparency = 1.000
 	Title.Position = UDim2.new(0, topGroupLeft + 30, 0, 0)
@@ -1176,6 +1510,7 @@ function DiscordLib:Window(text)
 	
 	UserName.Name = "UserName"
 	UserName.Parent = Userpad
+	UserName:SetAttribute("SpleIII_NoLang", true)
 	UserName.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
 	UserName.BackgroundTransparency = 1.000
 	UserName.BorderSizePixel = 0
@@ -1189,6 +1524,7 @@ function DiscordLib:Window(text)
 
 	UserTag.Name = "UserTag"
 	UserTag.Parent = Userpad
+	UserTag:SetAttribute("SpleIII_NoLang", true)
 	UserTag.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
 	UserTag.BackgroundTransparency = 1.000
 	UserTag.BorderSizePixel = 0
@@ -1601,6 +1937,7 @@ CloseBtn.MouseButton1Click:Connect(
 
 	UserSettingsPadUser.Name = "UserSettingsPadUser"
 	UserSettingsPadUser.Parent = UserSettingsPadUserTag
+	UserSettingsPadUser:SetAttribute("SpleIII_NoLang", true)
 	UserSettingsPadUser.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
 	UserSettingsPadUser.BackgroundTransparency = 1.000
 	UserSettingsPadUser.Font = Enum.Font.Gotham
@@ -2074,6 +2411,7 @@ CloseBtn.MouseButton1Click:Connect(
 
 	UserPanelUser.Name = "UserPanelUser"
 	UserPanelUser.Parent = UserPanelUserTag
+	UserPanelUser:SetAttribute("SpleIII_NoLang", true)
 	UserPanelUser.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
 	UserPanelUser.BackgroundTransparency = 1.000
 	UserPanelUser.Font = Enum.Font.GothamSemibold
@@ -2100,6 +2438,223 @@ CloseBtn.MouseButton1Click:Connect(
 	LeftFrame.Position = UDim2.new(0, 0, -0.000303059904, 0)
 	LeftFrame.Size = UDim2.new(0, 233, 0, 364)
 
+	--// Иконки бокового меню настроек и флаги для выбора языка.
+	local ICON_INACTIVE = Color3.fromRGB(184, 186, 189)
+	local ICON_ACTIVE = Color3.fromRGB(212, 212, 212)
+	local ICON_HOLE = Color3.fromRGB(47, 49, 54)
+
+	local function setSidebarIconActive(parts, active)
+		if not parts then return end
+		for _, part in ipairs(parts) do
+			if part and part.Parent then
+				if part:IsA("TextLabel") then
+					if active then
+						setThemedColor(part, "TextColor3", Color3.fromRGB(255, 255, 255))
+					else
+						setThemedColor(part, "TextColor3", Color3.fromRGB(184, 186, 189))
+					end
+				else
+					if active then
+						setThemedColor(part, "BackgroundColor3", Color3.fromRGB(212, 212, 212))
+					else
+						setThemedColor(part, "BackgroundColor3", Color3.fromRGB(184, 186, 189))
+					end
+				end
+			end
+		end
+	end
+
+	local function makeIconBox(parent)
+		local box = Instance.new("Frame")
+		box.Name = "SidebarIcon"
+		box.Parent = parent
+		box.BackgroundTransparency = 1
+		box.AnchorPoint = Vector2.new(0, 0.5)
+		box.Position = UDim2.new(0, 10, 0.5, 0)
+		box.Size = UDim2.new(0, 18, 0, 18)
+		box.ZIndex = 2
+		return box
+	end
+
+	local function makeIconPart(parent, name, position, size, color, corner)
+		local part = Instance.new("Frame")
+		part.Name = name
+		part.Parent = parent
+		part.BackgroundColor3 = color
+		part.BorderSizePixel = 0
+		part.Position = position
+		part.Size = size
+		part.ZIndex = 3
+		if corner then
+			local c = Instance.new("UICorner")
+			c.CornerRadius = corner
+			c.Parent = part
+		end
+		return part
+	end
+
+	local function createAccountIcon(parent)
+		local box = makeIconBox(parent)
+		local parts = {}
+		parts[#parts + 1] = makeIconPart(box, "Head", UDim2.new(0, 6, 0, 1), UDim2.new(0, 7, 0, 7), ICON_ACTIVE, UDim.new(1, 0))
+		parts[#parts + 1] = makeIconPart(box, "Body", UDim2.new(0, 2, 0, 9), UDim2.new(0, 15, 0, 8), ICON_ACTIVE, UDim.new(0, 4))
+		return parts
+	end
+
+	local function createPaletteIcon(parent)
+		local box = makeIconBox(parent)
+		local base = makeIconPart(box, "PaletteBase", UDim2.new(0, 1, 0, 1), UDim2.new(0, 16, 0, 15), ICON_ACTIVE, UDim.new(1, 0))
+		local holes = {
+			{ UDim2.new(0, 4, 0, 4), UDim2.new(0, 3, 0, 3) },
+			{ UDim2.new(0, 9, 0, 3), UDim2.new(0, 3, 0, 3) },
+			{ UDim2.new(0, 12, 0, 8), UDim2.new(0, 3, 0, 3) },
+			{ UDim2.new(0, 6, 0, 8), UDim2.new(0, 3, 0, 3) },
+		}
+		for i, h in ipairs(holes) do
+			local hole = Instance.new("Frame")
+			hole.Name = "Hole" .. i
+			hole.Parent = box
+			hole.BackgroundColor3 = ICON_HOLE
+			hole.BorderSizePixel = 0
+			hole.Position = h[1]
+			hole.Size = h[2]
+			hole.ZIndex = 4
+			local hc = Instance.new("UICorner")
+			hc.CornerRadius = UDim.new(1, 0)
+			hc.Parent = hole
+		end
+		local cutout = Instance.new("Frame")
+		cutout.Name = "Cutout"
+		cutout.Parent = box
+		cutout.BackgroundColor3 = ICON_HOLE
+		cutout.BorderSizePixel = 0
+		cutout.Position = UDim2.new(0, 10, 0, 10)
+		cutout.Size = UDim2.new(0, 7, 0, 7)
+		cutout.ZIndex = 4
+		local cc = Instance.new("UICorner")
+		cc.CornerRadius = UDim.new(1, 0)
+		cc.Parent = cutout
+		return { base }
+	end
+
+	local function createLanguageIcon(parent)
+		local box = makeIconBox(parent)
+		local parts = {}
+		local wen = Instance.new("TextLabel")
+		wen.Name = "Wen"
+		wen.Parent = box
+		wen.BackgroundTransparency = 1
+		wen.Position = UDim2.new(0, -1, 0, -2)
+		wen.Size = UDim2.new(0, 12, 0, 12)
+		wen.Font = Enum.Font.GothamBold
+		wen.Text = "文"
+		wen.TextSize = 10
+		wen.TextColor3 = ICON_INACTIVE
+		wen.TextXAlignment = Enum.TextXAlignment.Center
+		wen.TextYAlignment = Enum.TextYAlignment.Center
+		wen.ZIndex = 3
+		parts[#parts + 1] = wen
+		local a = Instance.new("TextLabel")
+		a.Name = "A"
+		a.Parent = box
+		a.BackgroundTransparency = 1
+		a.Position = UDim2.new(0, 6, 0, 5)
+		a.Size = UDim2.new(0, 12, 0, 12)
+		a.Font = Enum.Font.GothamBold
+		a.Text = "A"
+		a.TextSize = 9
+		a.TextColor3 = ICON_INACTIVE
+		a.TextXAlignment = Enum.TextXAlignment.Center
+		a.TextYAlignment = Enum.TextYAlignment.Center
+		a.ZIndex = 4
+		parts[#parts + 1] = a
+		return parts
+	end
+
+	local function buildLanguageFlag(parent, name, position)
+		local holder = Instance.new("Frame")
+		holder.Name = name
+		holder.Parent = parent
+		holder.BackgroundTransparency = 1
+		holder.BorderSizePixel = 0
+		holder.Position = position
+		holder.Size = UDim2.new(0, 18, 0, 12)
+		holder.ZIndex = 3
+		holder:SetAttribute("SpleIII_NoTheme", true)
+		holder:SetAttribute("SpleIII_NoLang", true)
+
+		local us = Instance.new("Frame")
+		us.Name = "US"
+		us.Parent = holder
+		us.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
+		us.BorderSizePixel = 0
+		us.Size = UDim2.new(1, 0, 1, 0)
+		us.ClipsDescendants = true
+		local usCorner = Instance.new("UICorner")
+		usCorner.CornerRadius = UDim.new(0, 2)
+		usCorner.Parent = us
+		for i = 0, 12 do
+			if i % 2 == 0 then
+				local stripe = Instance.new("Frame")
+				stripe.Name = "Stripe" .. i
+				stripe.Parent = us
+				stripe.BackgroundColor3 = Color3.fromRGB(178, 34, 52)
+				stripe.BorderSizePixel = 0
+				stripe.Position = UDim2.new(0, 0, i / 13, 0)
+				stripe.Size = UDim2.new(1, 0, 1 / 13, 0)
+			end
+		end
+		local canton = Instance.new("Frame")
+		canton.Name = "Canton"
+		canton.Parent = us
+		canton.BackgroundColor3 = Color3.fromRGB(60, 59, 110)
+		canton.BorderSizePixel = 0
+		canton.Position = UDim2.new(0, 0, 0, 0)
+		canton.Size = UDim2.new(0, 8, 0, 6)
+		for _, pos in ipairs({ {0.22, 0.18}, {0.55, 0.18}, {0.38, 0.46}, {0.22, 0.74}, {0.55, 0.74} }) do
+			local star = Instance.new("Frame")
+			star.Name = "Star"
+			star.Parent = canton
+			star.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
+			star.BorderSizePixel = 0
+			star.AnchorPoint = Vector2.new(0.5, 0.5)
+			star.Position = UDim2.new(pos[1], 0, pos[2], 0)
+			star.Size = UDim2.new(0, 1.4, 0, 1.4)
+			local sc = Instance.new("UICorner")
+			sc.CornerRadius = UDim.new(1, 0)
+			sc.Parent = star
+		end
+
+		local ru = Instance.new("Frame")
+		ru.Name = "RU"
+		ru.Parent = holder
+		ru.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
+		ru.BorderSizePixel = 0
+		ru.Size = UDim2.new(1, 0, 1, 0)
+		ru.ClipsDescendants = true
+		local ruCorner = Instance.new("UICorner")
+		ruCorner.CornerRadius = UDim.new(0, 2)
+		ruCorner.Parent = ru
+		local blue = Instance.new("Frame")
+		blue.Name = "Blue"
+		blue.Parent = ru
+		blue.BackgroundColor3 = Color3.fromRGB(59, 98, 181)
+		blue.BorderSizePixel = 0
+		blue.Position = UDim2.new(0, 0, 1 / 3, 0)
+		blue.Size = UDim2.new(1, 0, 1 / 3, 0)
+		local red = Instance.new("Frame")
+		red.Name = "Red"
+		red.Parent = ru
+		red.BackgroundColor3 = Color3.fromRGB(209, 49, 54)
+		red.BorderSizePixel = 0
+		red.Position = UDim2.new(0, 0, 2 / 3, 0)
+		red.Size = UDim2.new(1, 0, 1 / 3, 0)
+
+		us.Visible = false
+		ru.Visible = false
+		return { holder = holder, US = us, RU = ru }
+	end
+
 	MyAccountBtn.Name = "MyAccountBtn"
 	MyAccountBtn.Parent = LeftFrame
 	MyAccountBtn.BackgroundColor3 = Color3.fromRGB(57, 60, 67)
@@ -2121,13 +2676,16 @@ CloseBtn.MouseButton1Click:Connect(
 	MyAccountBtnTitle.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
 	MyAccountBtnTitle.BackgroundTransparency = 1.000
 	MyAccountBtnTitle.BorderSizePixel = 0
-	MyAccountBtnTitle.Position = UDim2.new(0.0759999976, 0, -0.166999996, 0)
-	MyAccountBtnTitle.Size = UDim2.new(0, 95, 0, 39)
+	MyAccountBtnTitle.Position = UDim2.new(0, 34, 0, -4.5)
+	MyAccountBtnTitle.Size = UDim2.new(1, -40, 0, 39)
 	MyAccountBtnTitle.Font = Enum.Font.GothamSemibold
 	MyAccountBtnTitle.Text = "My Account"
 	MyAccountBtnTitle.TextColor3 = Color3.fromRGB(255, 255, 255)
 	MyAccountBtnTitle.TextSize = 14.000
 	MyAccountBtnTitle.TextXAlignment = Enum.TextXAlignment.Left
+
+	local accountIconParts = createAccountIcon(MyAccountBtn)
+	setSidebarIconActive(accountIconParts, true)
 
 	SettingsTitle.Name = "SettingsTitle"
 	SettingsTitle.Parent = LeftFrame
@@ -2189,13 +2747,52 @@ CloseBtn.MouseButton1Click:Connect(
 	AppearanceBtnTitle.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
 	AppearanceBtnTitle.BackgroundTransparency = 1.000
 	AppearanceBtnTitle.BorderSizePixel = 0
-	AppearanceBtnTitle.Position = UDim2.new(0.0759999976, 0, -0.166999996, 0)
-	AppearanceBtnTitle.Size = UDim2.new(0, 120, 0, 39)
+	AppearanceBtnTitle.Position = UDim2.new(0, 34, 0, -4.5)
+	AppearanceBtnTitle.Size = UDim2.new(1, -40, 0, 39)
 	AppearanceBtnTitle.Font = Enum.Font.GothamSemibold
-	AppearanceBtnTitle.Text = "Внешний вид"
+	AppearanceBtnTitle.Text = "Appearance"
 	AppearanceBtnTitle.TextColor3 = Color3.fromRGB(150, 153, 158)
 	AppearanceBtnTitle.TextSize = 14.000
 	AppearanceBtnTitle.TextXAlignment = Enum.TextXAlignment.Left
+
+	local appearanceIconParts = createPaletteIcon(AppearanceBtn)
+	setSidebarIconActive(appearanceIconParts, false)
+
+	local LanguageBtn = Instance.new("TextButton")
+	local LanguageBtnCorner = Instance.new("UICorner")
+	local LanguageBtnTitle = Instance.new("TextLabel")
+
+	LanguageBtn.Name = "LanguageBtn"
+	LanguageBtn.Parent = LeftFrame
+	LanguageBtn.BackgroundColor3 = Color3.fromRGB(47, 49, 54)
+	LanguageBtn.BorderSizePixel = 0
+	LanguageBtn.Position = UDim2.new(0, 63, 0, 115)
+	LanguageBtn.Size = UDim2.new(0, 160, 0, 30)
+	LanguageBtn.AutoButtonColor = false
+	LanguageBtn.Font = Enum.Font.SourceSans
+	LanguageBtn.Text = ""
+	LanguageBtn.TextColor3 = Color3.fromRGB(0, 0, 0)
+	LanguageBtn.TextSize = 14.000
+
+	LanguageBtnCorner.CornerRadius = UDim.new(0, 8)
+	LanguageBtnCorner.Name = "LanguageBtnCorner"
+	LanguageBtnCorner.Parent = LanguageBtn
+
+	LanguageBtnTitle.Name = "LanguageBtnTitle"
+	LanguageBtnTitle.Parent = LanguageBtn
+	LanguageBtnTitle.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
+	LanguageBtnTitle.BackgroundTransparency = 1.000
+	LanguageBtnTitle.BorderSizePixel = 0
+	LanguageBtnTitle.Position = UDim2.new(0, 34, 0, -4.5)
+	LanguageBtnTitle.Size = UDim2.new(1, -40, 0, 39)
+	LanguageBtnTitle.Font = Enum.Font.GothamSemibold
+	LanguageBtnTitle.Text = "Language"
+	LanguageBtnTitle.TextColor3 = Color3.fromRGB(150, 153, 158)
+	LanguageBtnTitle.TextSize = 14.000
+	LanguageBtnTitle.TextXAlignment = Enum.TextXAlignment.Left
+
+	local languageIconParts = createLanguageIcon(LanguageBtn)
+	setSidebarIconActive(languageIconParts, false)
 
 	AppearancePanel.Name = "AppearancePanel"
 	AppearancePanel.Parent = SettingsHolder
@@ -2227,7 +2824,7 @@ CloseBtn.MouseButton1Click:Connect(
 	AppearanceTitle.BackgroundTransparency = 1
 	AppearanceTitle.Size = UDim2.new(0, 342, 0, 24)
 	AppearanceTitle.Font = Enum.Font.GothamSemibold
-	AppearanceTitle.Text = "Внешний вид"
+	AppearanceTitle.Text = "Appearance"
 	AppearanceTitle.TextColor3 = Color3.fromRGB(255, 255, 255)
 	AppearanceTitle.TextSize = 17
 	AppearanceTitle.TextXAlignment = Enum.TextXAlignment.Left
@@ -2238,7 +2835,7 @@ CloseBtn.MouseButton1Click:Connect(
 	AppearanceDesc.BackgroundTransparency = 1
 	AppearanceDesc.Size = UDim2.new(0, 342, 0, 30)
 	AppearanceDesc.Font = Enum.Font.Gotham
-	AppearanceDesc.Text = "Тема интерфейса. Выбор сохраняется автоматически."
+	AppearanceDesc.Text = "Interface theme. Your choice is saved automatically."
 	AppearanceDesc.TextColor3 = Color3.fromRGB(127, 131, 137)
 	AppearanceDesc.TextSize = 13
 	AppearanceDesc.TextWrapped = true
@@ -2357,28 +2954,286 @@ CloseBtn.MouseButton1Click:Connect(
 		end)
 	end
 
+	--// Вкладка «Язык»: выбор из списка, справа название переводится на текущий язык.
+	local LANGUAGE_PANEL_TEXTS = {
+		en = {
+			title = "Choose a language",
+			desc = "Choose the language you want Discord to display in.",
+		},
+		ru = {
+			title = "Выберите язык",
+			desc = "Выберите язык, на котором будет отображаться Discord.",
+		},
+	}
+
+	local LanguagePanel = Instance.new("Frame")
+	local LanguagePanelCorner = Instance.new("UICorner")
+	local LanguageTitle = Instance.new("TextLabel")
+	local LanguageDesc = Instance.new("TextLabel")
+	local LanguageSelect = Instance.new("TextButton")
+	local LanguageSelectCorner = Instance.new("UICorner")
+	local LanguageSelectInner = Instance.new("Frame")
+	local LanguageSelectInnerCorner = Instance.new("UICorner")
+	local LanguageSelectNative = Instance.new("TextLabel")
+	local LanguageSelectTranslated = Instance.new("TextLabel")
+	local LanguageSelectArrow = Instance.new("ImageLabel")
+	local LanguageOptions = Instance.new("Frame")
+	local LanguageOptionsLayout = Instance.new("UIListLayout")
+
+	LanguagePanel.Name = "LanguagePanel"
+	LanguagePanel:SetAttribute("SpleIII_NoLang", true)
+	LanguagePanel.Parent = SettingsHolder
+	LanguagePanel.BackgroundColor3 = Color3.fromRGB(47, 49, 54)
+	LanguagePanel.BorderSizePixel = 0
+	LanguagePanel.Position = UDim2.new(0.365638763, 0, 0.130666673, 0)
+	LanguagePanel.Size = UDim2.new(0, 362, 0, 315)
+	LanguagePanel.Visible = false
+
+	LanguagePanelCorner.CornerRadius = UDim.new(0, 10)
+	LanguagePanelCorner.Parent = LanguagePanel
+
+	LanguageTitle.Name = "LanguageTitle"
+	LanguageTitle.Parent = LanguagePanel
+	LanguageTitle.BackgroundTransparency = 1
+	LanguageTitle.Position = UDim2.new(0, 10, 0, 8)
+	LanguageTitle.Size = UDim2.new(0, 342, 0, 24)
+	LanguageTitle.Font = Enum.Font.GothamSemibold
+	LanguageTitle.Text = "Choose a language"
+	LanguageTitle.TextColor3 = Color3.fromRGB(255, 255, 255)
+	LanguageTitle.TextSize = 17
+	LanguageTitle.TextXAlignment = Enum.TextXAlignment.Left
+
+	LanguageDesc.Name = "LanguageDesc"
+	LanguageDesc.Parent = LanguagePanel
+	LanguageDesc.BackgroundTransparency = 1
+	LanguageDesc.Position = UDim2.new(0, 10, 0, 34)
+	LanguageDesc.Size = UDim2.new(0, 342, 0, 20)
+	LanguageDesc.Font = Enum.Font.Gotham
+	LanguageDesc.Text = "Choose the language you want Discord to display in."
+	LanguageDesc.TextColor3 = Color3.fromRGB(127, 131, 137)
+	LanguageDesc.TextSize = 13
+	LanguageDesc.TextWrapped = true
+	LanguageDesc.TextXAlignment = Enum.TextXAlignment.Left
+
+	LanguageSelect.Name = "LanguageSelect"
+	LanguageSelect.Parent = LanguagePanel
+	LanguageSelect.BackgroundColor3 = Color3.fromRGB(37, 40, 43)
+	LanguageSelect.BorderSizePixel = 0
+	LanguageSelect.Position = UDim2.new(0, 10, 0, 62)
+	LanguageSelect.Size = UDim2.new(0, 342, 0, 40)
+	LanguageSelect.AutoButtonColor = false
+	LanguageSelect.Text = ""
+
+	LanguageSelectCorner.CornerRadius = UDim.new(0, 8)
+	LanguageSelectCorner.Parent = LanguageSelect
+
+	LanguageSelectInner.Name = "LanguageSelectInner"
+	LanguageSelectInner.Parent = LanguageSelect
+	LanguageSelectInner.Active = false
+	LanguageSelectInner.BackgroundColor3 = Color3.fromRGB(31, 33, 36)
+	LanguageSelectInner.BorderSizePixel = 0
+	LanguageSelectInner.Position = UDim2.new(0, 1, 0, 1)
+	LanguageSelectInner.Size = UDim2.new(1, -2, 1, -2)
+
+	LanguageSelectInnerCorner.CornerRadius = UDim.new(0, 7)
+	LanguageSelectInnerCorner.Parent = LanguageSelectInner
+
+	local languageSelectFlag = buildLanguageFlag(LanguageSelect, "LanguageFlag", UDim2.new(0, 12, 0, 14))
+
+	LanguageSelectNative.Name = "LanguageSelectNative"
+	LanguageSelectNative.Parent = LanguageSelect
+	LanguageSelectNative.BackgroundTransparency = 1
+	LanguageSelectNative.Position = UDim2.new(0, 38, 0, 0)
+	LanguageSelectNative.Size = UDim2.new(0, 170, 1, 0)
+	LanguageSelectNative.Font = Enum.Font.Gotham
+	LanguageSelectNative.Text = "English, US"
+	LanguageSelectNative.TextColor3 = Color3.fromRGB(255, 255, 255)
+	LanguageSelectNative.TextSize = 14
+	LanguageSelectNative.TextXAlignment = Enum.TextXAlignment.Left
+	LanguageSelectNative.ZIndex = 4
+
+	LanguageSelectTranslated.Name = "LanguageSelectTranslated"
+	LanguageSelectTranslated.Parent = LanguageSelect
+	LanguageSelectTranslated.BackgroundTransparency = 1
+	LanguageSelectTranslated.Position = UDim2.new(1, -158, 0, 0)
+	LanguageSelectTranslated.Size = UDim2.new(0, 122, 1, 0)
+	LanguageSelectTranslated.Font = Enum.Font.Gotham
+	LanguageSelectTranslated.Text = "English, US"
+	LanguageSelectTranslated.TextColor3 = Color3.fromRGB(212, 212, 212)
+	LanguageSelectTranslated.TextSize = 13
+	LanguageSelectTranslated.TextXAlignment = Enum.TextXAlignment.Right
+	LanguageSelectTranslated.ZIndex = 4
+
+	LanguageSelectArrow.Name = "LanguageSelectArrow"
+	LanguageSelectArrow.Parent = LanguageSelect
+	LanguageSelectArrow.AnchorPoint = Vector2.new(0.5, 0.5)
+	LanguageSelectArrow.BackgroundTransparency = 1
+	LanguageSelectArrow.Position = UDim2.new(1, -24, 0.5, 0)
+	LanguageSelectArrow.Size = UDim2.new(0, 16, 0, 16)
+	LanguageSelectArrow.Image = "http://www.roblox.com/asset/?id=6034818372"
+	LanguageSelectArrow.ImageColor3 = Color3.fromRGB(184, 186, 189)
+	LanguageSelectArrow.ZIndex = 4
+
+	LanguageOptions.Name = "LanguageOptions"
+	LanguageOptions.Parent = LanguagePanel
+	LanguageOptions.BackgroundTransparency = 1
+	LanguageOptions.Position = UDim2.new(0, 10, 0, 108)
+	LanguageOptions.Size = UDim2.new(0, 342, 0, 74)
+	LanguageOptions.Visible = false
+	LanguageOptions.ClipsDescendants = false
+
+	LanguageOptionsLayout.Parent = LanguageOptions
+	LanguageOptionsLayout.FillDirection = Enum.FillDirection.Vertical
+	LanguageOptionsLayout.SortOrder = Enum.SortOrder.LayoutOrder
+	LanguageOptionsLayout.Padding = UDim.new(0, 2)
+
+	local languageRows = {}
+	local updateLanguagePanel
+
+	for index, lang in ipairs(LANGUAGES) do
+		local row = Instance.new("TextButton")
+		row.Name = "Language_" .. lang.id
+		row.Parent = LanguageOptions
+		row.LayoutOrder = index
+		row.BackgroundColor3 = Color3.fromRGB(57, 60, 67)
+		row.BackgroundTransparency = 1
+		row.BorderSizePixel = 0
+		row.Size = UDim2.new(0, 342, 0, 36)
+		row.AutoButtonColor = false
+		row.Text = ""
+
+		local rowCorner = Instance.new("UICorner")
+		rowCorner.CornerRadius = UDim.new(0, 8)
+		rowCorner.Parent = row
+
+		local flag = buildLanguageFlag(row, "Flag", UDim2.new(0, 10, 0, 12))
+		flag.US.Visible = lang.id == "en"
+		flag.RU.Visible = lang.id == "ru"
+
+		local native = Instance.new("TextLabel")
+		native.Name = "NativeName"
+		native.Parent = row
+		native.BackgroundTransparency = 1
+		native.Position = UDim2.new(0, 36, 0, 0)
+		native.Size = UDim2.new(0, 180, 0, 36)
+		native.Font = Enum.Font.Gotham
+		native.Text = lang.native
+		native.TextColor3 = Color3.fromRGB(212, 212, 212)
+		native.TextSize = 14
+		native.TextXAlignment = Enum.TextXAlignment.Left
+		native.ZIndex = 4
+
+		local translated = Instance.new("TextLabel")
+		translated.Name = "TranslatedName"
+		translated.Parent = row
+		translated.BackgroundTransparency = 1
+		translated.Position = UDim2.new(1, -152, 0, 0)
+		translated.Size = UDim2.new(0, 140, 0, 36)
+		translated.Font = Enum.Font.Gotham
+		translated.Text = lang.native
+		translated.TextColor3 = Color3.fromRGB(127, 131, 137)
+		translated.TextSize = 13
+		translated.TextXAlignment = Enum.TextXAlignment.Right
+		translated.ZIndex = 4
+
+		local info = {
+			lang = lang,
+			row = row,
+			native = native,
+			translated = translated,
+			hovered = false,
+		}
+		languageRows[#languageRows + 1] = info
+
+		row.MouseEnter:Connect(function()
+			info.hovered = true
+			if updateLanguagePanel then updateLanguagePanel() end
+		end)
+		row.MouseLeave:Connect(function()
+			info.hovered = false
+			if updateLanguagePanel then updateLanguagePanel() end
+		end)
+		row.MouseButton1Click:Connect(function()
+			pcall(function()
+				DiscordLib:SetLanguage(lang.id)
+			end)
+			LanguageOptions.Visible = false
+		end)
+	end
+
+	updateLanguagePanel = function()
+		local texts = LANGUAGE_PANEL_TEXTS[LanguageState.id] or LANGUAGE_PANEL_TEXTS.en
+		LanguageTitle.Text = texts.title
+		LanguageDesc.Text = texts.desc
+
+		local selected = getLanguage(LanguageState.id) or LANGUAGES[1]
+		LanguageSelectNative.Text = selected.native
+		LanguageSelectTranslated.Text = selected.names[LanguageState.id] or selected.native
+		languageSelectFlag.US.Visible = selected.id == "en"
+		languageSelectFlag.RU.Visible = selected.id == "ru"
+
+		for _, info in ipairs(languageRows) do
+			local isSelected = info.lang.id == LanguageState.id
+			info.translated.Text = info.lang.names[LanguageState.id] or info.lang.native
+			if isSelected or info.hovered then
+				info.row.BackgroundTransparency = 0
+				if isSelected then
+					setThemedColor(info.row, "BackgroundColor3", Color3.fromRGB(57, 60, 67))
+				else
+					setThemedColor(info.row, "BackgroundColor3", Color3.fromRGB(54, 57, 63))
+				end
+				setThemedColor(info.native, "TextColor3", Color3.fromRGB(255, 255, 255))
+			else
+				info.row.BackgroundTransparency = 1
+				setThemedColor(info.native, "TextColor3", Color3.fromRGB(212, 212, 212))
+			end
+		end
+	end
+
+	LanguageSelect.MouseButton1Click:Connect(function()
+		LanguageOptions.Visible = not LanguageOptions.Visible
+		if LanguageOptions.Visible and updateLanguagePanel then
+			updateLanguagePanel()
+		end
+	end)
+
+	languageUiRefresh = updateLanguagePanel
+	updateLanguagePanel()
+
 	local activeSettingsSection = "account"
 	local function applySettingsSection()
+		local showAccount = activeSettingsSection == "account"
 		local showAppearance = activeSettingsSection == "appearance"
-		UserPanel.Visible = not showAppearance
+		local showLanguage = activeSettingsSection == "language"
+		UserPanel.Visible = showAccount
 		AppearancePanel.Visible = showAppearance
+		LanguagePanel.Visible = showLanguage
+		if not showLanguage then
+			LanguageOptions.Visible = false
+		end
 		if showAppearance then
 			AppearancePanel.BackgroundTransparency = 0
+		elseif showLanguage then
+			LanguagePanel.BackgroundTransparency = 0
 		else
 			UserPanel.BackgroundTransparency = 0
 		end
-		CurrentSettingOpen.Text = showAppearance and "ВНЕШНИЙ ВИД" or "MY ACCOUNT"
-		if showAppearance then
-			setThemedColor(MyAccountBtn, "BackgroundColor3", Color3.fromRGB(47, 49, 54))
-			setThemedColor(MyAccountBtnTitle, "TextColor3", Color3.fromRGB(150, 153, 158))
-			setThemedColor(AppearanceBtn, "BackgroundColor3", Color3.fromRGB(57, 60, 67))
-			setThemedColor(AppearanceBtnTitle, "TextColor3", Color3.fromRGB(255, 255, 255))
-		else
-			setThemedColor(MyAccountBtn, "BackgroundColor3", Color3.fromRGB(57, 60, 67))
-			setThemedColor(MyAccountBtnTitle, "TextColor3", Color3.fromRGB(255, 255, 255))
-			setThemedColor(AppearanceBtn, "BackgroundColor3", Color3.fromRGB(47, 49, 54))
-			setThemedColor(AppearanceBtnTitle, "TextColor3", Color3.fromRGB(150, 153, 158))
+		CurrentSettingOpen.Text = showAppearance and "APPEARANCE" or (showLanguage and "LANGUAGE" or "MY ACCOUNT")
+
+		local function styleSidebar(button, title, iconParts, active)
+			if active then
+				setThemedColor(button, "BackgroundColor3", Color3.fromRGB(57, 60, 67))
+				setThemedColor(title, "TextColor3", Color3.fromRGB(255, 255, 255))
+			else
+				setThemedColor(button, "BackgroundColor3", Color3.fromRGB(47, 49, 54))
+				setThemedColor(title, "TextColor3", Color3.fromRGB(150, 153, 158))
+			end
+			setSidebarIconActive(iconParts, active)
 		end
+
+		styleSidebar(MyAccountBtn, MyAccountBtnTitle, accountIconParts, showAccount)
+		styleSidebar(AppearanceBtn, AppearanceBtnTitle, appearanceIconParts, showAppearance)
+		styleSidebar(LanguageBtn, LanguageBtnTitle, languageIconParts, showLanguage)
 	end
 
 	MyAccountBtn.MouseButton1Click:Connect(function()
@@ -2387,6 +3242,10 @@ CloseBtn.MouseButton1Click:Connect(
 	end)
 	AppearanceBtn.MouseButton1Click:Connect(function()
 		activeSettingsSection = "appearance"
+		applySettingsSection()
+	end)
+	LanguageBtn.MouseButton1Click:Connect(function()
+		activeSettingsSection = "language"
 		applySettingsSection()
 	end)
 	updateThemeButtons()
@@ -2833,6 +3692,7 @@ CloseBtn.MouseButton1Click:Connect(
         -- Первая буква ника в кружке
         local AvatarText = Instance.new("TextLabel")
         AvatarText.Parent = AvatarCircle
+        AvatarText:SetAttribute("SpleIII_NoLang", true)
         AvatarText.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
         AvatarText.BackgroundTransparency = 1
         AvatarText.Size = UDim2.new(1, 0, 1, 0)
@@ -2844,6 +3704,7 @@ CloseBtn.MouseButton1Click:Connect(
         -- Ник пользователя (сверху) - белый и жирный
         local TitleLabel = Instance.new("TextLabel")
         TitleLabel.Parent = Notification
+        TitleLabel:SetAttribute("SpleIII_NoLang", true)
         TitleLabel.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
         TitleLabel.BackgroundTransparency = 1
         TitleLabel.Position = UDim2.new(0.17, 0, 0.05, 0)
@@ -2966,7 +3827,7 @@ CloseBtn.MouseButton1Click:Connect(
 			serverTooltipLabel = label
 		end
 
-		local titleText = tostring(title or "")
+		local titleText = translateText(tostring(title or ""))
 		local textSize = TextService:GetTextSize(
 			titleText,
 			14,
@@ -2991,6 +3852,7 @@ CloseBtn.MouseButton1Click:Connect(
 
 	local ServerHold = {}
 	function ServerHold:Server(text, img)
+		local displayText = translateText(text)
 		local fc = false
 		local currentchanneltoggled = ""
 		local Server = Instance.new("TextButton")
@@ -3253,9 +4115,9 @@ CloseBtn.MouseButton1Click:Connect(
 		if img == "" then
 			-- Берём первый UTF-8 символ целиком: string.sub(text, 1, 1) режет кириллицу
 			-- по байтам и выдаёт битый символ (ромб с вопросом).
-			local firstChar = string.match(text, "^[%z\1-\127\194-\244][\128-\191]*") or ""
+			local firstChar = string.match(displayText, "^[%z\1-\127\194-\244][\128-\191]*") or ""
 			if firstChar == "" then
-				firstChar = string.sub(text, 1, 1)
+				firstChar = string.sub(displayText, 1, 1)
 			end
 			Server.Text = firstChar
 			
