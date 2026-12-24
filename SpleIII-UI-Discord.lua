@@ -2097,6 +2097,19 @@ CloseBtn.MouseButton1Click:Connect(
 			ChannelHolderLayout.Parent = ChannelHolder
 			ChannelHolderLayout.SortOrder = Enum.SortOrder.LayoutOrder
 			ChannelHolderLayout.Padding = UDim.new(0, 6)
+
+			--// Группы (панельки) внутри канала: элементы модуля складываются в отдельную
+			-- карточку цвета панели категорий.
+			local TargetHolder = ChannelHolder
+			local panelFrames = {}
+			local function refreshChannelCanvas()
+				local function apply()
+					if not ChannelHolder or not ChannelHolder.Parent then return end
+					ChannelHolder.CanvasSize = UDim2.new(0, 0, 0, ChannelHolderLayout.AbsoluteContentSize.Y)
+				end
+				apply()
+				task.defer(apply)
+			end
 			
 			ChannelBtn.MouseEnter:Connect(function()
 				if currentchanneltoggled ~= ChannelBtn.Name then
@@ -2146,7 +2159,7 @@ CloseBtn.MouseButton1Click:Connect(
 				local ButtonCorner = Instance.new("UICorner")
 
 				Button.Name = "Button"
-				Button.Parent = ChannelHolder
+				Button.Parent = TargetHolder
 				Button.BackgroundColor3 = Color3.fromRGB(114, 137, 228)
 				Button.Size = UDim2.new(0, 401, 0, 30)
 				Button.AutoButtonColor = false
@@ -2184,7 +2197,7 @@ CloseBtn.MouseButton1Click:Connect(
 						{BackgroundColor3 = Color3.fromRGB(114, 137, 228)}
 					):Play()
 				end)
-				ChannelHolder.CanvasSize = UDim2.new(0,0,0,ChannelHolderLayout.AbsoluteContentSize.Y)
+				refreshChannelCanvas()
 			end
 			function ChannelContent:Toggle(text,default,callback)
 				local toggled = default and true or false
@@ -2197,7 +2210,7 @@ CloseBtn.MouseButton1Click:Connect(
 				local Icon = Instance.new("ImageLabel")
 
 				Toggle.Name = "Toggle"
-				Toggle.Parent = ChannelHolder
+				Toggle.Parent = TargetHolder
 				Toggle.BackgroundColor3 = Color3.fromRGB(54, 57, 63)
 				Toggle.BorderSizePixel = 0
 				Toggle.Position = UDim2.new(0.261979163, 0, 0.190789461, 0)
@@ -2325,7 +2338,7 @@ CloseBtn.MouseButton1Click:Connect(
 					end
 				end
 				
-				ChannelHolder.CanvasSize = UDim2.new(0,0,0,ChannelHolderLayout.AbsoluteContentSize.Y)
+				refreshChannelCanvas()
 			end
 			
 			function ChannelContent:Slider(text, min, max, start, callback)
@@ -2347,7 +2360,7 @@ CloseBtn.MouseButton1Click:Connect(
 
 
 				Slider.Name = "Slider"
-				Slider.Parent = ChannelHolder
+				Slider.Parent = TargetHolder
 				Slider.BackgroundColor3 = Color3.fromRGB(54, 57, 63)
 				Slider.BorderSizePixel = 0
 				Slider.Position = UDim2.new(0, 0, 0.216560602, 0)
@@ -2506,7 +2519,7 @@ CloseBtn.MouseButton1Click:Connect(
 					pcall(callback, tochange)
 				end
 				
-				ChannelHolder.CanvasSize = UDim2.new(0,0,0,ChannelHolderLayout.AbsoluteContentSize.Y)
+				refreshChannelCanvas()
 				return SliderFunc
 			end
 			function ChannelContent:Seperator()
@@ -2514,7 +2527,7 @@ CloseBtn.MouseButton1Click:Connect(
 				local Seperator2 = Instance.new("Frame")
 
 				Seperator1.Name = "Seperator1"
-				Seperator1.Parent = ChannelHolder
+				Seperator1.Parent = TargetHolder
 				Seperator1.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
 				Seperator1.BackgroundTransparency = 1.000
 				Seperator1.Position = UDim2.new(0, 0, 0.350318581, 0)
@@ -2526,7 +2539,7 @@ CloseBtn.MouseButton1Click:Connect(
 				Seperator2.BorderSizePixel = 0
 				Seperator2.Position = UDim2.new(0, 0, 0, 4)
 				Seperator2.Size = UDim2.new(0, 401, 0, 1)
-				ChannelHolder.CanvasSize = UDim2.new(0,0,0,ChannelHolderLayout.AbsoluteContentSize.Y)
+				refreshChannelCanvas()
 			end
 			function ChannelContent:Dropdown(text, list, callback)
 				local DropFunc = {}
@@ -2544,7 +2557,7 @@ CloseBtn.MouseButton1Click:Connect(
 				local DropdownFrameBtn = Instance.new("TextButton")
 
 				Dropdown.Name = "Dropdown"
-				Dropdown.Parent = ChannelHolder
+				Dropdown.Parent = TargetHolder
 				Dropdown.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
 				Dropdown.BackgroundTransparency = 1.000
 				Dropdown.Position = UDim2.new(0.0796874985, 0, 0.445175439, 0)
@@ -2682,13 +2695,13 @@ CloseBtn.MouseButton1Click:Connect(
 						DropdownFrameMain.Visible = true
 						DropdownFrameMainOutline.Visible = true
 						Dropdown.Size = UDim2.new(0, 403, 0, 73 + DropdownFrameMainOutline.AbsoluteSize.Y)
-						ChannelHolder.CanvasSize = UDim2.new(0,0,0,ChannelHolderLayout.AbsoluteContentSize.Y)
+						refreshChannelCanvas()
 						
 					else
 						Dropdown.Size = UDim2.new(0, 403, 0, 73)
 						DropdownFrameMain.Visible = false
 						DropdownFrameMainOutline.Visible = false
-						ChannelHolder.CanvasSize = UDim2.new(0,0,0,ChannelHolderLayout.AbsoluteContentSize.Y)
+						refreshChannelCanvas()
 					end
 					DropTog = not DropTog
 				end)
@@ -2752,7 +2765,7 @@ CloseBtn.MouseButton1Click:Connect(
 						Dropdown.Size = UDim2.new(0, 403, 0, 73)
 						DropdownFrameMain.Visible = false
 						DropdownFrameMainOutline.Visible = false
-						ChannelHolder.CanvasSize = UDim2.new(0,0,0,ChannelHolderLayout.AbsoluteContentSize.Y)
+						refreshChannelCanvas()
 						DropTog = not DropTog
 					end)
 					
@@ -2763,7 +2776,7 @@ CloseBtn.MouseButton1Click:Connect(
 					DropdownFrameMainOutline.Size = UDim2.new(0, 396, 0, framesize + 10)
 				end
 				
-				ChannelHolder.CanvasSize = UDim2.new(0,0,0,ChannelHolderLayout.AbsoluteContentSize.Y)
+				refreshChannelCanvas()
 				
 				function DropFunc:Clear()
 					for i,v in next, DropItemHolder:GetChildren() do
@@ -2782,7 +2795,7 @@ CloseBtn.MouseButton1Click:Connect(
 					Dropdown.Size = UDim2.new(0, 403, 0, 73)
 					DropdownFrameMain.Visible = false
 					DropdownFrameMainOutline.Visible = false
-					ChannelHolder.CanvasSize = UDim2.new(0,0,0,ChannelHolderLayout.AbsoluteContentSize.Y)
+					refreshChannelCanvas()
 				end
 				
 				function DropFunc:Add(textadd)
@@ -2843,7 +2856,7 @@ CloseBtn.MouseButton1Click:Connect(
 						Dropdown.Size = UDim2.new(0, 403, 0, 73)
 						DropdownFrameMain.Visible = false
 						DropdownFrameMainOutline.Visible = false
-						ChannelHolder.CanvasSize = UDim2.new(0,0,0,ChannelHolderLayout.AbsoluteContentSize.Y)
+						refreshChannelCanvas()
 						DropTog = not DropTog
 					end)
 
@@ -2883,7 +2896,7 @@ CloseBtn.MouseButton1Click:Connect(
 				local PresetClrCorner = Instance.new("UICorner")
 
 				Colorpicker.Name = "Colorpicker"
-				Colorpicker.Parent = ChannelHolder
+				Colorpicker.Parent = TargetHolder
 				Colorpicker.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
 				Colorpicker.BackgroundTransparency = 1.000
 				Colorpicker.Position = UDim2.new(0.0895741582, 0, 0.474232763, 0)
@@ -3085,7 +3098,7 @@ CloseBtn.MouseButton1Click:Connect(
 					end
 				)
 				
-				ChannelHolder.CanvasSize = UDim2.new(0,0,0,ChannelHolderLayout.AbsoluteContentSize.Y)
+				refreshChannelCanvas()
 			end
 			
 			function ChannelContent:Textbox(text, placetext, disapper, callback)
@@ -3098,7 +3111,7 @@ CloseBtn.MouseButton1Click:Connect(
 				local TextBox = Instance.new("TextBox")
 
 				Textbox.Name = "Textbox"
-				Textbox.Parent = ChannelHolder
+				Textbox.Parent = TargetHolder
 				Textbox.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
 				Textbox.BackgroundTransparency = 1.000
 				Textbox.Position = UDim2.new(0.0796874985, 0, 0.445175439, 0)
@@ -3176,7 +3189,7 @@ CloseBtn.MouseButton1Click:Connect(
 					end
 				end)
 				
-				ChannelHolder.CanvasSize = UDim2.new(0,0,0,ChannelHolderLayout.AbsoluteContentSize.Y)
+				refreshChannelCanvas()
 			end
 			
 			function ChannelContent:Label(text)
@@ -3184,7 +3197,7 @@ CloseBtn.MouseButton1Click:Connect(
 				local LabelTitle = Instance.new("TextLabel")
 
 				Label.Name = "Label"
-				Label.Parent = ChannelHolder
+				Label.Parent = TargetHolder
 				Label.BackgroundColor3 = Color3.fromRGB(54, 57, 63)
 				Label.BorderSizePixel = 0
 				Label.Position = UDim2.new(0.261979163, 0, 0.190789461, 0)
@@ -3207,7 +3220,7 @@ CloseBtn.MouseButton1Click:Connect(
 				LabelTitle.TextSize = 14.000
 				LabelTitle.TextXAlignment = Enum.TextXAlignment.Left
 				
-				ChannelHolder.CanvasSize = UDim2.new(0,0,0,ChannelHolderLayout.AbsoluteContentSize.Y)
+				refreshChannelCanvas()
 			end
 			
 			function ChannelContent:Bind(text, presetbind, callback)
@@ -3217,7 +3230,7 @@ CloseBtn.MouseButton1Click:Connect(
 				local KeybindText = Instance.new("TextLabel")
 
 				Keybind.Name = "Keybind"
-				Keybind.Parent = ChannelHolder
+				Keybind.Parent = TargetHolder
 				Keybind.BackgroundColor3 = Color3.fromRGB(54, 57, 63)
 				Keybind.BorderSizePixel = 0
 				Keybind.Position = UDim2.new(0.261979163, 0, 0.190789461, 0)
@@ -3280,9 +3293,91 @@ CloseBtn.MouseButton1Click:Connect(
 						pcall(callback, input, false)
 					end
 				end)
-				ChannelHolder.CanvasSize = UDim2.new(0,0,0,ChannelHolderLayout.AbsoluteContentSize.Y)
+				refreshChannelCanvas()
 			end
 			
+			--// Создаёт отдельную панельку внутри канала и возвращает прокси с теми же
+			-- методами добавления элементов (Toggle/Bind/Slider/...). Элементы,
+			-- добавленные через панельку, лежат вместе в одном блоке.
+			function ChannelContent:Panel(title)
+				local Panel = Instance.new("Frame")
+				local PanelCorner = Instance.new("UICorner")
+				local PanelPadding = Instance.new("UIPadding")
+				local PanelLayout = Instance.new("UIListLayout")
+
+				Panel.Name = "Panel"
+				Panel.Parent = ChannelHolder
+				Panel.BackgroundColor3 = Color3.fromRGB(47, 49, 54)
+				Panel.BorderSizePixel = 0
+				Panel.Size = UDim2.new(0, 412, 0, 0)
+				Panel.AutomaticSize = Enum.AutomaticSize.Y
+				Panel.ClipsDescendants = false
+
+				PanelCorner.CornerRadius = UDim.new(0, 8)
+				PanelCorner.Parent = Panel
+
+				PanelPadding.PaddingTop = UDim.new(0, 8)
+				PanelPadding.PaddingBottom = UDim.new(0, 8)
+				PanelPadding.PaddingLeft = UDim.new(0, 4)
+				PanelPadding.PaddingRight = UDim.new(0, 4)
+				PanelPadding.Parent = Panel
+
+				PanelLayout.Name = "PanelLayout"
+				PanelLayout.Parent = Panel
+				PanelLayout.SortOrder = Enum.SortOrder.LayoutOrder
+				PanelLayout.Padding = UDim.new(0, 4)
+
+				if title and title ~= "" then
+					local PanelTitle = Instance.new("TextLabel")
+					PanelTitle.Name = "PanelTitle"
+					PanelTitle.Parent = Panel
+					PanelTitle.BackgroundTransparency = 1
+					PanelTitle.Size = UDim2.new(0, 404, 0, 22)
+					PanelTitle.Font = Enum.Font.GothamSemibold
+					PanelTitle.Text = title
+					PanelTitle.TextColor3 = Color3.fromRGB(255, 255, 255)
+					PanelTitle.TextSize = 14
+					PanelTitle.TextXAlignment = Enum.TextXAlignment.Left
+				end
+
+				local PanelContent = Instance.new("Frame")
+				local PanelContentLayout = Instance.new("UIListLayout")
+
+				PanelContent.Name = "PanelContent"
+				PanelContent.Parent = Panel
+				PanelContent.BackgroundTransparency = 1
+				PanelContent.BorderSizePixel = 0
+				PanelContent.Size = UDim2.new(0, 404, 0, 0)
+				PanelContent.AutomaticSize = Enum.AutomaticSize.Y
+				PanelContent.ClipsDescendants = false
+
+				PanelContentLayout.Name = "PanelContentLayout"
+				PanelContentLayout.Parent = PanelContent
+				PanelContentLayout.SortOrder = Enum.SortOrder.LayoutOrder
+				PanelContentLayout.Padding = UDim.new(0, 4)
+
+				panelFrames[#panelFrames + 1] = Panel
+				refreshChannelCanvas()
+
+				local Proxy = {}
+				local methods = {"Toggle", "Bind", "Button", "Slider", "Dropdown", "Colorpicker", "Textbox", "Label", "Seperator"}
+				for _, methodName in ipairs(methods) do
+					Proxy[methodName] = function(_, ...)
+						local previous = TargetHolder
+						TargetHolder = PanelContent
+						local ok, result = pcall(ChannelContent[methodName], ChannelContent, ...)
+						TargetHolder = previous
+						refreshChannelCanvas()
+						if not ok then
+							error(result, 0)
+						end
+						return result
+					end
+				end
+				Proxy._frame = Panel
+				return Proxy
+			end
+
 			return ChannelContent
 		end
 		

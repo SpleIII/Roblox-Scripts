@@ -30,6 +30,88 @@ local CUSTOM_BODY_CLEANUP_INTERVAL = 2
 local CHARACTER_PARTS_CACHE_TTL = 1
 local characterPartsCache = setmetatable({}, { __mode = "k" })
 
+--// Оружие/инструменты в руках тоже являются потомками персонажа (Tool/Model).
+-- Их части нельзя путать с головой/корнем тела (иначе аимбот целится в оружие).
+local WEAPON_NAME_HINTS = {
+    "weapon", "viewmodel", "firearm", "pistol", "rifle", "shotgun", "sniper",
+    "handgun", "revolver", "carbine", "knife", "sword", "melee",
+    "оружие", "оружи", "пистолет", "автомат", "винтовк", "ружь", "нож", "меч"
+}
+local WEAPON_EXACT_NAMES = {
+    gun = true, guns = true, tool = true, tools = true, blade = true,
+    weapon = true, weapons = true
+}
+local WEAPON_PART_HINTS = {
+    "muzzle", "barrel", "magazine", "trigger", "grip", "scope", "bolt",
+    "chamber", "receiver", "suppressor", "silencer", "slide", "hilt",
+    "blade", "crosshair", "ammo", "handle"
+}
+
+local function isWeaponContainerName(name)
+    if not name or name == "" then return false end
+    local lower = string.lower(tostring(name))
+    if WEAPON_EXACT_NAMES[lower] then return true end
+    if lower:find("gunmodel", 1, true) or lower:find("gun_", 1, true) or lower:find("_gun", 1, true) then
+        return true
+    end
+    for _, hint in ipairs(WEAPON_NAME_HINTS) do
+        if string.find(lower, hint, 1, true) then return true end
+    end
+    return false
+end
+
+local function isWeaponPartName(name)
+    if not name or name == "" then return false end
+    local lower = string.lower(tostring(name))
+    for _, hint in ipairs(WEAPON_PART_HINTS) do
+        if string.find(lower, hint, 1, true) then return true end
+    end
+    return false
+end
+
+local function hasWeaponContainerAncestor(instance, stopAt)
+    local current = instance
+    local depth = 0
+    while current and current ~= stopAt and depth < 12 do
+        if current:IsA("Tool") or current:IsA("Accoutrement") or current:IsA("Accessory") then
+            return true
+        end
+        if current ~= instance
+            and (current:IsA("Model") or current:IsA("Folder") or current:IsA("Configuration"))
+            and isWeaponContainerName(current.Name) then
+            return true
+        end
+        current = current.Parent
+        depth = depth + 1
+    end
+    return false
+end
+
+local function isWeaponOrAccessoryPart(part, character)
+    if not part then return false end
+    if hasWeaponContainerAncestor(part, character) then return true end
+    if isWeaponPartName(part.Name) then return true end
+    return false
+end
+
+local function isWeaponLikeModel(model)
+    if not model then return false end
+    if isWeaponContainerName(model.Name) then return true end
+    if hasWeaponContainerAncestor(model, workspace) then return true end
+    if model:FindFirstChildOfClass("Humanoid") then return false end
+    local scanned, weaponParts = 0, 0
+    for _, child in ipairs(model:GetChildren()) do
+        scanned = scanned + 1
+        if child:IsA("BasePart") and (isWeaponPartName(child.Name) or isWeaponContainerName(child.Name)) then
+            weaponParts = weaponParts + 1
+        elseif child:IsA("Model") and isWeaponContainerName(child.Name) then
+            weaponParts = weaponParts + 1
+        end
+        if scanned >= 12 then break end
+    end
+    return scanned > 0 and weaponParts >= 2
+end
+
 local function queryCharacterParts(character)
     local root = character:FindFirstChild("HumanoidRootPart")
         or character:FindFirstChild("Torso")
@@ -56,38 +138,40 @@ local function queryCharacterParts(character)
         for _, descendant in ipairs(character:GetDescendants()) do
             scanned = scanned + 1
             if scanned > 300 then break end
-            if not humanoid and descendant:IsA("Humanoid") then
-                humanoid = descendant
-            end
-            if descendant:IsA("BasePart") then
-                if not root then
-                    local lowerName = string.lower(descendant.Name)
-                    if string.find(lowerName, "root", 1, true)
-                        or string.find(lowerName, "hip", 1, true)
-                        or string.find(lowerName, "torso", 1, true)
-                        or string.find(lowerName, "body", 1, true) then
-                        root = descendant
-                    else
-                        local volume = descendant.Size.X * descendant.Size.Y * descendant.Size.Z
-                        if volume > bestRootVolume then
-                            bestRootVolume = volume
-                            bestRootPart = descendant
+            if not isWeaponOrAccessoryPart(descendant, character) then
+                if not humanoid and descendant:IsA("Humanoid") then
+                    humanoid = descendant
+                end
+                if descendant:IsA("BasePart") then
+                    if not root then
+                        local lowerName = string.lower(descendant.Name)
+                        if string.find(lowerName, "root", 1, true)
+                            or string.find(lowerName, "hip", 1, true)
+                            or string.find(lowerName, "torso", 1, true)
+                            or string.find(lowerName, "body", 1, true) then
+                            root = descendant
+                        else
+                            local volume = descendant.Size.X * descendant.Size.Y * descendant.Size.Z
+                            if volume > bestRootVolume then
+                                bestRootVolume = volume
+                                bestRootPart = descendant
+                            end
                         end
                     end
-                end
-                if not head then
-                    local lowerName = string.lower(descendant.Name)
-                    if string.find(lowerName, "head", 1, true) then
-                        head = descendant
-                    else
-                        local y = descendant.Position.Y
-                        if y > bestHeadY then
-                            bestHeadY = y
-                            bestHeadPart = descendant
+                    if not head then
+                        local lowerName = string.lower(descendant.Name)
+                        if string.find(lowerName, "head", 1, true) then
+                            head = descendant
+                        else
+                            local y = descendant.Position.Y
+                            if y > bestHeadY then
+                                bestHeadY = y
+                                bestHeadPart = descendant
+                            end
                         end
                     end
+                    if root and head and humanoid then break end
                 end
-                if root and head and humanoid then break end
             end
         end
         if not root then root = bestRootPart end
@@ -353,6 +437,7 @@ end
 -- Нужна для ригов без Humanoid, которые привязаны к игроку атрибутом/значением/именем.
 local function hasCustomBodyHint(model)
     if not model or not model:IsA("Model") or model:IsA("Player") then return false end
+    if isWeaponLikeModel(model) then return false end
     if getCharacterHumanoid(model) then return true end
     if getLinkedPlayer(model) then return true end
     for _, player in ipairs(customBodyPlayers:GetPlayers()) do
@@ -366,7 +451,7 @@ local function forEachCharacterModel(container, callback, depth)
     depth = depth or 1
     if depth > 6 then return end
     for _, child in ipairs(container:GetChildren()) do
-        if child:IsA("Model") and not child:IsA("Player") then
+        if child:IsA("Model") and not child:IsA("Player") and not isWeaponLikeModel(child) then
             if child:FindFirstChildOfClass("Humanoid") ~= nil then
                 callback(child)
             else
@@ -429,6 +514,7 @@ end
 local function inspectCustomBodyModel(model)
     if not model or not model.Parent then return end
     if not model:IsA("Model") or model:IsA("Player") then return end
+    if isWeaponLikeModel(model) then return end
     local localPlayer = customBodyPlayers.LocalPlayer
     if localPlayer and model == localPlayer.Character then return end
     if customBodyPlayers:GetPlayerFromCharacter(model) then return end
@@ -744,6 +830,10 @@ local function resolvePlayerCharacter(player)
     if not player then return nil end
     refreshCustomBodies(false)
     local customBody = customBodyCache[player]
+    if customBody and isWeaponLikeModel(customBody) then
+        clearCustomBodyForPlayer(player)
+        customBody = nil
+    end
     if customBody and (not customBody.Parent or not isUsableCharacter(customBody)) then
         if customBody.Parent then
             scheduleCustomBodyRetry(customBody)
@@ -755,7 +845,7 @@ local function resolvePlayerCharacter(player)
     local character = player.Character
     local usableStandard = isUsableCharacter(character)
     local usableCustom = customBody and customBody ~= character and customBody.Parent
-        and isUsableCharacter(customBody)
+        and isUsableCharacter(customBody) and not isWeaponLikeModel(customBody)
 
     if usableCustom and customBodyStrong[player] then
         -- Явная привязка (атрибут/ObjectValue/имя): в играх с кастомными моделями

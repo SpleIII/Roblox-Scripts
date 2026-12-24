@@ -11,6 +11,19 @@ local Settings = win:Server("Настройки", "")
 local Socials = win:Server("Ссылки", "")
 local Screamer = win:Server("СКРИМЕР", "")
 
+-- Панельки-группы внутри канала (если UI-библиотека их поддерживает).
+local function uiPanel(channel, title)
+    if channel and channel.Panel then
+        local ok, panel = pcall(function()
+            return channel:Panel(title)
+        end)
+        if ok and panel then
+            return panel
+        end
+    end
+    return channel
+end
+
 -- Скрытие UI регистрируем сразу, до всех остальных секций: даже если какая-то
 -- функция ниже вызовет ошибку при загрузке, бинд скрытия продолжит работать.
 local HideUiInput = game:GetService("UserInputService")
@@ -39,8 +52,9 @@ HideUiInput.InputBegan:Connect(function(input, gameProcessed)
 end)
 
 local SettingsChannel = Settings:Channel("Настройки")
+local settingsPanel = uiPanel(SettingsChannel, "Настройки")
 local hideBindOk = pcall(function()
-    SettingsChannel:Bind("Скрыть UI", Enum.KeyCode.RightShift, function(_, pressed)
+    settingsPanel:Bind("Скрыть UI", Enum.KeyCode.RightShift, function(_, pressed)
         if pressed == false then return end
         toggleMainUI()
     end)
@@ -49,7 +63,7 @@ if hideBindOk then
     hideUiBoundByUI = true
 end
 
-SettingsChannel:Button("Перезайти", function()
+settingsPanel:Button("Перезайти", function()
     local sound = Instance.new("Sound", game.Workspace)
     sound.Volume = 1
     sound.SoundId = "rbxassetid://123821894082707"
@@ -150,11 +164,13 @@ local simpleOk, simpleErr = pcall(function()
         syncToggle("Флай", flyEnabled)
     end
 
-    Section:Toggle("Флай", false, function(state)
+    local flyPanel = uiPanel(Section, "Флай")
+
+    flyPanel:Toggle("Флай", false, function(state)
         setFlyEnabled(state)
     end)
 
-    Section:Bind("Клавиша флая", Enum.KeyCode.B, function(_, pressed)
+    flyPanel:Bind("Клавиша флая", Enum.KeyCode.B, function(_, pressed)
         if pressed then
             setFlyEnabled(not flyEnabled)
         end
@@ -220,11 +236,13 @@ local simpleOk, simpleErr = pcall(function()
         syncToggle("Ноклип", noclipEnabled)
     end
 
-    Section:Toggle("Ноклип", false, function(state)
+    local noclipPanel = uiPanel(Section, "Ноклип")
+
+    noclipPanel:Toggle("Ноклип", false, function(state)
         setNoclipEnabled(state)
     end)
 
-    Section:Bind("Клавиша ноклипа", Enum.KeyCode.N, function(_, pressed)
+    noclipPanel:Bind("Клавиша ноклипа", Enum.KeyCode.N, function(_, pressed)
         if pressed then
             setNoclipEnabled(not noclipEnabled)
         end
@@ -370,11 +388,13 @@ local simpleOk, simpleErr = pcall(function()
         syncToggle("Свободная камера", freecamEnabled)
     end
 
-    Section:Toggle("Свободная камера", false, function(state)
+    local freecamPanel = uiPanel(Section, "Свободная камера")
+
+    freecamPanel:Toggle("Свободная камера", false, function(state)
         setFreecamEnabled(state)
     end)
 
-    Section:Bind("Клавиша свободной камеры", Enum.KeyCode.P, function(_, pressed)
+    freecamPanel:Bind("Клавиша свободной камеры", Enum.KeyCode.P, function(_, pressed)
         if pressed then
             setFreecamEnabled(not freecamEnabled)
         end
@@ -384,27 +404,29 @@ if not simpleOk then
     warn("[SpleIII] Simple functions init error: " .. tostring(simpleErr))
 end
 
-Section:Slider("Скорость бега", 0, 250, 16, function(s)
+local characterPanel = uiPanel(Section, "Параметры персонажа")
+
+characterPanel:Slider("Скорость бега", 0, 250, 16, function(s)
     game.Players.LocalPlayer.Character.Humanoid.WalkSpeed = s
 end)
 
-Section:Button("Сбросить скорость", function()
+characterPanel:Button("Сбросить скорость", function()
     game.Players.LocalPlayer.Character.Humanoid.WalkSpeed = 16
 end)
 
-Section:Slider("Сила прыжка", 0, 500, 50, function(j)
+characterPanel:Slider("Сила прыжка", 0, 500, 50, function(j)
     game.Players.LocalPlayer.Character.Humanoid.JumpPower = j
 end)
 
-Section:Button("Сбросить прыжок", function()
+characterPanel:Button("Сбросить прыжок", function()
     game.Players.LocalPlayer.Character.Humanoid.JumpPower = 50
 end)
 
-Section:Slider("Гравитация", 0, 1000, 300, function(g)
+characterPanel:Slider("Гравитация", 0, 1000, 300, function(g)
     game.Workspace.Gravity = g
 end)
 
-Section:Button("Сбросить гравитацию", function()
+characterPanel:Button("Сбросить гравитацию", function()
     game.Workspace.Gravity = 300
 end)
 
@@ -439,6 +461,88 @@ local CUSTOM_BODY_CLEANUP_INTERVAL = 2
 local CHARACTER_PARTS_CACHE_TTL = 1
 local characterPartsCache = setmetatable({}, { __mode = "k" })
 
+--// Оружие/инструменты в руках тоже являются потомками персонажа (Tool/Model).
+-- Их части нельзя путать с головой/корнем тела (иначе аимбот целится в оружие).
+local WEAPON_NAME_HINTS = {
+    "weapon", "viewmodel", "firearm", "pistol", "rifle", "shotgun", "sniper",
+    "handgun", "revolver", "carbine", "knife", "sword", "melee",
+    "оружие", "оружи", "пистолет", "автомат", "винтовк", "ружь", "нож", "меч"
+}
+local WEAPON_EXACT_NAMES = {
+    gun = true, guns = true, tool = true, tools = true, blade = true,
+    weapon = true, weapons = true
+}
+local WEAPON_PART_HINTS = {
+    "muzzle", "barrel", "magazine", "trigger", "grip", "scope", "bolt",
+    "chamber", "receiver", "suppressor", "silencer", "slide", "hilt",
+    "blade", "crosshair", "ammo", "handle"
+}
+
+local function isWeaponContainerName(name)
+    if not name or name == "" then return false end
+    local lower = string.lower(tostring(name))
+    if WEAPON_EXACT_NAMES[lower] then return true end
+    if lower:find("gunmodel", 1, true) or lower:find("gun_", 1, true) or lower:find("_gun", 1, true) then
+        return true
+    end
+    for _, hint in ipairs(WEAPON_NAME_HINTS) do
+        if string.find(lower, hint, 1, true) then return true end
+    end
+    return false
+end
+
+local function isWeaponPartName(name)
+    if not name or name == "" then return false end
+    local lower = string.lower(tostring(name))
+    for _, hint in ipairs(WEAPON_PART_HINTS) do
+        if string.find(lower, hint, 1, true) then return true end
+    end
+    return false
+end
+
+local function hasWeaponContainerAncestor(instance, stopAt)
+    local current = instance
+    local depth = 0
+    while current and current ~= stopAt and depth < 12 do
+        if current:IsA("Tool") or current:IsA("Accoutrement") or current:IsA("Accessory") then
+            return true
+        end
+        if current ~= instance
+            and (current:IsA("Model") or current:IsA("Folder") or current:IsA("Configuration"))
+            and isWeaponContainerName(current.Name) then
+            return true
+        end
+        current = current.Parent
+        depth = depth + 1
+    end
+    return false
+end
+
+local function isWeaponOrAccessoryPart(part, character)
+    if not part then return false end
+    if hasWeaponContainerAncestor(part, character) then return true end
+    if isWeaponPartName(part.Name) then return true end
+    return false
+end
+
+local function isWeaponLikeModel(model)
+    if not model then return false end
+    if isWeaponContainerName(model.Name) then return true end
+    if hasWeaponContainerAncestor(model, workspace) then return true end
+    if model:FindFirstChildOfClass("Humanoid") then return false end
+    local scanned, weaponParts = 0, 0
+    for _, child in ipairs(model:GetChildren()) do
+        scanned = scanned + 1
+        if child:IsA("BasePart") and (isWeaponPartName(child.Name) or isWeaponContainerName(child.Name)) then
+            weaponParts = weaponParts + 1
+        elseif child:IsA("Model") and isWeaponContainerName(child.Name) then
+            weaponParts = weaponParts + 1
+        end
+        if scanned >= 12 then break end
+    end
+    return scanned > 0 and weaponParts >= 2
+end
+
 local function queryCharacterParts(character)
     local root = character:FindFirstChild("HumanoidRootPart")
         or character:FindFirstChild("Torso")
@@ -465,38 +569,40 @@ local function queryCharacterParts(character)
         for _, descendant in ipairs(character:GetDescendants()) do
             scanned = scanned + 1
             if scanned > 300 then break end
-            if not humanoid and descendant:IsA("Humanoid") then
-                humanoid = descendant
-            end
-            if descendant:IsA("BasePart") then
-                if not root then
-                    local lowerName = string.lower(descendant.Name)
-                    if string.find(lowerName, "root", 1, true)
-                        or string.find(lowerName, "hip", 1, true)
-                        or string.find(lowerName, "torso", 1, true)
-                        or string.find(lowerName, "body", 1, true) then
-                        root = descendant
-                    else
-                        local volume = descendant.Size.X * descendant.Size.Y * descendant.Size.Z
-                        if volume > bestRootVolume then
-                            bestRootVolume = volume
-                            bestRootPart = descendant
+            if not isWeaponOrAccessoryPart(descendant, character) then
+                if not humanoid and descendant:IsA("Humanoid") then
+                    humanoid = descendant
+                end
+                if descendant:IsA("BasePart") then
+                    if not root then
+                        local lowerName = string.lower(descendant.Name)
+                        if string.find(lowerName, "root", 1, true)
+                            or string.find(lowerName, "hip", 1, true)
+                            or string.find(lowerName, "torso", 1, true)
+                            or string.find(lowerName, "body", 1, true) then
+                            root = descendant
+                        else
+                            local volume = descendant.Size.X * descendant.Size.Y * descendant.Size.Z
+                            if volume > bestRootVolume then
+                                bestRootVolume = volume
+                                bestRootPart = descendant
+                            end
                         end
                     end
-                end
-                if not head then
-                    local lowerName = string.lower(descendant.Name)
-                    if string.find(lowerName, "head", 1, true) then
-                        head = descendant
-                    else
-                        local y = descendant.Position.Y
-                        if y > bestHeadY then
-                            bestHeadY = y
-                            bestHeadPart = descendant
+                    if not head then
+                        local lowerName = string.lower(descendant.Name)
+                        if string.find(lowerName, "head", 1, true) then
+                            head = descendant
+                        else
+                            local y = descendant.Position.Y
+                            if y > bestHeadY then
+                                bestHeadY = y
+                                bestHeadPart = descendant
+                            end
                         end
                     end
+                    if root and head and humanoid then break end
                 end
-                if root and head and humanoid then break end
             end
         end
         if not root then root = bestRootPart end
@@ -762,6 +868,7 @@ end
 -- Нужна для ригов без Humanoid, которые привязаны к игроку атрибутом/значением/именем.
 local function hasCustomBodyHint(model)
     if not model or not model:IsA("Model") or model:IsA("Player") then return false end
+    if isWeaponLikeModel(model) then return false end
     if getCharacterHumanoid(model) then return true end
     if getLinkedPlayer(model) then return true end
     for _, player in ipairs(customBodyPlayers:GetPlayers()) do
@@ -775,7 +882,7 @@ local function forEachCharacterModel(container, callback, depth)
     depth = depth or 1
     if depth > 6 then return end
     for _, child in ipairs(container:GetChildren()) do
-        if child:IsA("Model") and not child:IsA("Player") then
+        if child:IsA("Model") and not child:IsA("Player") and not isWeaponLikeModel(child) then
             if child:FindFirstChildOfClass("Humanoid") ~= nil then
                 callback(child)
             else
@@ -838,6 +945,7 @@ end
 local function inspectCustomBodyModel(model)
     if not model or not model.Parent then return end
     if not model:IsA("Model") or model:IsA("Player") then return end
+    if isWeaponLikeModel(model) then return end
     local localPlayer = customBodyPlayers.LocalPlayer
     if localPlayer and model == localPlayer.Character then return end
     if customBodyPlayers:GetPlayerFromCharacter(model) then return end
@@ -1153,6 +1261,10 @@ local function resolvePlayerCharacter(player)
     if not player then return nil end
     refreshCustomBodies(false)
     local customBody = customBodyCache[player]
+    if customBody and isWeaponLikeModel(customBody) then
+        clearCustomBodyForPlayer(player)
+        customBody = nil
+    end
     if customBody and (not customBody.Parent or not isUsableCharacter(customBody)) then
         if customBody.Parent then
             scheduleCustomBodyRetry(customBody)
@@ -1164,7 +1276,7 @@ local function resolvePlayerCharacter(player)
     local character = player.Character
     local usableStandard = isUsableCharacter(character)
     local usableCustom = customBody and customBody ~= character and customBody.Parent
-        and isUsableCharacter(customBody)
+        and isUsableCharacter(customBody) and not isWeaponLikeModel(customBody)
 
     if usableCustom and customBodyStrong[player] then
         -- Явная привязка (атрибут/ObjectValue/имя): в играх с кастомными моделями
@@ -2483,7 +2595,9 @@ local function initializeESP()
     return wallhackESP
 end
 
-WallHackChannel:Toggle("ВаллХак", false, function(state)
+local wallhackPanel = uiPanel(WallHackChannel, "WallHack")
+
+wallhackPanel:Toggle("ВаллХак", false, function(state)
     if state then
         local esp = initializeESP()
         esp.Enabled = true
@@ -2496,106 +2610,110 @@ WallHackChannel:Toggle("ВаллХак", false, function(state)
     end
 end)
 
-WallHackChannel:Toggle("Бокс", false, function(state)
+wallhackPanel:Toggle("Бокс", false, function(state)
     local esp = initializeESP()
     esp.ShowBox = state
 end)
 
-WallHackChannel:Toggle("Никнейм", false, function(state)
+wallhackPanel:Toggle("Никнейм", false, function(state)
     local esp = initializeESP()
     esp.ShowName = state
 end)
 
-WallHackChannel:Toggle("Здоровье", false, function(state)
+wallhackPanel:Toggle("Здоровье", false, function(state)
     local esp = initializeESP()
     esp.ShowHealth = state
 end)
 
-WallHackChannel:Toggle("Трасер", false, function(state)
+wallhackPanel:Toggle("Трасер", false, function(state)
     local esp = initializeESP()
     esp.ShowTracer = state
 end)
 
-WallHackChannel:Toggle("Дистанция", false, function(state)
+wallhackPanel:Toggle("Дистанция", false, function(state)
     local esp = initializeESP()
     esp.ShowDistance = state
 end)
 
-WallHackChannel:Toggle("Игнорировать ботов", false, function(state)
+wallhackPanel:Toggle("Игнорировать ботов", false, function(state)
     local esp = initializeESP()
     esp.IgnoreBots = state
 end)
 
-WallHackChannel:Toggle("Проверка команды", false, function(state)
+wallhackPanel:Toggle("Проверка команды", false, function(state)
     local esp = initializeESP()
     esp.Teamcheck = state
 end)
 
-WallHackChannel:Toggle("Проверка стен", false, function(state)
+wallhackPanel:Toggle("Проверка стен", false, function(state)
     local esp = initializeESP()
     esp.WallCheck = state
 end)
 
-WallHackChannel:Toggle("Скелет", false, function(state)
+wallhackPanel:Toggle("Скелет", false, function(state)
     local esp = initializeESP()
     esp.ShowSkeletons = state
 end)
 
-WallHackChannel:Toggle("Обход №2: ESP объектами", false, function(state)
+wallhackPanel:Toggle("Обход №2: ESP объектами", false, function(state)
     local esp = initializeESP()
     esp.InstanceESP = state
 end)
 
 -- Чамсы: отдельный раздел, работает независимо от «ВаллХак».
 local ChamsChannel = Cheats:Channel("Чамсы")
+local chamsPanel = uiPanel(ChamsChannel, "Чамсы")
 
-ChamsChannel:Toggle("Чамсы", false, function(state)
+chamsPanel:Toggle("Чамсы", false, function(state)
     local esp = initializeESP()
     esp.Chams = state
 end)
 
-ChamsChannel:Toggle("Видимые", true, function(state)
+chamsPanel:Toggle("Видимые", true, function(state)
     local esp = initializeESP()
     esp.ChamsVisible = state
 end)
 
-ChamsChannel:Colorpicker("Цвет видимых", Color3.fromRGB(255, 0, 0), function(color)
+chamsPanel:Colorpicker("Цвет видимых", Color3.fromRGB(255, 0, 0), function(color)
     local esp = initializeESP()
     esp.ChamsVisibleColor = color
 end)
 
-ChamsChannel:Toggle("Невидимые", false, function(state)
+chamsPanel:Toggle("Невидимые", false, function(state)
     local esp = initializeESP()
     esp.ChamsHidden = state
 end)
 
-ChamsChannel:Colorpicker("Цвет невидимых", Color3.fromRGB(0, 170, 255), function(color)
+chamsPanel:Colorpicker("Цвет невидимых", Color3.fromRGB(0, 170, 255), function(color)
     local esp = initializeESP()
     esp.ChamsHiddenColor = color
 end)
 
-ChamsChannel:Slider("Прозрачность чамсов", 0, 100, 50, function(value)
+chamsPanel:Slider("Прозрачность чамсов", 0, 100, 50, function(value)
     local esp = initializeESP()
     esp.ChamsTransparency = value / 100
 end)
 
-ChamsChannel:Toggle("Проверка стен", false, function(state)
+chamsPanel:Toggle("Проверка стен", false, function(state)
     local esp = initializeESP()
     esp.ChamsWallCheck = state
 end)
 
-ChamsChannel:Toggle("Проверка команды", false, function(state)
+chamsPanel:Toggle("Проверка команды", false, function(state)
     local esp = initializeESP()
     esp.ChamsTeamCheck = state
 end)
 
-ChamsChannel:Toggle("Игнорировать ботов", false, function(state)
+chamsPanel:Toggle("Игнорировать ботов", false, function(state)
     local esp = initializeESP()
     esp.ChamsIgnoreBots = state
 end)
 
 -- AimBot
 local AimBotChannel = Cheats:Channel("AimBot")
+local aimbotMainPanel = uiPanel(AimBotChannel, "AimBot")
+local aimbotChecksPanel = uiPanel(AimBotChannel, "Проверки")
+local aimbotSettingsPanel = uiPanel(AimBotChannel, "Настройки наведения")
 
 local aimbotEnabled = false
 local aimbotActive = false
@@ -2743,8 +2861,27 @@ local aimbotBotList = {}
 local aimbotBotListDirty = true
 local aimbotBotInfo = {}
 
+local function isHeldByPlayerCharacter(model)
+    if not model then return false end
+    for _, pl in ipairs(aimbotPlayers:GetPlayers()) do
+        local char = pl.Character
+        if char and (model == char or model:IsDescendantOf(char)) then
+            return true
+        end
+    end
+    local ancestor = model.Parent
+    local depth = 0
+    while ancestor and ancestor ~= workspace and depth < 8 do
+        if isCustomPlayerBody(ancestor) then return true end
+        ancestor = ancestor.Parent
+        depth = depth + 1
+    end
+    return false
+end
+
 local function isBotCharacterModel(model)
     if not model or not model:IsA("Model") then return false end
+    if isWeaponLikeModel(model) or isHeldByPlayerCharacter(model) then return false end
     local localPlayer = aimbotPlayers.LocalPlayer
     if model == localPlayer.Character or model == resolvePlayerCharacter(localPlayer) then return false end
     if aimbotPlayers:GetPlayerFromCharacter(model) then return false end
@@ -2843,6 +2980,7 @@ local function isValidTarget(target)
         if aimbotTeamCheck and isPlayerSameTeam(target, aimbotPlayers.LocalPlayer) then return false end
     elseif target:IsA("Model") then
         if not target.Parent then return false end
+        if isWeaponLikeModel(target) or isHeldByPlayerCharacter(target) then return false end
         if aimbotPlayers:GetPlayerFromCharacter(target) then return false end
         if ignoreBots and not isCustomPlayerBody(target) then return false end
     else
@@ -2931,6 +3069,7 @@ local function getClosest(cframe)
 
     local function consider(target, character, cachedHead, cachedHumanoid, cachedRoot)
         if not character then return end
+        if isWeaponLikeModel(character) then return end
         local head = cachedHead or getCharacterHead(character)
         local humanoid = cachedHumanoid or getCharacterHumanoid(character)
         local root = cachedRoot or getCharacterRoot(character)
@@ -3804,7 +3943,7 @@ local function restartAimbotForModeChange()
     syncAimbotState()
 end
 
-AimBotChannel:Toggle("АимБот", false, function(state)
+aimbotMainPanel:Toggle("АимБот", false, function(state)
     aimbotEnabled = state and true or false
     if aimbotEnabled then
         aimbotBindActive = true
@@ -3816,7 +3955,7 @@ AimBotChannel:Toggle("АимБот", false, function(state)
     syncAimbotState()
 end)
 
-AimBotChannel:Toggle("Silent Aim", false, function(state)
+aimbotMainPanel:Toggle("Silent Aim", false, function(state)
     silentAimEnabled = state
     silentAimTarget = nil
     if state then
@@ -3842,14 +3981,14 @@ AimBotChannel:Toggle("Silent Aim", false, function(state)
     end
 end)
 
-AimBotChannel:Toggle("Игнорировать ботов", false, function(state)
+aimbotChecksPanel:Toggle("Игнорировать ботов", false, function(state)
     ignoreBots = state
     if state and currentTarget and currentTarget:IsA("Model") then
         clearTarget()
     end
 end)
 
-AimBotChannel:Toggle("Проверка стен", false, function(state)
+aimbotChecksPanel:Toggle("Проверка стен", false, function(state)
     aimbotWallCheck = state
     if not state then return end
     local character = getTargetCharacter(currentTarget)
@@ -3858,7 +3997,7 @@ AimBotChannel:Toggle("Проверка стен", false, function(state)
     end
 end)
 
-AimBotChannel:Toggle("Сохранять цель", false, function(state)
+aimbotMainPanel:Toggle("Сохранять цель", false, function(state)
     aimbotKeepTarget = state and true or false
     -- При включении фиксируем текущую цель, при выключении возвращаем автопереключение.
     if not aimbotKeepTarget then
@@ -3866,7 +4005,7 @@ AimBotChannel:Toggle("Сохранять цель", false, function(state)
     end
 end)
 
-AimBotChannel:Dropdown("Режим аимбота (Toggle/Hold)", {"Toggle", "Hold"}, function(selected)
+aimbotMainPanel:Dropdown("Режим аимбота (Toggle/Hold)", {"Toggle", "Hold"}, function(selected)
     aimbotMode = selected == "Hold" and "Hold" or "Toggle"
     aimbotHeld = false
     aimbotBindActive = true
@@ -3874,7 +4013,7 @@ AimBotChannel:Dropdown("Режим аимбота (Toggle/Hold)", {"Toggle", "Ho
     DiscordLib:Notification("Читы", "Режим аимбота: " .. tostring(selected), "Ок")
 end)
 
-AimBotChannel:Bind("Клавиша аимбота", Enum.KeyCode.H, function(input, pressed)
+aimbotMainPanel:Bind("Клавиша аимбота", Enum.KeyCode.H, function(input, pressed)
     pressed = pressed and true or false
     if not aimbotEnabled then
         -- Бинд не работает, пока аимбот не включён тумблером «АимБот».
@@ -3898,7 +4037,7 @@ AimBotChannel:Bind("Клавиша аимбота", Enum.KeyCode.H, function(inp
     pcall(DiscordLib.Notification, DiscordLib, "Читы", "АимБот: " .. (aimbotBindActive and "Активен" or "На паузе"), "Ок")
 end)
 
-AimBotChannel:Toggle("Проверка команды", false, function(state)
+aimbotChecksPanel:Toggle("Проверка команды", false, function(state)
     aimbotTeamCheck = state
     if state and currentTarget and currentTarget:IsA("Player")
         and isPlayerSameTeam(currentTarget, aimbotPlayers.LocalPlayer) then
@@ -3906,19 +4045,19 @@ AimBotChannel:Toggle("Проверка команды", false, function(state)
     end
 end)
 
-AimBotChannel:Slider("FOV", 0, 360, 120, function(fovrange)
+aimbotSettingsPanel:Slider("FOV", 0, 360, 120, function(fovrange)
     fov = fovrange
 end)
 
-AimBotChannel:Slider("Сглаживание (0 — резко, 100 — плавно)", 0, 100, 70, function(value)
+aimbotSettingsPanel:Slider("Сглаживание (0 — резко, 100 — плавно)", 0, 100, 70, function(value)
     aimbotSmoothing = math.clamp(1 - (value / 100), 0.05, 1)
 end)
 
-AimBotChannel:Slider("Макс. дистанция (0 = без лимита)", 0, 2000, 0, function(maxDistance)
+aimbotSettingsPanel:Slider("Макс. дистанция (0 = без лимита)", 0, 2000, 0, function(maxDistance)
     aimbotMaxDistance = maxDistance
 end)
 
-AimBotChannel:Dropdown("Приоритет цели", {"FOV", "Дистанция", "Здоровье"}, function(selected)
+aimbotSettingsPanel:Dropdown("Приоритет цели", {"FOV", "Дистанция", "Здоровье"}, function(selected)
     if selected == "Дистанция" then
         aimbotPriority = "distance"
     elseif selected == "Здоровье" then
@@ -3929,7 +4068,7 @@ AimBotChannel:Dropdown("Приоритет цели", {"FOV", "Дистанци�
     DiscordLib:Notification("Читы", "Приоритет: " .. tostring(selected), "Ок")
 end)
 
-AimBotChannel:Dropdown("Режим наведения", {"Авто", "Мышь (камера)", "Курсор", "CFrame (bodycam)", "Оружие (bodycam)"}, function(selected)
+aimbotSettingsPanel:Dropdown("Режим наведения", {"Авто", "Мышь (камера)", "Курсор", "CFrame (bodycam)", "Оружие (bodycam)"}, function(selected)
     local modes = {
         ["Авто"] = "auto",
         ["Мышь (камера)"] = "camera",
@@ -3982,6 +4121,7 @@ local triggerBotOk, triggerBotErr = pcall(function()
         local seen = {}
         local function add(part)
             if part and part:IsA("BasePart") and not seen[part] then
+                if isWeaponOrAccessoryPart(part, character) then return end
                 seen[part] = true
                 parts[#parts + 1] = part
             end
@@ -4073,6 +4213,7 @@ local triggerBotOk, triggerBotErr = pcall(function()
             if found or not character or checked[character] then return end
             checked[character] = true
             if not character.Parent or not character:IsA("Model") then return end
+            if isWeaponLikeModel(character) then return end
             if not isUsableCharacter(character) then return end
             local humanoid = getCharacterHumanoid(character)
             if humanoid and humanoid.Health <= 0 then return end
@@ -4180,8 +4321,9 @@ local triggerBotOk, triggerBotErr = pcall(function()
     end
 
     local TriggerBotChannel = Cheats:Channel("TriggerBot")
+    local triggerPanel = uiPanel(TriggerBotChannel, "TriggerBot")
 
-    TriggerBotChannel:Toggle("Включить", false, function(state)
+    triggerPanel:Toggle("Включить", false, function(state)
         triggerEnabled = state
         if state then
             triggerActive = triggerMode == "Toggle"
@@ -4193,14 +4335,14 @@ local triggerBotOk, triggerBotErr = pcall(function()
         end
     end)
 
-    TriggerBotChannel:Dropdown("Режим (Toggle/Hold)", {"Toggle", "Hold"}, function(selected)
+    triggerPanel:Dropdown("Режим (Toggle/Hold)", {"Toggle", "Hold"}, function(selected)
         triggerMode = selected == "Hold" and "Hold" or "Toggle"
         triggerActive = triggerMode == "Toggle" and triggerEnabled
         triggerNextShotAt = 0
         releaseTriggerMouse()
     end)
 
-    TriggerBotChannel:Bind("Клавиша триггера", Enum.KeyCode.C, function(_, pressed)
+    triggerPanel:Bind("Клавиша триггера", Enum.KeyCode.C, function(_, pressed)
         pressed = pressed and true or false
         if not triggerEnabled then
             -- Бинд не работает, пока триггер не включён тумблером «Включить».
@@ -4229,27 +4371,27 @@ local triggerBotOk, triggerBotErr = pcall(function()
         end
     end)
 
-    TriggerBotChannel:Toggle("Проверка команды", false, function(state)
+    triggerPanel:Toggle("Проверка команды", false, function(state)
         triggerTeamCheck = state
     end)
 
-    TriggerBotChannel:Toggle("Проверка стен", false, function(state)
+    triggerPanel:Toggle("Проверка стен", false, function(state)
         triggerWallCheck = state
     end)
 
-    TriggerBotChannel:Toggle("Стрелять по ботам/NPC", false, function(state)
+    triggerPanel:Toggle("Стрелять по ботам/NPC", false, function(state)
         triggerIncludeBots = state
     end)
 
-    TriggerBotChannel:Slider("Радиус захвата (px)", 1, 200, 12, function(value)
+    triggerPanel:Slider("Радиус захвата (px)", 1, 200, 12, function(value)
         triggerFov = value
     end)
 
-    TriggerBotChannel:Slider("Макс. дистанция (0 = без лимита)", 0, 2000, 0, function(value)
+    triggerPanel:Slider("Макс. дистанция (0 = без лимита)", 0, 2000, 0, function(value)
         triggerMaxDistance = value
     end)
 
-    TriggerBotChannel:Slider("Задержка между выстрелами (мс)", 0, 1000, 80, function(value)
+    triggerPanel:Slider("Задержка между выстрелами (мс)", 0, 1000, 80, function(value)
         triggerDelay = value / 1000
     end)
 end)
@@ -4261,6 +4403,7 @@ end
 local UserInputService = game:GetService("UserInputService")
 local clickerOk, clickerErr = pcall(function()
     local ClickerChannel = Clicker:Channel("Кликер")
+    local clickerPanel = uiPanel(ClickerChannel, "Кликер")
 
     local autoClickerEnabled = false
     local autoClicking = false
@@ -4281,19 +4424,19 @@ local clickerOk, clickerErr = pcall(function()
         end
     end)
 
-    ClickerChannel:Toggle("Авто-кликер", false, function(state)
+    clickerPanel:Toggle("Авто-кликер", false, function(state)
         autoClickerEnabled = state
         autoClicking = state
     end)
 
-    ClickerChannel:Textbox("Скорость (сек)", "0.1", true, function(txt)
+    clickerPanel:Textbox("Скорость (сек)", "0.1", true, function(txt)
         local speed = tonumber(txt)
         if speed and speed > 0 then
             clickSpeed = speed
         end
     end)
 
-    ClickerChannel:Bind("Клавиша кликера", Enum.KeyCode.F, function(input, pressed)
+    clickerPanel:Bind("Клавиша кликера", Enum.KeyCode.F, function(input, pressed)
         if pressed == false then return end
         if not autoClickerEnabled then return end
         autoClicking = not autoClicking
@@ -4306,6 +4449,7 @@ end
 -- Мир
 local worldOk, worldErr = pcall(function()
     local WorldChannel = World:Channel("Мир")
+    local worldPanel = uiPanel(WorldChannel, "Мир")
 
     local lighting = game:GetService("Lighting")
     local originalClockTime = lighting.ClockTime
@@ -4329,7 +4473,7 @@ local worldOk, worldErr = pcall(function()
         end)
     end
 
-    WorldChannel:Toggle("Изменить время", false, function(state)
+    worldPanel:Toggle("Изменить время", false, function(state)
         timeEnabled = state
         if state then
             startTimeLoop()
@@ -4339,11 +4483,11 @@ local worldOk, worldErr = pcall(function()
         end
     end)
 
-    WorldChannel:Slider("Время суток", 0, 24, 12, function(hour)
+    worldPanel:Slider("Время суток", 0, 24, 12, function(hour)
         customTime = hour
     end)
 
-    WorldChannel:Button("Сбросить время", function()
+    worldPanel:Button("Сбросить время", function()
         timeEnabled = false
         stopTimeLoop()
         lighting.ClockTime = originalClockTime
@@ -4356,6 +4500,7 @@ end
 -- Прочее
 local miscOk, miscErr = pcall(function()
     local MiscChannel = Misc:Channel("Зум")
+    local zoomPanel = uiPanel(MiscChannel, "Зум")
 
     local zoomEnabled = false
     local camera = workspace.CurrentCamera
@@ -4376,7 +4521,7 @@ local miscOk, miscErr = pcall(function()
         end
     end)
 
-    MiscChannel:Toggle("Включить зум", false, function(state)
+    zoomPanel:Toggle("Включить зум", false, function(state)
         zoomEnabled = state
         if not state then
             camera.FieldOfView = 70
@@ -4384,6 +4529,7 @@ local miscOk, miscErr = pcall(function()
     end)
 
     local TeleportChannel = Misc:Channel("Телепорт к игрокам")
+    local teleportPanel = uiPanel(TeleportChannel, "Телепорт к игрокам")
 
     local players = {}
     for i, v in pairs(game:GetService("Players"):GetChildren()) do
@@ -4392,11 +4538,11 @@ local miscOk, miscErr = pcall(function()
 
     local selectedPlayer = nil
 
-    local playerDropdown = TeleportChannel:Dropdown("Выбрать игрока", players, function(selected)
+    local playerDropdown = teleportPanel:Dropdown("Выбрать игрока", players, function(selected)
         selectedPlayer = selected
     end)
 
-    TeleportChannel:Button("Обновить список", function()
+    teleportPanel:Button("Обновить список", function()
         players = {}
         for i, v in pairs(game:GetService("Players"):GetChildren()) do
             table.insert(players, v.DisplayName)
@@ -4407,7 +4553,7 @@ local miscOk, miscErr = pcall(function()
         end
     end)
 
-    TeleportChannel:Button("Телепорт к игроку", function()
+    teleportPanel:Button("Телепорт к игроку", function()
         if selectedPlayer and game.Players[selectedPlayer] and game.Players[selectedPlayer].Character then
             game.Players.LocalPlayer.Character.HumanoidRootPart.CFrame = game.Players[selectedPlayer].Character.HumanoidRootPart.CFrame
         end
@@ -4420,16 +4566,17 @@ end
 -- Ссылки
 local socialsOk, socialsErr = pcall(function()
     local SocialsChannel = Socials:Channel("Ссылки")
+    local socialsPanel = uiPanel(SocialsChannel, "Ссылки")
 
-    SocialsChannel:Button("Дискорд Сервер", function()
+    socialsPanel:Button("Дискорд Сервер", function()
         setclipboard("https://dsc.gg/cosmods")
     end)
 
-    SocialsChannel:Button("Дискорд Студия", function()
+    socialsPanel:Button("Дискорд Студия", function()
         setclipboard("https://dsc.gg/cosmostd")
     end)
 
-    SocialsChannel:Button("Телеграм", function()
+    socialsPanel:Button("Телеграм", function()
         setclipboard("https://t.me/cosmowrd")
     end)
 end)
@@ -4440,8 +4587,9 @@ end
 -- Скример
 local screamerOk, screamerErr = pcall(function()
     local ScreamerChannel = Screamer:Channel("НЕ НАЖИМАЙ")
+    local screamerPanel = uiPanel(ScreamerChannel, "НЕ НАЖИМАЙ")
 
-    ScreamerChannel:Button("НЕ НАЖИМАЙ", function()
+    screamerPanel:Button("НЕ НАЖИМАЙ", function()
         local ui = game.CoreGui:FindFirstChild("SpleIII")
         if ui then
             ui.Enabled = false
