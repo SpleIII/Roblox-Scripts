@@ -411,6 +411,7 @@ Discord.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
 	local themeRecords = setmetatable({}, {__mode = "k"})
 	local themeHooked = setmetatable({}, {__mode = "k"})
 	local themeRoots = setmetatable({}, {__mode = "k"})
+	local themeTweenLocks = setmetatable({}, {__mode = "k"})
 	local applyingTheme = false
 	local THEME_COLOR_PROPS = {
 		"BackgroundColor3",
@@ -507,6 +508,8 @@ Discord.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
 				pcall(function()
 					instance:GetPropertyChangedSignal(prop):Connect(function()
 						if applyingTheme or isThemeExempt(instance) then return end
+						local locks = themeTweenLocks[instance]
+						if locks and locks[prop] and os.clock() < locks[prop] then return end
 						local ok2, newValue = pcall(function() return instance[prop] end)
 						if not ok2 or typeof(newValue) ~= "Color3" then return end
 						local rec = themeRecords[instance]
@@ -628,6 +631,65 @@ Discord.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
 		DiscordConfig[key] = value
 		saveConfig()
 		return true
+	end
+
+	local function classicThemeKey(color)
+		if typeof(color) ~= "Color3" then return nil end
+		local key = colorKey(color)
+		local map = ThemeMaps[ThemeState.id]
+		if map and map[key] then
+			return key
+		end
+		return nil
+	end
+
+	local function rememberThemeRole(instance, prop, classicColor)
+		local key = classicThemeKey(classicColor)
+		if not key or not instance or not prop then return nil end
+		local rec = themeRecords[instance]
+		if not rec then
+			rec = {}
+			themeRecords[instance] = rec
+		end
+		rec[prop] = key
+		return key
+	end
+
+	local function themedColor(classicColor, prop, instance)
+		if typeof(classicColor) ~= "Color3" then return classicColor end
+		local key = colorKey(classicColor)
+		local map = ThemeMaps[ThemeState.id]
+		if not map or not map[key] then return classicColor end
+		local target = resolveThemeColor(instance, prop or "BackgroundColor3", key)
+		return target or map[key]
+	end
+
+	local function setThemedColor(instance, prop, classicColor)
+		if not instance or not prop then return end
+		local key = rememberThemeRole(instance, prop, classicColor)
+		if not key then
+			pcall(function() instance[prop] = classicColor end)
+			return
+		end
+		local target = themedColor(classicColor, prop, instance)
+		applyingTheme = true
+		pcall(function() instance[prop] = target end)
+		applyingTheme = false
+	end
+
+	local function themedTweenColor(instance, prop, classicColor)
+		rememberThemeRole(instance, prop, classicColor)
+		if instance and prop then
+			local locks = themeTweenLocks[instance]
+			if not locks then
+				locks = {}
+				themeTweenLocks[instance] = locks
+			end
+			-- Пока идёт цветовой твин, промежуточные кадры не должны
+			-- перезаписывать роль цвета в теме.
+			locks[prop] = os.clock() + 0.6
+		end
+		return themedColor(classicColor, prop, instance)
 	end
 
 	registerThemeRoot(Discord)
@@ -840,25 +902,25 @@ CloseBtn.MouseButton1Click:Connect(
 
 	CloseBtn.MouseEnter:Connect(
 		function()
-			CloseBtn.BackgroundColor3 = Color3.fromRGB(240, 71, 71)
+			setThemedColor(CloseBtn, "BackgroundColor3", Color3.fromRGB(240, 71, 71))
 		end
 	)
 
 	CloseBtn.MouseLeave:Connect(
 		function()
-			CloseBtn.BackgroundColor3 = Color3.fromRGB(32, 34, 37)
+			setThemedColor(CloseBtn, "BackgroundColor3", Color3.fromRGB(32, 34, 37))
 		end
 	)
 
 	MinimizeBtn.MouseEnter:Connect(
 		function()
-			MinimizeBtn.BackgroundColor3 = Color3.fromRGB(40, 43, 46)
+			setThemedColor(MinimizeBtn, "BackgroundColor3", Color3.fromRGB(40, 43, 46))
 		end
 	)
 
 	MinimizeBtn.MouseLeave:Connect(
 		function()
-			MinimizeBtn.BackgroundColor3 = Color3.fromRGB(32, 34, 37)
+			setThemedColor(MinimizeBtn, "BackgroundColor3", Color3.fromRGB(32, 34, 37))
 		end
 	)
 
@@ -1032,11 +1094,11 @@ CloseBtn.MouseButton1Click:Connect(
 	end)
 	
 	CloseSettingsBtn.MouseEnter:Connect(function()
-		CloseSettingsBtnCircle.BackgroundColor3 = Color3.fromRGB(72,76,82)
+		setThemedColor(CloseSettingsBtnCircle, "BackgroundColor3", Color3.fromRGB(72,76,82))
 	end)
 
 	CloseSettingsBtn.MouseLeave:Connect(function()
-		CloseSettingsBtnCircle.BackgroundColor3 = Color3.fromRGB(54, 57, 63)
+		setThemedColor(CloseSettingsBtnCircle, "BackgroundColor3", Color3.fromRGB(54, 57, 63))
 	end)
 	
 	UserInputService.InputBegan:Connect(
@@ -1154,7 +1216,7 @@ CloseBtn.MouseButton1Click:Connect(
 		TweenService:Create(
 			EditBtn,
 			TweenInfo.new(.2, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
-			{BackgroundColor3 = Color3.fromRGB(104,114,127)}
+			{BackgroundColor3 = themedTweenColor(EditBtn, "BackgroundColor3", Color3.fromRGB(104,114,127))}
 		):Play()
 	end)
 	
@@ -1162,7 +1224,7 @@ CloseBtn.MouseButton1Click:Connect(
 		TweenService:Create(
 			EditBtn,
 			TweenInfo.new(.2, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
-			{BackgroundColor3 = Color3.fromRGB(116, 127, 141)}
+			{BackgroundColor3 = themedTweenColor(EditBtn, "BackgroundColor3", Color3.fromRGB(116, 127, 141))}
 		):Play()
 	end)
 
@@ -1398,7 +1460,7 @@ CloseBtn.MouseButton1Click:Connect(
 			TweenService:Create(
 				ChangeBtn,
 				TweenInfo.new(.2, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
-				{BackgroundColor3 = Color3.fromRGB(103,123,196)}
+				{BackgroundColor3 = themedTweenColor(ChangeBtn, "BackgroundColor3", Color3.fromRGB(103,123,196))}
 			):Play()
 		end)
 
@@ -1406,7 +1468,7 @@ CloseBtn.MouseButton1Click:Connect(
 			TweenService:Create(
 				ChangeBtn,
 				TweenInfo.new(.2, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
-				{BackgroundColor3 = Color3.fromRGB(114, 137, 228)}
+				{BackgroundColor3 = themedTweenColor(ChangeBtn, "BackgroundColor3", Color3.fromRGB(114, 137, 228))}
 			):Play()
 		end)
 
@@ -1544,7 +1606,7 @@ CloseBtn.MouseButton1Click:Connect(
 			TweenService:Create(
 				Close2Icon,
 				TweenInfo.new(.3, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
-				{ImageColor3 = Color3.fromRGB(210,210,210)}
+				{ImageColor3 = themedTweenColor(Close2Icon, "ImageColor3", Color3.fromRGB(210,210,210))}
 			):Play()
 		end)
 
@@ -1552,7 +1614,7 @@ CloseBtn.MouseButton1Click:Connect(
 			TweenService:Create(
 				Close2Icon,
 				TweenInfo.new(.3, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
-				{ImageColor3 = Color3.fromRGB(119, 122, 127)}
+				{ImageColor3 = themedTweenColor(Close2Icon, "ImageColor3", Color3.fromRGB(119, 122, 127))}
 			):Play()
 		end)
 
@@ -1561,7 +1623,7 @@ CloseBtn.MouseButton1Click:Connect(
 			TweenService:Create(
 				TextBoxFrame,
 				TweenInfo.new(.3, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
-				{BackgroundColor3 = Color3.fromRGB(114, 137, 228)}
+				{BackgroundColor3 = themedTweenColor(TextBoxFrame, "BackgroundColor3", Color3.fromRGB(114, 137, 228))}
 			):Play()
 		end)
 
@@ -1569,7 +1631,7 @@ CloseBtn.MouseButton1Click:Connect(
 			TweenService:Create(
 				TextBoxFrame,
 				TweenInfo.new(.3, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
-				{BackgroundColor3 = Color3.fromRGB(37, 40, 43)}
+				{BackgroundColor3 = themedTweenColor(TextBoxFrame, "BackgroundColor3", Color3.fromRGB(37, 40, 43))}
 			):Play()
 		end)
 
@@ -1762,13 +1824,13 @@ CloseBtn.MouseButton1Click:Connect(
 			if info then
 				local selected = ThemeState.id == theme.id
 				if selected then
-					info.button.BackgroundColor3 = Color3.fromRGB(114, 137, 228)
+					setThemedColor(info.button, "BackgroundColor3", Color3.fromRGB(114, 137, 228))
 				elseif info.hovered then
-					info.button.BackgroundColor3 = Color3.fromRGB(57, 60, 67)
+					setThemedColor(info.button, "BackgroundColor3", Color3.fromRGB(57, 60, 67))
 				else
-					info.button.BackgroundColor3 = Color3.fromRGB(54, 57, 63)
+					setThemedColor(info.button, "BackgroundColor3", Color3.fromRGB(54, 57, 63))
 				end
-				info.label.TextColor3 = selected and Color3.fromRGB(255, 255, 255) or Color3.fromRGB(212, 212, 212)
+				if selected then setThemedColor(info.label, "TextColor3", Color3.fromRGB(255, 255, 255)) else setThemedColor(info.label, "TextColor3", Color3.fromRGB(212, 212, 212)) end
 				info.check.Visible = selected
 			end
 		end
@@ -1880,15 +1942,15 @@ CloseBtn.MouseButton1Click:Connect(
 		end
 		CurrentSettingOpen.Text = showAppearance and "ВНЕШНИЙ ВИД" or "MY ACCOUNT"
 		if showAppearance then
-			MyAccountBtn.BackgroundColor3 = Color3.fromRGB(47, 49, 54)
-			MyAccountBtnTitle.TextColor3 = Color3.fromRGB(150, 153, 158)
-			AppearanceBtn.BackgroundColor3 = Color3.fromRGB(57, 60, 67)
-			AppearanceBtnTitle.TextColor3 = Color3.fromRGB(255, 255, 255)
+			setThemedColor(MyAccountBtn, "BackgroundColor3", Color3.fromRGB(47, 49, 54))
+			setThemedColor(MyAccountBtnTitle, "TextColor3", Color3.fromRGB(150, 153, 158))
+			setThemedColor(AppearanceBtn, "BackgroundColor3", Color3.fromRGB(57, 60, 67))
+			setThemedColor(AppearanceBtnTitle, "TextColor3", Color3.fromRGB(255, 255, 255))
 		else
-			MyAccountBtn.BackgroundColor3 = Color3.fromRGB(57, 60, 67)
-			MyAccountBtnTitle.TextColor3 = Color3.fromRGB(255, 255, 255)
-			AppearanceBtn.BackgroundColor3 = Color3.fromRGB(47, 49, 54)
-			AppearanceBtnTitle.TextColor3 = Color3.fromRGB(150, 153, 158)
+			setThemedColor(MyAccountBtn, "BackgroundColor3", Color3.fromRGB(57, 60, 67))
+			setThemedColor(MyAccountBtnTitle, "TextColor3", Color3.fromRGB(255, 255, 255))
+			setThemedColor(AppearanceBtn, "BackgroundColor3", Color3.fromRGB(47, 49, 54))
+			setThemedColor(AppearanceBtnTitle, "TextColor3", Color3.fromRGB(150, 153, 158))
 		end
 	end
 
@@ -2107,7 +2169,7 @@ CloseBtn.MouseButton1Click:Connect(
 			TweenService:Create(
 				ChangeBtn,
 				TweenInfo.new(.2, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
-				{BackgroundColor3 = Color3.fromRGB(103,123,196)}
+				{BackgroundColor3 = themedTweenColor(ChangeBtn, "BackgroundColor3", Color3.fromRGB(103,123,196))}
 			):Play()
 		end)
 		
@@ -2115,7 +2177,7 @@ CloseBtn.MouseButton1Click:Connect(
 			TweenService:Create(
 				ChangeBtn,
 				TweenInfo.new(.2, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
-				{BackgroundColor3 = Color3.fromRGB(114, 137, 228)}
+				{BackgroundColor3 = themedTweenColor(ChangeBtn, "BackgroundColor3", Color3.fromRGB(114, 137, 228))}
 			):Play()
 		end)
 		
@@ -2218,7 +2280,7 @@ CloseBtn.MouseButton1Click:Connect(
 			TweenService:Create(
 				Close2Icon,
 				TweenInfo.new(.3, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
-				{ImageColor3 = Color3.fromRGB(210,210,210)}
+				{ImageColor3 = themedTweenColor(Close2Icon, "ImageColor3", Color3.fromRGB(210,210,210))}
 			):Play()
 		end)
 		
@@ -2226,7 +2288,7 @@ CloseBtn.MouseButton1Click:Connect(
 			TweenService:Create(
 				Close2Icon,
 				TweenInfo.new(.3, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
-				{ImageColor3 = Color3.fromRGB(119, 122, 127)}
+				{ImageColor3 = themedTweenColor(Close2Icon, "ImageColor3", Color3.fromRGB(119, 122, 127))}
 			):Play()
 		end)
 		
@@ -2246,7 +2308,7 @@ CloseBtn.MouseButton1Click:Connect(
 			TweenService:Create(
 				TextBoxFrame,
 				TweenInfo.new(.3, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
-				{BackgroundColor3 = Color3.fromRGB(114, 137, 228)}
+				{BackgroundColor3 = themedTweenColor(TextBoxFrame, "BackgroundColor3", Color3.fromRGB(114, 137, 228))}
 			):Play()
 		end)
 		
@@ -2254,7 +2316,7 @@ CloseBtn.MouseButton1Click:Connect(
 			TweenService:Create(
 				TextBoxFrame,
 				TweenInfo.new(.3, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
-				{BackgroundColor3 = Color3.fromRGB(37, 40, 43)}
+				{BackgroundColor3 = themedTweenColor(TextBoxFrame, "BackgroundColor3", Color3.fromRGB(37, 40, 43))}
 			):Play()
 		end)
 		
@@ -2262,7 +2324,7 @@ CloseBtn.MouseButton1Click:Connect(
 			TweenService:Create(
 				TextBoxFrame,
 				TweenInfo.new(.3, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
-				{BackgroundColor3 = Color3.fromRGB(114, 137, 228)}
+				{BackgroundColor3 = themedTweenColor(TextBoxFrame, "BackgroundColor3", Color3.fromRGB(114, 137, 228))}
 			):Play()
 		end)
 
@@ -2270,7 +2332,7 @@ CloseBtn.MouseButton1Click:Connect(
 			TweenService:Create(
 				TextBoxFrame,
 				TweenInfo.new(.3, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
-				{BackgroundColor3 = Color3.fromRGB(37, 40, 43)}
+				{BackgroundColor3 = themedTweenColor(TextBoxFrame, "BackgroundColor3", Color3.fromRGB(37, 40, 43))}
 			):Play()
 		end)
 		
@@ -2418,11 +2480,11 @@ CloseBtn.MouseButton1Click:Connect(
         CloseBtn.MouseButton1Click:Connect(CloseNotification)
 
         CloseBtn.MouseEnter:Connect(function()
-            CloseBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
+			setThemedColor(CloseBtn, "TextColor3", Color3.fromRGB(255, 255, 255))
         end)
 
         CloseBtn.MouseLeave:Connect(function()
-            CloseBtn.TextColor3 = Color3.fromRGB(150, 153, 158)
+			setThemedColor(CloseBtn, "TextColor3", Color3.fromRGB(150, 153, 158))
         end)
 
         -- Авто-закрытие через 3 секунды
@@ -2668,7 +2730,7 @@ CloseBtn.MouseButton1Click:Connect(
 					TweenService:Create(
 						Server,
 						TweenInfo.new(.2, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
-						{BackgroundColor3 = Color3.fromRGB(114, 137, 228)}
+						{BackgroundColor3 = themedTweenColor(Server, "BackgroundColor3", Color3.fromRGB(114, 137, 228))}
 					):Play()
 					TweenService:Create(
 						ServerBtnCorner,
@@ -2692,7 +2754,7 @@ CloseBtn.MouseButton1Click:Connect(
 					TweenService:Create(
 						Server,
 						TweenInfo.new(.2, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
-						{BackgroundColor3 = Color3.fromRGB(47, 49, 54)}
+						{BackgroundColor3 = themedTweenColor(Server, "BackgroundColor3", Color3.fromRGB(47, 49, 54))}
 					):Play()
 					TweenService:Create(
 						ServerBtnCorner,
@@ -2724,12 +2786,12 @@ CloseBtn.MouseButton1Click:Connect(
 						TweenService:Create(
 							v,
 							TweenInfo.new(.2, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
-							{BackgroundColor3 = Color3.fromRGB(47, 49, 54)}
+							{BackgroundColor3 = themedTweenColor(v, "BackgroundColor3", Color3.fromRGB(47, 49, 54))}
 						):Play()
 						TweenService:Create(
 							Server,
 							TweenInfo.new(.2, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
-							{BackgroundColor3 = Color3.fromRGB(114, 137, 228)}
+							{BackgroundColor3 = themedTweenColor(Server, "BackgroundColor3", Color3.fromRGB(114, 137, 228))}
 						):Play()
 						TweenService:Create(
 							v.ServerCorner,
@@ -2783,7 +2845,7 @@ CloseBtn.MouseButton1Click:Connect(
 			TweenService:Create(
 				Server,
 				TweenInfo.new(.2, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
-				{BackgroundColor3 = Color3.fromRGB(114, 137, 228)}
+				{BackgroundColor3 = themedTweenColor(Server, "BackgroundColor3", Color3.fromRGB(114, 137, 228))}
 			):Play()
 			TweenService:Create(
 				ServerBtnCorner,
@@ -2903,15 +2965,15 @@ CloseBtn.MouseButton1Click:Connect(
 			
 			ChannelBtn.MouseEnter:Connect(function()
 				if currentchanneltoggled ~= ChannelBtn.Name then
-				ChannelBtn.BackgroundColor3 = Color3.fromRGB(52,55,60)
-					ChannelBtnTitle.TextColor3 = Color3.fromRGB(220,221,222)
+				setThemedColor(ChannelBtn, "BackgroundColor3", Color3.fromRGB(52,55,60))
+				setThemedColor(ChannelBtnTitle, "TextColor3", Color3.fromRGB(220,221,222))
 				end
 			end)
 			
 			ChannelBtn.MouseLeave:Connect(function()
 				if currentchanneltoggled ~= ChannelBtn.Name then
-				ChannelBtn.BackgroundColor3 = Color3.fromRGB(47, 49, 54)
-				ChannelBtnTitle.TextColor3 = Color3.fromRGB(114, 118, 125)
+				setThemedColor(ChannelBtn, "BackgroundColor3", Color3.fromRGB(47, 49, 54))
+				setThemedColor(ChannelBtnTitle, "TextColor3", Color3.fromRGB(114, 118, 125))
 				end
 			end)
 			
@@ -2924,22 +2986,22 @@ CloseBtn.MouseButton1Click:Connect(
 				end
 				for i, v in next, ServerChannelHolder:GetChildren() do
 					if v.ClassName == "TextButton" then
-						v.BackgroundColor3 = Color3.fromRGB(47, 49, 54)
-						v.ChannelBtnTitle.TextColor3 = Color3.fromRGB(114, 118, 125)
+						setThemedColor(v, "BackgroundColor3", Color3.fromRGB(47, 49, 54))
+						setThemedColor(v.ChannelBtnTitle, "TextColor3", Color3.fromRGB(114, 118, 125))
 					end
 					ServerFrame.Visible = true
 				end
 				ChannelTitle.Text = text
-				ChannelBtn.BackgroundColor3 = Color3.fromRGB(57,60,67)
-				ChannelBtnTitle.TextColor3 = Color3.fromRGB(255,255,255)
+				setThemedColor(ChannelBtn, "BackgroundColor3", Color3.fromRGB(57,60,67))
+				setThemedColor(ChannelBtnTitle, "TextColor3", Color3.fromRGB(255,255,255))
 				currentchanneltoggled = ChannelBtn.Name
 			end)
 			
 			if fc == false then
 				fc = true
 				ChannelTitle.Text = text
-				ChannelBtn.BackgroundColor3 = Color3.fromRGB(57,60,67)
-				ChannelBtnTitle.TextColor3 = Color3.fromRGB(255,255,255)
+				setThemedColor(ChannelBtn, "BackgroundColor3", Color3.fromRGB(57,60,67))
+				setThemedColor(ChannelBtnTitle, "TextColor3", Color3.fromRGB(255,255,255))
 				currentchanneltoggled = ChannelBtn.Name
 				ChannelHolder.Visible = true
 			end
@@ -2966,7 +3028,7 @@ CloseBtn.MouseButton1Click:Connect(
 					TweenService:Create(
 						Button,
 						TweenInfo.new(.2, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
-						{BackgroundColor3 = Color3.fromRGB(103,123,196)}
+					{BackgroundColor3 = themedTweenColor(Button, "BackgroundColor3", Color3.fromRGB(103,123,196))}
 					):Play()
 				end)
 				
@@ -2984,7 +3046,7 @@ CloseBtn.MouseButton1Click:Connect(
 					TweenService:Create(
 						Button,
 						TweenInfo.new(.2, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
-						{BackgroundColor3 = Color3.fromRGB(114, 137, 228)}
+					{BackgroundColor3 = themedTweenColor(Button, "BackgroundColor3", Color3.fromRGB(114, 137, 228))}
 					):Play()
 				end)
 				refreshChannelCanvas()
@@ -3059,12 +3121,12 @@ CloseBtn.MouseButton1Click:Connect(
 						TweenService:Create(
 							Icon,
 							TweenInfo.new(.2, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
-							{ImageColor3 = Color3.fromRGB(67,181,129)}
+							{ImageColor3 = themedTweenColor(Icon, "ImageColor3", Color3.fromRGB(67,181,129))}
 						):Play()
 						TweenService:Create(
 							ToggleFrame,
 							TweenInfo.new(.2, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
-							{BackgroundColor3 = Color3.fromRGB(67,181,129)}
+							{BackgroundColor3 = themedTweenColor(ToggleFrame, "BackgroundColor3", Color3.fromRGB(67,181,129))}
 						):Play()
 						ToggleFrameCircle:TweenPosition(UDim2.new(0.655, -5, 0.133000001, 0), Enum.EasingDirection.Out, Enum.EasingStyle.Quart, .3, true)
 						TweenService:Create(
@@ -3084,12 +3146,12 @@ CloseBtn.MouseButton1Click:Connect(
 						TweenService:Create(
 							Icon,
 							TweenInfo.new(.2, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
-							{ImageColor3 = Color3.fromRGB(114, 118, 125)}
+							{ImageColor3 = themedTweenColor(Icon, "ImageColor3", Color3.fromRGB(114, 118, 125))}
 						):Play()
 						TweenService:Create(
 							ToggleFrame,
 							TweenInfo.new(.2, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
-							{BackgroundColor3 = Color3.fromRGB(114, 118, 125)}
+							{BackgroundColor3 = themedTweenColor(ToggleFrame, "BackgroundColor3", Color3.fromRGB(114, 118, 125))}
 						):Play()
 						ToggleFrameCircle:TweenPosition(UDim2.new(0.234999999, -5, 0.133000001, 0), Enum.EasingDirection.Out, Enum.EasingStyle.Quart, .3, true)
 						TweenService:Create(
@@ -3543,12 +3605,12 @@ CloseBtn.MouseButton1Click:Connect(
 					ItemText.Text = v
 					
 					Item.MouseEnter:Connect(function()
-						ItemText.TextColor3 = Color3.fromRGB(255,255,255)
+						setThemedColor(ItemText, "TextColor3", Color3.fromRGB(255,255,255))
 						Item.BackgroundTransparency = 0
 					end)
 					
 					Item.MouseLeave:Connect(function()
-						ItemText.TextColor3 = Color3.fromRGB(212, 212, 212)
+						setThemedColor(ItemText, "TextColor3", Color3.fromRGB(212, 212, 212))
 						Item.BackgroundTransparency = 1
 					end)
 					
@@ -3634,12 +3696,12 @@ CloseBtn.MouseButton1Click:Connect(
 					ItemText.Text = textadd
 
 					Item.MouseEnter:Connect(function()
-						ItemText.TextColor3 = Color3.fromRGB(255,255,255)
+						setThemedColor(ItemText, "TextColor3", Color3.fromRGB(255,255,255))
 						Item.BackgroundTransparency = 0
 					end)
 
 					Item.MouseLeave:Connect(function()
-						ItemText.TextColor3 = Color3.fromRGB(212, 212, 212)
+						setThemedColor(ItemText, "TextColor3", Color3.fromRGB(212, 212, 212))
 						Item.BackgroundTransparency = 1
 					end)
 
@@ -3970,7 +4032,7 @@ CloseBtn.MouseButton1Click:Connect(
 					TweenService:Create(
 						TextboxFrameOutline,
 						TweenInfo.new(.3, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
-						{BackgroundColor3 = Color3.fromRGB(114, 137, 228)}
+						{BackgroundColor3 = themedTweenColor(TextboxFrameOutline, "BackgroundColor3", Color3.fromRGB(114, 137, 228))}
 					):Play()
 				end)
 				
@@ -3978,7 +4040,7 @@ CloseBtn.MouseButton1Click:Connect(
 					TweenService:Create(
 						TextboxFrameOutline,
 						TweenInfo.new(.3, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
-						{BackgroundColor3 = Color3.fromRGB(37, 40, 43)}
+						{BackgroundColor3 = themedTweenColor(TextboxFrameOutline, "BackgroundColor3", Color3.fromRGB(37, 40, 43))}
 					):Play()
 					if ep then
 						if #TextBox.Text > 0 then
