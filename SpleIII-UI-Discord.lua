@@ -171,178 +171,229 @@ Discord.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
 	end
 
 	local THEME_DEFS = {
-		{ id = "dark", name = "Тёмная", colors = {} },
+		{
+			id = "dark",
+			name = "Тёмная",
+			colors = {
+				window = {49, 51, 56},
+				windowHover = {66, 69, 75},
+				userpad = {35, 37, 41},
+				inset = {30, 31, 34},
+				panel = {43, 45, 49},
+				card = {56, 58, 64},
+				inputOuter = {30, 31, 34},
+				input = {56, 58, 64},
+				inputInner = {49, 51, 56},
+				channel = {60, 63, 70},
+				channelSelected = {64, 66, 73},
+				soft = {49, 51, 56},
+				hover = {64, 66, 73},
+				sep = {62, 65, 71},
+				sliderTrack = {64, 68, 75},
+				overlay = {22, 23, 25},
+				bubble = {30, 31, 34},
+				scroll = {30, 31, 34},
+				avatarBg = {88, 101, 242},
+				edit = {88, 101, 242},
+				editHover = {71, 82, 196},
+				glow = {20, 21, 23},
+				text = {242, 243, 245},
+				textSoft = {219, 222, 225},
+				textLight = {181, 186, 191},
+				textMuted = {148, 155, 164},
+				textMuted2 = {128, 132, 142},
+				accent = {88, 101, 242},
+				accentHover = {71, 82, 196},
+				success = {35, 165, 90},
+				danger = {218, 55, 60},
+			},
+		},
 		{
 			id = "light",
 			name = "Светлая",
 			colors = {
-				window = {242, 243, 246},
-				windowHover = {226, 229, 234},
-				userpad = {230, 232, 237},
-				inset = {218, 221, 227},
-				panel = {255, 255, 255},
-				card = {233, 235, 240},
-				inputOuter = {210, 214, 221},
-				input = {232, 234, 239},
-				inputInner = {242, 243, 246},
-				channel = {224, 227, 233},
-				channelSelected = {208, 214, 226},
-				soft = {228, 231, 236},
-				hover = {200, 205, 215},
-				sep = {205, 209, 217},
-				sliderTrack = {190, 195, 205},
+				window = {255, 255, 255},
+				windowHover = {232, 234, 238},
+				userpad = {232, 234, 238},
+				inset = {242, 243, 245},
+				panel = {245, 246, 248},
+				card = {232, 234, 238},
+				inputOuter = {226, 229, 233},
+				input = {237, 239, 242},
+				inputInner = {245, 246, 248},
+				channel = {224, 227, 232},
+				channelSelected = {213, 217, 223},
+				soft = {238, 240, 243},
+				hover = {207, 212, 219},
+				sep = {222, 225, 230},
+				sliderTrack = {196, 201, 210},
 				overlay = {22, 22, 22},
 				bubble = {245, 246, 248},
-				scroll = {180, 185, 195},
-				avatarBg = {205, 210, 218},
-				edit = {100, 112, 130},
-				editHover = {82, 94, 112},
+				scroll = {200, 204, 211},
+				avatarBg = {88, 101, 242},
+				edit = {88, 101, 242},
+				editHover = {71, 82, 196},
 				glow = {15, 15, 15},
-				text = {26, 28, 32},
-				textSoft = {45, 48, 54},
-				textLight = {72, 76, 84},
-				textMuted = {100, 105, 115},
-				textMuted2 = {125, 130, 140},
-				accent = {98, 116, 226},
-				accentHover = {82, 99, 205},
-				success = {42, 158, 104},
-				danger = {225, 72, 72},
+				text = {49, 51, 56},
+				textSoft = {77, 80, 87},
+				textLight = {110, 113, 121},
+				textMuted = {128, 132, 142},
+				textMuted2 = {148, 152, 160},
+				accent = {88, 101, 242},
+				accentHover = {71, 82, 196},
+				success = {35, 165, 90},
+				danger = {218, 55, 60},
 			},
 		},
 		{
 			id = "midnight",
 			name = "Полночь",
 			colors = {
-				window = {12, 16, 30},
-				windowHover = {22, 28, 48},
-				userpad = {18, 23, 42},
-				inset = {10, 13, 26},
-				panel = {20, 26, 48},
-				card = {26, 34, 60},
-				inputOuter = {11, 15, 29},
-				input = {30, 39, 69},
-				inputInner = {35, 45, 79},
-				channel = {28, 36, 66},
-				channelSelected = {42, 55, 98},
-				soft = {24, 31, 55},
-				hover = {48, 62, 108},
-				sep = {38, 48, 82},
-				sliderTrack = {50, 64, 108},
-				scroll = {8, 11, 22},
-				avatarBg = {62, 78, 124},
-				edit = {78, 98, 148},
-				editHover = {62, 80, 126},
-				textSoft = {208, 216, 236},
-				textLight = {172, 182, 208},
-				textMuted = {118, 132, 166},
-				textMuted2 = {88, 102, 136},
-				accent = {96, 140, 255},
-				accentHover = {74, 116, 232},
-				success = {58, 178, 138},
-				danger = {238, 86, 96},
+				window = {26, 28, 39},
+				windowHover = {38, 41, 57},
+				userpad = {19, 21, 29},
+				inset = {16, 17, 24},
+				panel = {25, 28, 38},
+				card = {36, 40, 54},
+				inputOuter = {18, 20, 28},
+				input = {38, 42, 57},
+				inputInner = {30, 33, 45},
+				channel = {50, 56, 78},
+				channelSelected = {59, 65, 91},
+				soft = {30, 33, 45},
+				hover = {57, 62, 86},
+				sep = {48, 52, 68},
+				sliderTrack = {58, 64, 89},
+				overlay = {12, 13, 18},
+				bubble = {17, 19, 26},
+				scroll = {16, 17, 24},
+				avatarBg = {96, 120, 255},
+				edit = {96, 120, 255},
+				editHover = {74, 95, 214},
+				glow = {10, 11, 16},
+				text = {235, 238, 248},
+				textSoft = {204, 211, 230},
+				textLight = {164, 174, 202},
+				textMuted = {122, 132, 163},
+				textMuted2 = {92, 102, 130},
+				accent = {96, 120, 255},
+				accentHover = {74, 95, 214},
+				success = {35, 165, 90},
+				danger = {218, 55, 60},
 			},
 		},
 		{
 			id = "emerald",
 			name = "Изумрудная",
 			colors = {
-				window = {14, 22, 19},
-				windowHover = {23, 34, 29},
-				userpad = {19, 29, 25},
-				inset = {10, 17, 14},
-				panel = {21, 34, 28},
-				card = {27, 43, 36},
-				inputOuter = {12, 20, 17},
-				input = {31, 48, 40},
-				inputInner = {36, 55, 46},
-				channel = {29, 45, 38},
-				channelSelected = {43, 68, 56},
-				soft = {25, 40, 34},
-				hover = {50, 78, 64},
-				sep = {40, 62, 52},
-				sliderTrack = {52, 82, 67},
-				scroll = {8, 14, 12},
-				avatarBg = {62, 92, 79},
-				edit = {78, 112, 96},
-				editHover = {62, 92, 78},
-				textSoft = {210, 232, 220},
-				textLight = {172, 204, 188},
-				textMuted = {116, 150, 134},
-				textMuted2 = {86, 116, 102},
-				accent = {46, 170, 110},
-				accentHover = {34, 140, 90},
-				success = {72, 190, 132},
-				danger = {232, 84, 84},
+				window = {28, 37, 33},
+				windowHover = {41, 54, 48},
+				userpad = {20, 27, 24},
+				inset = {17, 22, 20},
+				panel = {27, 36, 32},
+				card = {39, 51, 46},
+				inputOuter = {18, 24, 21},
+				input = {40, 53, 47},
+				inputInner = {32, 42, 38},
+				channel = {53, 71, 63},
+				channelSelected = {63, 84, 74},
+				soft = {32, 42, 38},
+				hover = {60, 79, 70},
+				sep = {49, 63, 57},
+				sliderTrack = {63, 84, 74},
+				overlay = {12, 17, 15},
+				bubble = {17, 22, 20},
+				scroll = {17, 22, 20},
+				avatarBg = {46, 168, 108},
+				edit = {46, 168, 108},
+				editHover = {37, 135, 86},
+				glow = {10, 15, 13},
+				text = {238, 247, 241},
+				textSoft = {211, 229, 219},
+				textLight = {170, 200, 184},
+				textMuted = {124, 154, 138},
+				textMuted2 = {94, 122, 107},
+				accent = {46, 168, 108},
+				accentHover = {37, 135, 86},
+				success = {35, 165, 90},
+				danger = {218, 55, 60},
 			},
 		},
 		{
 			id = "amethyst",
 			name = "Аметист",
 			colors = {
-				window = {22, 17, 33},
-				windowHover = {32, 26, 48},
-				userpad = {27, 21, 41},
-				inset = {15, 11, 25},
-				panel = {31, 24, 48},
-				card = {39, 30, 59},
-				inputOuter = {18, 13, 28},
-				input = {43, 34, 66},
-				inputInner = {49, 39, 75},
-				channel = {39, 31, 60},
-				channelSelected = {58, 47, 90},
-				soft = {34, 26, 52},
-				hover = {72, 58, 108},
-				sep = {56, 44, 86},
-				sliderTrack = {74, 59, 110},
-				scroll = {12, 8, 20},
-				avatarBg = {88, 74, 124},
-				edit = {108, 90, 148},
-				editHover = {88, 72, 124},
-				textSoft = {226, 216, 242},
-				textLight = {190, 178, 212},
-				textMuted = {136, 122, 164},
-				textMuted2 = {102, 88, 130},
-				accent = {154, 112, 246},
-				accentHover = {130, 88, 224},
-				success = {74, 182, 140},
-				danger = {238, 84, 104},
+				window = {35, 31, 47},
+				windowHover = {51, 45, 68},
+				userpad = {26, 23, 35},
+				inset = {22, 19, 30},
+				panel = {34, 30, 46},
+				card = {48, 42, 64},
+				inputOuter = {24, 20, 33},
+				input = {49, 43, 66},
+				inputInner = {40, 35, 54},
+				channel = {68, 58, 94},
+				channelSelected = {80, 69, 111},
+				soft = {40, 35, 54},
+				hover = {76, 65, 104},
+				sep = {61, 53, 84},
+				sliderTrack = {79, 68, 109},
+				overlay = {16, 13, 22},
+				bubble = {22, 19, 30},
+				scroll = {22, 19, 30},
+				avatarBg = {142, 116, 245},
+				edit = {142, 116, 245},
+				editHover = {116, 92, 210},
+				glow = {13, 10, 18},
+				text = {242, 238, 250},
+				textSoft = {220, 212, 238},
+				textLight = {184, 172, 212},
+				textMuted = {142, 130, 168},
+				textMuted2 = {110, 99, 136},
+				accent = {142, 116, 245},
+				accentHover = {116, 92, 210},
+				success = {35, 165, 90},
+				danger = {232, 72, 96},
 			},
 		},
 		{
 			id = "crimson",
 			name = "Кровавая",
 			colors = {
-				window = {24, 15, 17},
-				windowHover = {36, 23, 27},
-				userpad = {30, 20, 23},
-				inset = {17, 10, 12},
-				panel = {34, 22, 26},
-				card = {43, 28, 33},
-				inputOuter = {20, 12, 14},
-				input = {48, 32, 38},
-				inputInner = {55, 37, 44},
-				channel = {44, 29, 34},
-				channelSelected = {66, 44, 51},
-				soft = {38, 25, 29},
-				hover = {82, 56, 63},
-				sep = {64, 43, 49},
-				sliderTrack = {84, 56, 63},
-				scroll = {13, 8, 10},
-				avatarBg = {98, 72, 79},
-				edit = {118, 88, 96},
-				editHover = {96, 70, 78},
-				textSoft = {240, 216, 220},
-				textLight = {206, 178, 184},
-				textMuted = {150, 122, 128},
-				textMuted2 = {114, 88, 94},
-				accent = {210, 68, 82},
-				accentHover = {182, 48, 62},
-				success = {68, 178, 130},
-				danger = {244, 96, 96},
+				window = {40, 30, 33},
+				windowHover = {58, 44, 48},
+				userpad = {30, 22, 25},
+				inset = {25, 18, 21},
+				panel = {39, 29, 32},
+				card = {54, 42, 46},
+				inputOuter = {27, 20, 22},
+				input = {55, 42, 46},
+				inputInner = {45, 35, 38},
+				channel = {74, 56, 61},
+				channelSelected = {89, 68, 75},
+				soft = {45, 35, 38},
+				hover = {85, 64, 70},
+				sep = {68, 51, 56},
+				sliderTrack = {88, 67, 73},
+				overlay = {18, 13, 15},
+				bubble = {25, 18, 21},
+				scroll = {25, 18, 21},
+				avatarBg = {225, 69, 84},
+				edit = {225, 69, 84},
+				editHover = {188, 53, 67},
+				glow = {15, 10, 12},
+				text = {250, 240, 242},
+				textSoft = {232, 212, 216},
+				textLight = {200, 172, 178},
+				textMuted = {160, 130, 136},
+				textMuted2 = {126, 99, 105},
+				accent = {225, 69, 84},
+				accentHover = {188, 53, 67},
+				success = {35, 165, 90},
+				danger = {236, 82, 96},
 			},
 		},
 	}
-
 	local function rgbKey(rgb)
 		return string.format("%d,%d,%d", rgb[1], rgb[2], rgb[3])
 	end
@@ -788,6 +839,10 @@ function DiscordLib:Window(text)
 	MainFrame.Position = UDim2.new(0.5, 0, 0.5, 0)
 	MainFrame.Size = UDim2.new(0, 681, 0, 396)
 
+	local MainFrameCorner = Instance.new("UICorner")
+	MainFrameCorner.CornerRadius = UDim.new(0, 12)
+	MainFrameCorner.Parent = MainFrame
+
 	TopFrame.Name = "TopFrame"
 	TopFrame.Parent = MainFrame
 	TopFrame.BackgroundColor3 = Color3.fromRGB(32, 34, 37)
@@ -927,10 +982,11 @@ function DiscordLib:Window(text)
 	
 	ServersHoldFrame.Name = "ServersHoldFrame"
 	ServersHoldFrame.Parent = MainFrame
-	ServersHoldFrame.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
-	ServersHoldFrame.BackgroundTransparency = 1.000
+	ServersHoldFrame.BackgroundColor3 = Color3.fromRGB(31, 33, 36)
+	ServersHoldFrame.BackgroundTransparency = 0
 	ServersHoldFrame.BorderColor3 = Color3.fromRGB(27, 42, 53)
 	ServersHoldFrame.Size = UDim2.new(0, 71, 0, 396)
+	ServersHoldFrame.ZIndex = 0
 
 	ServersHold.Name = "ServersHold"
 	ServersHold.Parent = ServersHoldFrame
@@ -1082,7 +1138,7 @@ CloseBtn.MouseButton1Click:Connect(
 
 	Settings.Name = "Settings"
 	Settings.Parent = SettingsFrame
-	Settings.BackgroundColor3 = Color3.fromRGB(54, 57, 63)
+	Settings.BackgroundColor3 = Color3.fromRGB(32, 34, 37)
 	Settings.BorderSizePixel = 0
 	Settings.Position = UDim2.new(0, 0, 0.0530303046, 0)
 	Settings.Size = UDim2.new(0, 681, 0, 375)
@@ -1288,7 +1344,7 @@ CloseBtn.MouseButton1Click:Connect(
 		):Play()
 	end)
 
-	EditBtnCorner.CornerRadius = UDim.new(0, 3)
+	EditBtnCorner.CornerRadius = UDim.new(0, 8)
 	EditBtnCorner.Name = "EditBtnCorner"
 	EditBtnCorner.Parent = EditBtn
 
@@ -1427,7 +1483,7 @@ CloseBtn.MouseButton1Click:Connect(
 		):Play()
 
 
-		UserChangeCorner.CornerRadius = UDim.new(0, 5)
+		UserChangeCorner.CornerRadius = UDim.new(0, 10)
 		UserChangeCorner.Name = "UserChangeCorner"
 		UserChangeCorner.Parent = AvatarChange
 
@@ -1437,7 +1493,7 @@ CloseBtn.MouseButton1Click:Connect(
 		UnderBar.Position = UDim2.new(-0.000297061284, 0, 0.945048928, 0)
 		UnderBar.Size = UDim2.new(0, 346, 0, 13)
 
-		UnderBarCorner.CornerRadius = UDim.new(0, 5)
+		UnderBarCorner.CornerRadius = UDim.new(0, 10)
 		UnderBarCorner.Name = "UnderBarCorner"
 		UnderBarCorner.Parent = UnderBar
 
@@ -1477,7 +1533,7 @@ CloseBtn.MouseButton1Click:Connect(
 		TextBoxFrame.Position = UDim2.new(0.49710983, 0, 0.560606062, 0)
 		TextBoxFrame.Size = UDim2.new(0, 319, 0, 38)
 
-		TextBoxFrameCorner.CornerRadius = UDim.new(0, 3)
+		TextBoxFrameCorner.CornerRadius = UDim.new(0, 8)
 		TextBoxFrameCorner.Name = "TextBoxFrameCorner"
 		TextBoxFrameCorner.Parent = TextBoxFrame
 
@@ -1489,7 +1545,7 @@ CloseBtn.MouseButton1Click:Connect(
 		TextBoxFrame1.Position = UDim2.new(0.5, 0, 0.5, 0)
 		TextBoxFrame1.Size = UDim2.new(0, 317, 0, 36)
 
-		TextBoxFrame1Corner.CornerRadius = UDim.new(0, 3)
+		TextBoxFrame1Corner.CornerRadius = UDim.new(0, 8)
 		TextBoxFrame1Corner.Name = "TextBoxFrame1Corner"
 		TextBoxFrame1Corner.Parent = TextBoxFrame1
 
@@ -1555,7 +1611,7 @@ CloseBtn.MouseButton1Click:Connect(
 
 		
 
-		ChangeCorner.CornerRadius = UDim.new(0, 4)
+		ChangeCorner.CornerRadius = UDim.new(0, 8)
 		ChangeCorner.Name = "ChangeCorner"
 		ChangeCorner.Parent = ChangeBtn
 
@@ -1590,7 +1646,7 @@ CloseBtn.MouseButton1Click:Connect(
 		CloseBtn1.TextColor3 = Color3.fromRGB(255, 255, 255)
 		CloseBtn1.TextSize = 13.000
 
-		CloseBtn1Corner.CornerRadius = UDim.new(0, 4)
+		CloseBtn1Corner.CornerRadius = UDim.new(0, 8)
 		CloseBtn1Corner.Name = "CloseBtn1Corner"
 		CloseBtn1Corner.Parent = CloseBtn1
 
@@ -1626,7 +1682,7 @@ CloseBtn.MouseButton1Click:Connect(
 			NotificationHolder:Destroy()
 		end)
 
-		ResetCorner.CornerRadius = UDim.new(0, 4)
+		ResetCorner.CornerRadius = UDim.new(0, 8)
 		ResetCorner.Name = "ResetCorner"
 		ResetCorner.Parent = ResetBtn
 		
@@ -1745,7 +1801,7 @@ CloseBtn.MouseButton1Click:Connect(
 	MyAccountBtn.TextColor3 = Color3.fromRGB(0, 0, 0)
 	MyAccountBtn.TextSize = 14.000
 
-	MyAccountBtnCorner.CornerRadius = UDim.new(0, 6)
+	MyAccountBtnCorner.CornerRadius = UDim.new(0, 8)
 	MyAccountBtnCorner.Name = "MyAccountBtnCorner"
 	MyAccountBtnCorner.Parent = MyAccountBtn
 
@@ -1813,7 +1869,7 @@ CloseBtn.MouseButton1Click:Connect(
 	AppearanceBtn.TextColor3 = Color3.fromRGB(0, 0, 0)
 	AppearanceBtn.TextSize = 14.000
 
-	AppearanceBtnCorner.CornerRadius = UDim.new(0, 6)
+	AppearanceBtnCorner.CornerRadius = UDim.new(0, 8)
 	AppearanceBtnCorner.Name = "AppearanceBtnCorner"
 	AppearanceBtnCorner.Parent = AppearanceBtn
 
@@ -1839,7 +1895,7 @@ CloseBtn.MouseButton1Click:Connect(
 	AppearancePanel.Visible = false
 
 	local AppearancePanelCorner = Instance.new("UICorner")
-	AppearancePanelCorner.CornerRadius = UDim.new(0, 6)
+	AppearancePanelCorner.CornerRadius = UDim.new(0, 10)
 	AppearancePanelCorner.Parent = AppearancePanel
 
 	local AppearancePadding = Instance.new("UIPadding")
@@ -1911,7 +1967,7 @@ CloseBtn.MouseButton1Click:Connect(
 		btn.TextSize = 14
 
 		local btnCorner = Instance.new("UICorner")
-		btnCorner.CornerRadius = UDim.new(0, 5)
+		btnCorner.CornerRadius = UDim.new(0, 8)
 		btnCorner.Parent = btn
 
 		local swatch = Instance.new("Frame")
@@ -1925,7 +1981,7 @@ CloseBtn.MouseButton1Click:Connect(
 		swatch.Parent = btn
 
 		local swatchCorner = Instance.new("UICorner")
-		swatchCorner.CornerRadius = UDim.new(0, 4)
+		swatchCorner.CornerRadius = UDim.new(0, 6)
 		swatchCorner.Parent = swatch
 
 		local swatchPanel = Instance.new("Frame")
@@ -2105,7 +2161,7 @@ CloseBtn.MouseButton1Click:Connect(
 			{BackgroundTransparency = 0}
 		):Play()
 		
-		UserChangeCorner.CornerRadius = UDim.new(0, 5)
+		UserChangeCorner.CornerRadius = UDim.new(0, 10)
 		UserChangeCorner.Name = "UserChangeCorner"
 		UserChangeCorner.Parent = UserChange
 
@@ -2115,7 +2171,7 @@ CloseBtn.MouseButton1Click:Connect(
 		UnderBar.Position = UDim2.new(-0.000297061284, 0, 0.945048928, 0)
 		UnderBar.Size = UDim2.new(0, 346, 0, 13)
 
-		UnderBarCorner.CornerRadius = UDim.new(0, 5)
+		UnderBarCorner.CornerRadius = UDim.new(0, 10)
 		UnderBarCorner.Name = "UnderBarCorner"
 		UnderBarCorner.Parent = UnderBar
 
@@ -2155,7 +2211,7 @@ CloseBtn.MouseButton1Click:Connect(
 		TextBoxFrame.Position = UDim2.new(0.49710983, 0, 0.560606062, 0)
 		TextBoxFrame.Size = UDim2.new(0, 319, 0, 38)
 
-		TextBoxFrameCorner.CornerRadius = UDim.new(0, 3)
+		TextBoxFrameCorner.CornerRadius = UDim.new(0, 8)
 		TextBoxFrameCorner.Name = "TextBoxFrameCorner"
 		TextBoxFrameCorner.Parent = TextBoxFrame
 
@@ -2166,7 +2222,7 @@ CloseBtn.MouseButton1Click:Connect(
 		TextBoxFrame1.Position = UDim2.new(0.5, 0, 0.5, 0)
 		TextBoxFrame1.Size = UDim2.new(0, 317, 0, 36)
 
-		TextBoxFrame1Corner.CornerRadius = UDim.new(0, 3)
+		TextBoxFrame1Corner.CornerRadius = UDim.new(0, 8)
 		TextBoxFrame1Corner.Name = "TextBoxFrame1Corner"
 		TextBoxFrame1Corner.Parent = TextBoxFrame1
 
@@ -2265,7 +2321,7 @@ CloseBtn.MouseButton1Click:Connect(
 			NotificationHolder:Destroy()
 		end)
 
-		ChangeCorner.CornerRadius = UDim.new(0, 4)
+		ChangeCorner.CornerRadius = UDim.new(0, 8)
 		ChangeCorner.Name = "ChangeCorner"
 		ChangeCorner.Parent = ChangeBtn
 
@@ -2300,7 +2356,7 @@ CloseBtn.MouseButton1Click:Connect(
 		CloseBtn1.TextColor3 = Color3.fromRGB(255, 255, 255)
 		CloseBtn1.TextSize = 13.000
 
-		CloseBtn1Corner.CornerRadius = UDim.new(0, 4)
+		CloseBtn1Corner.CornerRadius = UDim.new(0, 8)
 		CloseBtn1Corner.Name = "CloseBtn1Corner"
 		CloseBtn1Corner.Parent = CloseBtn1
 		
@@ -2447,7 +2503,7 @@ CloseBtn.MouseButton1Click:Connect(
         Notification.Position = UDim2.new(0, 0, 0, -10)
 
         local NotifCorner = Instance.new("UICorner")
-        NotifCorner.CornerRadius = UDim.new(0, 6)
+        NotifCorner.CornerRadius = UDim.new(0, 10)
         NotifCorner.Parent = Notification
 
         -- Серый кружок (аватар)
@@ -2558,6 +2614,70 @@ CloseBtn.MouseButton1Click:Connect(
 
     MakeDraggable(TopFrame, MainFrame)
 	ServersHoldPadding.PaddingLeft = UDim.new(0, 14)
+
+	local TextService = game:GetService("TextService")
+	local serverTooltip = nil
+	local serverTooltipLabel = nil
+
+	local function hideServerTooltip()
+		if serverTooltip then
+			serverTooltip.Visible = false
+		end
+	end
+
+	local function showServerTooltip(serverButton, title)
+		if not serverTooltip or not serverTooltip.Parent then
+			local tip = Instance.new("Frame")
+			tip.Name = "SpleIIIServerTooltip"
+			tip.Parent = Discord
+			tip.BackgroundColor3 = Color3.fromRGB(38, 38, 38)
+			tip.BorderSizePixel = 0
+			tip.Visible = false
+			tip.ZIndex = 10000
+
+			local corner = Instance.new("UICorner")
+			corner.CornerRadius = UDim.new(0, 8)
+			corner.Parent = tip
+
+			local label = Instance.new("TextLabel")
+			label.Name = "Label"
+			label.Parent = tip
+			label.BackgroundTransparency = 1
+			label.Position = UDim2.new(0, 12, 0, 0)
+			label.Size = UDim2.new(1, -24, 1, 0)
+			label.Font = Enum.Font.GothamSemibold
+			label.TextColor3 = Color3.fromRGB(255, 255, 255)
+			label.TextSize = 14
+			label.TextXAlignment = Enum.TextXAlignment.Left
+			label.ZIndex = 10001
+
+			serverTooltip = tip
+			serverTooltipLabel = label
+		end
+
+		local titleText = tostring(title or "")
+		local textSize = TextService:GetTextSize(
+			titleText,
+			14,
+			Enum.Font.GothamSemibold,
+			Vector2.new(1000, 100)
+		)
+		local tipWidth = math.ceil(textSize.X) + 24
+		local tipHeight = 34
+		serverTooltipLabel.Text = titleText
+		serverTooltip.Size = UDim2.new(0, tipWidth, 0, tipHeight)
+
+		local absPos = serverButton.AbsolutePosition
+		local absSize = serverButton.AbsoluteSize
+		serverTooltip.Position = UDim2.new(
+			0,
+			absPos.X + absSize.X + 10,
+			0,
+			absPos.Y + (absSize.Y - tipHeight) / 2
+		)
+		serverTooltip.Visible = true
+	end
+
 	local ServerHold = {}
 	function ServerHold:Server(text, img)
 		local fc = false
@@ -2570,7 +2690,7 @@ CloseBtn.MouseButton1Click:Connect(
 
 		Server.Name = text .. "Server"
 		Server.Parent = ServersHold
-		Server.BackgroundColor3 = Color3.fromRGB(47, 49, 54)
+		Server.BackgroundColor3 = Color3.fromRGB(31, 33, 36)
 		Server.Position = UDim2.new(0.125, 0, 0, 0)
 		Server.Size = UDim2.new(0, 47, 0, 47)
 		Server.AutoButtonColor = false
@@ -2599,6 +2719,7 @@ CloseBtn.MouseButton1Click:Connect(
 		ServerWhiteFrame.Position = UDim2.new(-0.347378343, 0, 0.502659559, 0)
 		ServerWhiteFrame.Size = UDim2.new(0, 11, 0, 10)
 
+		ServerWhiteFrame.Visible = false
 		ServerWhiteFrameCorner.CornerRadius = UDim.new(1, 0)
 		ServerWhiteFrameCorner.Name = "ServerWhiteFrameCorner"
 		ServerWhiteFrameCorner.Parent = ServerWhiteFrame
@@ -2696,13 +2817,13 @@ CloseBtn.MouseButton1Click:Connect(
 		ServerContentFrame.Position = UDim2.new(-0.0010054264, 0, 0.106338218, 0)
 		ServerContentFrame.Size = UDim2.new(0, 180, 0, 333)
 
-		ServerCorner.CornerRadius = UDim.new(0, 9)
+		ServerCorner.CornerRadius = UDim.new(0, 12)
 		ServerCorner.Name = "ServerCorner"
 		ServerCorner.Parent = ServerFrame
 
 		ChannelTitleFrame.Name = "ChannelTitleFrame"
 		ChannelTitleFrame.Parent = ServerFrame
-		ChannelTitleFrame.BackgroundColor3 = Color3.fromRGB(54, 57, 63)
+		ChannelTitleFrame.BackgroundColor3 = Color3.fromRGB(32, 34, 37)
 		ChannelTitleFrame.BorderSizePixel = 0
 		ChannelTitleFrame.Position = UDim2.new(0.294561088, 0, -0.000900391256, 0)
 		ChannelTitleFrame.Size = UDim2.new(0, 429, 0, 40)
@@ -2734,7 +2855,7 @@ CloseBtn.MouseButton1Click:Connect(
 
 		ChannelContentFrame.Name = "ChannelContentFrame"
 		ChannelContentFrame.Parent = ServerFrame
-		ChannelContentFrame.BackgroundColor3 = Color3.fromRGB(54, 57, 63)
+		ChannelContentFrame.BackgroundColor3 = Color3.fromRGB(32, 34, 37)
 		ChannelContentFrame.BorderSizePixel = 0
 		ChannelContentFrame.ClipsDescendants = true
 		ChannelContentFrame.Position = UDim2.new(0.294561088, 0, 0.106338218, 0)
@@ -2784,57 +2905,18 @@ CloseBtn.MouseButton1Click:Connect(
 			ServerChannelHolder.ScrollBarImageTransparency = 1
 		end)
 
-		Server.MouseEnter:Connect(
-			function()
-				if currentservertoggled ~= Server.Name then
-					TweenService:Create(
-						Server,
-						TweenInfo.new(.2, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
-						{BackgroundColor3 = themedTweenColor(Server, "BackgroundColor3", Color3.fromRGB(114, 137, 228))}
-					):Play()
-					TweenService:Create(
-						ServerBtnCorner,
-						TweenInfo.new(.2, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
-						{CornerRadius = UDim.new(0, 15)}
-					):Play()
-					ServerWhiteFrame:TweenSize(
-						UDim2.new(0, 11, 0, 27),
-						Enum.EasingDirection.Out,
-						Enum.EasingStyle.Quart,
-						.3,
-						true
-					)
-				end
-			end
-		)
+		Server.MouseEnter:Connect(function()
+			showServerTooltip(Server, text)
+		end)
 
-		Server.MouseLeave:Connect(
-			function()
-				if currentservertoggled ~= Server.Name then
-					TweenService:Create(
-						Server,
-						TweenInfo.new(.2, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
-						{BackgroundColor3 = themedTweenColor(Server, "BackgroundColor3", Color3.fromRGB(47, 49, 54))}
-					):Play()
-					TweenService:Create(
-						ServerBtnCorner,
-						TweenInfo.new(.2, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
-						{CornerRadius = UDim.new(1, 0)}
-					):Play()
-					ServerWhiteFrame:TweenSize(
-						UDim2.new(0, 11, 0, 10),
-						Enum.EasingDirection.Out,
-						Enum.EasingStyle.Quart,
-						.3,
-						true
-					)
-				end
-			end
-		)
+		Server.MouseLeave:Connect(function()
+			hideServerTooltip()
+		end)
 
 		Server.MouseButton1Click:Connect(
 			function()
 				currentservertoggled = Server.Name
+				hideServerTooltip()
 				for i, v in next, ServersHolder:GetChildren() do
 					if v.Name == "ServerFrame" then
 						v.Visible = false
@@ -2843,42 +2925,16 @@ CloseBtn.MouseButton1Click:Connect(
 				end
 				for i, v in next, ServersHold:GetChildren() do
 					if v.ClassName == "TextButton" then
-						TweenService:Create(
-							v,
-							TweenInfo.new(.2, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
-							{BackgroundColor3 = themedTweenColor(v, "BackgroundColor3", Color3.fromRGB(47, 49, 54))}
-						):Play()
-						TweenService:Create(
-							Server,
-							TweenInfo.new(.2, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
-							{BackgroundColor3 = themedTweenColor(Server, "BackgroundColor3", Color3.fromRGB(114, 137, 228))}
-						):Play()
-						TweenService:Create(
-							v.ServerCorner,
-							TweenInfo.new(.2, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
-							{CornerRadius = UDim.new(1, 0)}
-						):Play()
-						TweenService:Create(
-							ServerBtnCorner,
-							TweenInfo.new(.2, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
-							{CornerRadius = UDim.new(0, 15)}
-						):Play()
-						v.ServerWhiteFrame:TweenSize(
-							UDim2.new(0, 11, 0, 10),
-							Enum.EasingDirection.Out,
-							Enum.EasingStyle.Quart,
-							.3,
-							true
-						)
-						ServerWhiteFrame:TweenSize(
-							UDim2.new(0, 11, 0, 46),
-							Enum.EasingDirection.Out,
-							Enum.EasingStyle.Quart,
-							.3,
-							true
-						)
+						v.ServerWhiteFrame.Visible = false
+						v.ServerWhiteFrame.Size = UDim2.new(0, 11, 0, 8)
+						if v.ServerCorner then
+							v.ServerCorner.CornerRadius = UDim.new(1, 0)
+						end
 					end
 				end
+				ServerWhiteFrame.Visible = true
+				ServerWhiteFrame.Size = UDim2.new(0, 11, 0, 44)
+				ServerBtnCorner.CornerRadius = UDim.new(0, 14)
 			end
 		)
 
@@ -2902,23 +2958,9 @@ CloseBtn.MouseButton1Click:Connect(
 		end
 
 		if fs == false then
-			TweenService:Create(
-				Server,
-				TweenInfo.new(.2, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
-				{BackgroundColor3 = themedTweenColor(Server, "BackgroundColor3", Color3.fromRGB(114, 137, 228))}
-			):Play()
-			TweenService:Create(
-				ServerBtnCorner,
-				TweenInfo.new(.2, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
-				{CornerRadius = UDim.new(0, 15)}
-			):Play()
-			ServerWhiteFrame:TweenSize(
-				UDim2.new(0, 11, 0, 46),
-				Enum.EasingDirection.Out,
-				Enum.EasingStyle.Quart,
-				.3,
-				true
-			)
+			ServerWhiteFrame.Visible = true
+			ServerWhiteFrame.Size = UDim2.new(0, 11, 0, 44)
+			ServerBtnCorner.CornerRadius = UDim.new(0, 14)
 			ServerFrame.Visible = true
 			Server.Name = text .. "Server"
 			currentservertoggled = Server.Name
@@ -2943,7 +2985,7 @@ CloseBtn.MouseButton1Click:Connect(
 			ChannelBtn.TextColor3 = Color3.fromRGB(0, 0, 0)
 			ChannelBtn.TextSize = 14.000
 
-			ChannelBtnCorner.CornerRadius = UDim.new(0, 6)
+			ChannelBtnCorner.CornerRadius = UDim.new(0, 8)
 			ChannelBtnCorner.Name = "ChannelBtnCorner"
 			ChannelBtnCorner.Parent = ChannelBtn
 
@@ -3080,7 +3122,7 @@ CloseBtn.MouseButton1Click:Connect(
 				Button.TextSize = 14.000
 				Button.Text = text
 
-				ButtonCorner.CornerRadius = UDim.new(0, 5)
+				ButtonCorner.CornerRadius = UDim.new(0, 8)
 				ButtonCorner.Name = "ButtonCorner"
 				ButtonCorner.Parent = Button
 				
@@ -3134,7 +3176,7 @@ CloseBtn.MouseButton1Click:Connect(
 				Toggle.TextColor3 = Color3.fromRGB(255, 255, 255)
 				Toggle.TextSize = 14.000
 
-				ToggleCorner.CornerRadius = UDim.new(0, 5)
+				ToggleCorner.CornerRadius = UDim.new(0, 8)
 				ToggleCorner.Name = "ToggleCorner"
 				ToggleCorner.Parent = Toggle
 
@@ -3146,7 +3188,7 @@ CloseBtn.MouseButton1Click:Connect(
 				ToggleTitle.Size = UDim2.new(1, -70, 0, 36)
 				ToggleTitle.Font = Enum.Font.Gotham
 				ToggleTitle.Text = text
-				ToggleTitle.TextColor3 = Color3.fromRGB(127, 131, 137)
+				ToggleTitle.TextColor3 = Color3.fromRGB(255, 255, 255)
 				ToggleTitle.TextSize = 14.000
 				ToggleTitle.TextXAlignment = Enum.TextXAlignment.Left
 
@@ -3289,7 +3331,7 @@ CloseBtn.MouseButton1Click:Connect(
 				Slider.TextColor3 = Color3.fromRGB(255, 255, 255)
 				Slider.TextSize = 14.000
 
-				SliderCorner.CornerRadius = UDim.new(0, 5)
+				SliderCorner.CornerRadius = UDim.new(0, 8)
 				SliderCorner.Name = "SliderCorner"
 				SliderCorner.Parent = Slider
 
@@ -3301,7 +3343,7 @@ CloseBtn.MouseButton1Click:Connect(
 				SliderTitle.Size = UDim2.new(1, -20, 0, 26)
 				SliderTitle.Font = Enum.Font.Gotham
 				SliderTitle.Text = text
-				SliderTitle.TextColor3 = Color3.fromRGB(127, 131, 137)
+				SliderTitle.TextColor3 = Color3.fromRGB(255, 255, 255)
 				SliderTitle.TextSize = 14.000
 				SliderTitle.TextXAlignment = Enum.TextXAlignment.Left
 
@@ -3328,7 +3370,7 @@ CloseBtn.MouseButton1Click:Connect(
 				Zip.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
 				Zip.Position = UDim2.new((start or 0)/max, -6,-0.644999981, 0)
 				Zip.Size = UDim2.new(0, 10, 0, 18)
-				ZipCorner.CornerRadius = UDim.new(0, 3)
+				ZipCorner.CornerRadius = UDim.new(0, 4)
 				ZipCorner.Name = "ZipCorner"
 				ZipCorner.Parent = Zip
 
@@ -3354,7 +3396,7 @@ CloseBtn.MouseButton1Click:Connect(
 				end)
 	
 
-				ValueBubbleCorner.CornerRadius = UDim.new(0, 3)
+				ValueBubbleCorner.CornerRadius = UDim.new(0, 6)
 				ValueBubbleCorner.Name = "ValueBubbleCorner"
 				ValueBubbleCorner.Parent = ValueBubble
 
@@ -3496,7 +3538,7 @@ CloseBtn.MouseButton1Click:Connect(
 				DropdownTitle.Size = UDim2.new(0, W - 20, 0, 29)
 				DropdownTitle.Font = Enum.Font.Gotham
 				DropdownTitle.Text = text
-				DropdownTitle.TextColor3 = Color3.fromRGB(127, 131, 137)
+				DropdownTitle.TextColor3 = Color3.fromRGB(255, 255, 255)
 				DropdownTitle.TextSize = 14.000
 				DropdownTitle.TextXAlignment = Enum.TextXAlignment.Left
 
@@ -3507,7 +3549,7 @@ CloseBtn.MouseButton1Click:Connect(
 				DropdownFrameOutline.Position = UDim2.new(0, (outlineW / 2) - 2, 1.6197437, 0)
 				DropdownFrameOutline.Size = UDim2.new(0, outlineW, 0, 36)
 
-				DropdownFrameOutlineCorner.CornerRadius = UDim.new(0, 3)
+				DropdownFrameOutlineCorner.CornerRadius = UDim.new(0, 8)
 				DropdownFrameOutlineCorner.Name = "DropdownFrameOutlineCorner"
 				DropdownFrameOutlineCorner.Parent = DropdownFrameOutline
 
@@ -3519,7 +3561,7 @@ CloseBtn.MouseButton1Click:Connect(
 				DropdownFrame.Selectable = true
 				DropdownFrame.Size = UDim2.new(0, mainW, 0, 32)
 
-				DropdownFrameCorner.CornerRadius = UDim.new(0, 3)
+				DropdownFrameCorner.CornerRadius = UDim.new(0, 8)
 				DropdownFrameCorner.Name = "DropdownFrameCorner"
 				DropdownFrameCorner.Parent = DropdownFrame
 
@@ -3569,7 +3611,7 @@ CloseBtn.MouseButton1Click:Connect(
 				DropdownFrameMainOutline.Size = UDim2.new(0, outlineW, 0, 0)
 				DropdownFrameMainOutline.Visible = false
 
-				DropdownFrameMainOutlineCorner.CornerRadius = UDim.new(0, 3)
+				DropdownFrameMainOutlineCorner.CornerRadius = UDim.new(0, 8)
 				DropdownFrameMainOutlineCorner.Name = "DropdownFrameMainOutlineCorner"
 				DropdownFrameMainOutlineCorner.Parent = DropdownFrameMainOutline
 
@@ -3582,7 +3624,7 @@ CloseBtn.MouseButton1Click:Connect(
 				DropdownFrameMain.Size = UDim2.new(0, mainW, 0, 0)
 				DropdownFrameMain.Visible = false
 
-				DropdownFrameMainCorner.CornerRadius = UDim.new(0, 3)
+				DropdownFrameMainCorner.CornerRadius = UDim.new(0, 8)
 				DropdownFrameMainCorner.Name = "DropdownFrameMainCorner"
 				DropdownFrameMainCorner.Parent = DropdownFrameMain
 
@@ -3658,7 +3700,7 @@ CloseBtn.MouseButton1Click:Connect(
 					Item.TextSize = 14.000
 					Item.BackgroundTransparency = 1
 
-					ItemCorner.CornerRadius = UDim.new(0, 4)
+					ItemCorner.CornerRadius = UDim.new(0, 6)
 					ItemCorner.Name = "ItemCorner"
 					ItemCorner.Parent = Item
 
@@ -3749,7 +3791,7 @@ CloseBtn.MouseButton1Click:Connect(
 					Item.TextSize = 14.000
 					Item.BackgroundTransparency = 1
 
-					ItemCorner.CornerRadius = UDim.new(0, 4)
+					ItemCorner.CornerRadius = UDim.new(0, 6)
 					ItemCorner.Name = "ItemCorner"
 					ItemCorner.Parent = Item
 
@@ -3840,7 +3882,7 @@ CloseBtn.MouseButton1Click:Connect(
 				ColorpickerTitle.Size = UDim2.new(0, 200, 0, 29)
 				ColorpickerTitle.Font = Enum.Font.Gotham
 				ColorpickerTitle.Text = text or "Colorpicker"
-				ColorpickerTitle.TextColor3 = Color3.fromRGB(127, 131, 137)
+				ColorpickerTitle.TextColor3 = Color3.fromRGB(255, 255, 255)
 				ColorpickerTitle.TextSize = 14.000
 				ColorpickerTitle.TextXAlignment = Enum.TextXAlignment.Left
 
@@ -3850,7 +3892,7 @@ CloseBtn.MouseButton1Click:Connect(
 				ColorpickerFrameOutline.Position = UDim2.new(0, 0, 0.991999984, 0)
 				ColorpickerFrameOutline.Size = UDim2.new(0, 238, 0, 139)
 
-				ColorpickerFrameOutlineCorner.CornerRadius = UDim.new(0, 3)
+				ColorpickerFrameOutlineCorner.CornerRadius = UDim.new(0, 8)
 				ColorpickerFrameOutlineCorner.Name = "ColorpickerFrameOutlineCorner"
 				ColorpickerFrameOutlineCorner.Parent = ColorpickerFrameOutline
 
@@ -3862,7 +3904,7 @@ CloseBtn.MouseButton1Click:Connect(
 				ColorpickerFrame.Selectable = true
 				ColorpickerFrame.Size = UDim2.new(0, 234, 0, 135)
 
-				ColorpickerFrameCorner.CornerRadius = UDim.new(0, 3)
+				ColorpickerFrameCorner.CornerRadius = UDim.new(0, 8)
 				ColorpickerFrameCorner.Name = "ColorpickerFrameCorner"
 				ColorpickerFrameCorner.Parent = ColorpickerFrame
 
@@ -3874,7 +3916,7 @@ CloseBtn.MouseButton1Click:Connect(
 				Color.ZIndex = 10
 				Color.Image = "rbxassetid://4155801252"
 
-				ColorCorner.CornerRadius = UDim.new(0, 3)
+				ColorCorner.CornerRadius = UDim.new(0, 6)
 				ColorCorner.Name = "ColorCorner"
 				ColorCorner.Parent = Color
 
@@ -3894,7 +3936,7 @@ CloseBtn.MouseButton1Click:Connect(
 				Hue.Position = UDim2.new(0, 171, 0, 10)
 				Hue.Size = UDim2.new(0, 18, 0, 118)
 
-				HueCorner.CornerRadius = UDim.new(0, 3)
+				HueCorner.CornerRadius = UDim.new(0, 6)
 				HueCorner.Name = "HueCorner"
 				HueCorner.Parent = Hue
 
@@ -3926,7 +3968,7 @@ CloseBtn.MouseButton1Click:Connect(
 				PresetClr.Position = UDim2.new(0.846153855, 0, 0.0740740746, 0)
 				PresetClr.Size = UDim2.new(0, 25, 0, 25)
 
-				PresetClrCorner.CornerRadius = UDim.new(0, 3)
+				PresetClrCorner.CornerRadius = UDim.new(0, 6)
 				PresetClrCorner.Name = "PresetClrCorner"
 				PresetClrCorner.Parent = PresetClr
 				
@@ -4058,7 +4100,7 @@ CloseBtn.MouseButton1Click:Connect(
 				TextboxTitle.Size = UDim2.new(0, W - 20, 0, 29)
 				TextboxTitle.Font = Enum.Font.Gotham
 				TextboxTitle.Text = text
-				TextboxTitle.TextColor3 = Color3.fromRGB(127, 131, 137)
+				TextboxTitle.TextColor3 = Color3.fromRGB(255, 255, 255)
 				TextboxTitle.TextSize = 14.000
 				TextboxTitle.TextXAlignment = Enum.TextXAlignment.Left
 
@@ -4069,7 +4111,7 @@ CloseBtn.MouseButton1Click:Connect(
 				TextboxFrameOutline.Position = UDim2.new(0, (outlineW / 2) - 2, 1.6197437, 0)
 				TextboxFrameOutline.Size = UDim2.new(0, outlineW, 0, 36)
 
-				TextboxFrameOutlineCorner.CornerRadius = UDim.new(0, 3)
+				TextboxFrameOutlineCorner.CornerRadius = UDim.new(0, 8)
 				TextboxFrameOutlineCorner.Name = "TextboxFrameOutlineCorner"
 				TextboxFrameOutlineCorner.Parent = TextboxFrameOutline
 
@@ -4081,7 +4123,7 @@ CloseBtn.MouseButton1Click:Connect(
 				TextboxFrame.Selectable = true
 				TextboxFrame.Size = UDim2.new(0, mainW, 0, 32)
 
-				TextboxFrameCorner.CornerRadius = UDim.new(0, 3)
+				TextboxFrameCorner.CornerRadius = UDim.new(0, 8)
 				TextboxFrameCorner.Name = "TextboxFrameCorner"
 				TextboxFrameCorner.Parent = TextboxFrame
 
@@ -4142,7 +4184,7 @@ CloseBtn.MouseButton1Click:Connect(
 				Label.TextColor3 = Color3.fromRGB(255, 255, 255)
 				Label.TextSize = 14.000
 
-				LabelCorner.CornerRadius = UDim.new(0, 5)
+				LabelCorner.CornerRadius = UDim.new(0, 8)
 				LabelCorner.Name = "LabelCorner"
 				LabelCorner.Parent = Label
 
@@ -4154,7 +4196,7 @@ CloseBtn.MouseButton1Click:Connect(
 				LabelTitle.Size = UDim2.new(1, -20, 0, 36)
 				LabelTitle.Font = Enum.Font.Gotham
 				LabelTitle.Text = text
-				LabelTitle.TextColor3 = Color3.fromRGB(127, 131, 137)
+				LabelTitle.TextColor3 = Color3.fromRGB(255, 255, 255)
 				LabelTitle.TextSize = 14.000
 				LabelTitle.TextXAlignment = Enum.TextXAlignment.Left
 				
@@ -4181,7 +4223,7 @@ CloseBtn.MouseButton1Click:Connect(
 				Keybind.TextColor3 = Color3.fromRGB(255, 255, 255)
 				Keybind.TextSize = 14.000
 
-				KeybindCorner.CornerRadius = UDim.new(0, 5)
+				KeybindCorner.CornerRadius = UDim.new(0, 8)
 				KeybindCorner.Name = "KeybindCorner"
 				KeybindCorner.Parent = Keybind
 
@@ -4193,7 +4235,7 @@ CloseBtn.MouseButton1Click:Connect(
 				KeybindTitle.Size = UDim2.new(1, -115, 0, 36)
 				KeybindTitle.Font = Enum.Font.Gotham
 				KeybindTitle.Text = text
-				KeybindTitle.TextColor3 = Color3.fromRGB(127, 131, 137)
+				KeybindTitle.TextColor3 = Color3.fromRGB(255, 255, 255)
 				KeybindTitle.TextSize = 14.000
 				KeybindTitle.TextXAlignment = Enum.TextXAlignment.Left
 
@@ -4205,7 +4247,7 @@ CloseBtn.MouseButton1Click:Connect(
 				KeybindText.Size = UDim2.new(0, 85, 0, 36)
 				KeybindText.Font = Enum.Font.Gotham
 				KeybindText.Text = formatBindName(Key)
-				KeybindText.TextColor3 = Color3.fromRGB(127, 131, 137)
+				KeybindText.TextColor3 = Color3.fromRGB(212, 212, 212)
 				KeybindText.TextSize = 14.000
 				KeybindText.TextXAlignment = Enum.TextXAlignment.Right
 				
@@ -4272,7 +4314,7 @@ CloseBtn.MouseButton1Click:Connect(
 				Panel.AutomaticSize = Enum.AutomaticSize.Y
 				Panel.ClipsDescendants = false
 
-				PanelCorner.CornerRadius = UDim.new(0, 7)
+				PanelCorner.CornerRadius = UDim.new(0, 10)
 				PanelCorner.Parent = Panel
 
 				PanelPadding.PaddingTop = UDim.new(0, 10)
