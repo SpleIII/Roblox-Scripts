@@ -692,6 +692,43 @@ Discord.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
 		return themedColor(classicColor, prop, instance)
 	end
 
+	local MOUSE_BIND_NAMES = {
+		[Enum.UserInputType.MouseButton1] = "MouseButton1",
+		[Enum.UserInputType.MouseButton2] = "MouseButton2",
+		[Enum.UserInputType.MouseButton3] = "MouseButton3",
+	}
+	local MOUSE_BIND_LABELS = {
+		MouseButton1 = "ЛКМ",
+		MouseButton2 = "ПКМ",
+		MouseButton3 = "СКМ",
+	}
+
+	local function getInputBindName(input)
+		if not input then return nil end
+		local userInputType = input.UserInputType
+		if userInputType and MOUSE_BIND_NAMES[userInputType] then
+			return MOUSE_BIND_NAMES[userInputType]
+		end
+		if userInputType == Enum.UserInputType.Keyboard then
+			local keyCode = input.KeyCode
+			if keyCode and keyCode.Name ~= "Unknown" then
+				return keyCode.Name
+			end
+		end
+		return nil
+	end
+
+	local function getBindPresetName(presetbind)
+		if presetbind == nil then return "Unknown" end
+		local name = presetbind.Name
+		if type(name) == "string" and name ~= "" then return name end
+		return tostring(presetbind)
+	end
+
+	local function formatBindName(name)
+		return MOUSE_BIND_LABELS[name] or name
+	end
+
 	registerThemeRoot(Discord)
 function DiscordLib:Window(text)
 	local currentservertoggled = ""
@@ -4102,7 +4139,8 @@ CloseBtn.MouseButton1Click:Connect(
 			end
 			
 			function ChannelContent:Bind(text, presetbind, callback)
-				local Key = presetbind.Name
+				local bindInputService = game:GetService("UserInputService")
+				local Key = getBindPresetName(presetbind)
 				local Keybind = Instance.new("TextButton")
 				local KeybindCorner = Instance.new("UICorner")
 				local KeybindTitle = Instance.new("TextLabel")
@@ -4143,38 +4181,53 @@ CloseBtn.MouseButton1Click:Connect(
 				KeybindText.Position = UDim2.new(1, -97, 0, 0)
 				KeybindText.Size = UDim2.new(0, 85, 0, 36)
 				KeybindText.Font = Enum.Font.Gotham
-				KeybindText.Text = presetbind.Name
+				KeybindText.Text = formatBindName(Key)
 				KeybindText.TextColor3 = Color3.fromRGB(127, 131, 137)
 				KeybindText.TextSize = 14.000
 				KeybindText.TextXAlignment = Enum.TextXAlignment.Right
 				
+				local bindCapturing = false
 				Keybind.MouseButton1Click:Connect(function()
+					bindCapturing = true
 					KeybindText.Text = "..."
-					local inputwait = game:GetService("UserInputService").InputBegan:wait()
-					if inputwait.KeyCode.Name ~= "Unknown" then
-						KeybindText.Text = inputwait.KeyCode.Name
-						Key = inputwait.KeyCode.Name
+					local okWait, inputwait = pcall(function()
+						return bindInputService.InputBegan:wait()
+					end)
+					local newKey = okWait and getInputBindName(inputwait) or nil
+					if newKey then
+						Key = newKey
 					end
+					KeybindText.Text = formatBindName(Key)
+					bindCapturing = false
 				end)
 				
-				local bindInputService = game:GetService("UserInputService")
 				local function isBindKey(input)
-					return KeybindText.Text ~= "..." and input.UserInputType == Enum.UserInputType.Keyboard and input.KeyCode.Name == Key
+					return not bindCapturing and KeybindText.Text ~= "..." and getInputBindName(input) == Key
 				end
+				local bindMouseDown = false
 				bindInputService.InputBegan:Connect(function(input, gameProcessed)
 					if not isBindKey(input) then return end
-					-- Не блокируем бинд из-за GUI: после клика по кнопкам Roblox может
+					-- Не блокируем клавиши из-за GUI: после клика по кнопкам Roblox может
 					-- помечать ввод как gameProcessed. Блокируем только ввод текста.
 					local ok, focused = pcall(function()
 						return bindInputService:GetFocusedTextBox()
 					end)
 					if ok and focused then return end
+					local isMouseBind = input.UserInputType ~= Enum.UserInputType.Keyboard
+					if isMouseBind then
+						-- Клики по интерфейсу не должны срабатывать как игровой бинд.
+						if gameProcessed then return end
+						bindMouseDown = true
+					end
 					pcall(callback, input, true)
 				end)
-				bindInputService.InputEnded:Connect(function(input)
-					if isBindKey(input) then
-						pcall(callback, input, false)
+				bindInputService.InputEnded:Connect(function(input, gameProcessed)
+					if not isBindKey(input) then return end
+					if input.UserInputType ~= Enum.UserInputType.Keyboard then
+						if not bindMouseDown then return end
+						bindMouseDown = false
 					end
+					pcall(callback, input, false)
 				end)
 				refreshChannelCanvas()
 			end
