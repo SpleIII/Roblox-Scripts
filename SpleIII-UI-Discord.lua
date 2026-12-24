@@ -807,6 +807,7 @@ Discord.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
 function DiscordLib:Window(text)
 	local currentservertoggled = ""
 	local minimized = false
+	local maximized = false
 	local fs = false
 	local settingsopened = false
 	local MainFrame = Instance.new("Frame")
@@ -843,14 +844,18 @@ function DiscordLib:Window(text)
 	MainFrameCorner.CornerRadius = UDim.new(0, 12)
 	MainFrameCorner.Parent = MainFrame
 
+	local MainFrameScale = Instance.new("UIScale")
+	MainFrameScale.Scale = 1
+	MainFrameScale.Parent = MainFrame
+
 	TopFrame.Name = "TopFrame"
 	TopFrame.Parent = MainFrame
-	TopFrame.BackgroundColor3 = Color3.fromRGB(32, 34, 37)
-	TopFrame.BackgroundTransparency = 1.000
+	TopFrame.BackgroundColor3 = Color3.fromRGB(31, 33, 36)
+	TopFrame.BackgroundTransparency = 0
 	TopFrame.BorderSizePixel = 0
 	TopFrame.Position = UDim2.new(-0.000658480625, 0, 0, 0)
 	TopFrame.Size = UDim2.new(0, 681, 0, 32)
-	
+
 	TopFrameHolder.Name = "TopFrameHolder"
 	TopFrameHolder.Parent = TopFrame
 	TopFrameHolder.BackgroundColor3 = Color3.fromRGB(32, 34, 37)
@@ -859,22 +864,248 @@ function DiscordLib:Window(text)
 	TopFrameHolder.Position = UDim2.new(-0.000658480625, 0, 0, 0)
 	TopFrameHolder.Size = UDim2.new(0, 681, 0, 32)
 
+	--// Центр титлбара: аватар + название окна, как в новом Discord.
+	local TopTextService = game:GetService("TextService")
+	local topTitleText = string.upper(tostring(text or ""))
+	local topTitleWidth = math.ceil(
+		TopTextService:GetTextSize(
+			topTitleText,
+			13,
+			Enum.Font.GothamBold,
+			Vector2.new(1000, 100)
+		).X
+	)
+	local topGroupWidth = 22 + 8 + topTitleWidth
+	local topGroupLeft = math.max(80, (681 - topGroupWidth) / 2)
+
+	local TopAvatar = Instance.new("ImageLabel")
+	TopAvatar.Name = "TopAvatar"
+	TopAvatar.Parent = TopFrame
+	TopAvatar.AnchorPoint = Vector2.new(0, 0.5)
+	TopAvatar.Position = UDim2.new(0, topGroupLeft, 0, 16)
+	TopAvatar.Size = UDim2.new(0, 22, 0, 22)
+	TopAvatar.BackgroundColor3 = Color3.fromRGB(31, 33, 36)
+	TopAvatar.BorderSizePixel = 0
+	TopAvatar.Image = pfp
+	TopAvatar.ZIndex = 11
+
+	local TopAvatarCorner = Instance.new("UICorner")
+	TopAvatarCorner.CornerRadius = UDim.new(1, 0)
+	TopAvatarCorner.Parent = TopAvatar
+
 	Title.Name = "Title"
 	Title.Parent = TopFrame
 	Title.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
 	Title.BackgroundTransparency = 1.000
-	Title.Position = UDim2.new(0.0102790017, 0, 0, 0)
-	Title.Size = UDim2.new(0, 192, 0, 23)
-	Title.Font = Enum.Font.Gotham
-	Title.Text = ""
-	Title.Visible = false
-	Title.TextColor3 = Color3.fromRGB(99, 102, 109)
+	Title.Position = UDim2.new(0, topGroupLeft + 30, 0, 0)
+	Title.Size = UDim2.new(0, topTitleWidth + 12, 0, 32)
+	Title.Font = Enum.Font.GothamBold
+	Title.Text = topTitleText
+	Title.TextColor3 = Color3.fromRGB(255, 255, 255)
 	Title.TextSize = 13.000
 	Title.TextXAlignment = Enum.TextXAlignment.Left
+	Title.TextYAlignment = Enum.TextYAlignment.Center
+	Title.ZIndex = 11
+
+	--// Навигационные стрелки слева.
+	local BackBtn = Instance.new("TextButton")
+	BackBtn.Name = "BackBtn"
+	BackBtn.Parent = TopFrame
+	BackBtn.BackgroundColor3 = Color3.fromRGB(31, 33, 36)
+	BackBtn.BackgroundTransparency = 0
+	BackBtn.BorderSizePixel = 0
+	BackBtn.Position = UDim2.new(0, 10, 0, 4)
+	BackBtn.Size = UDim2.new(0, 24, 0, 24)
+	BackBtn.AutoButtonColor = false
+	BackBtn.Font = Enum.Font.Gotham
+	BackBtn.Text = "←"
+	BackBtn.TextColor3 = Color3.fromRGB(184, 186, 189)
+	BackBtn.TextSize = 17
+	BackBtn.ZIndex = 10
+	local BackBtnCorner = Instance.new("UICorner")
+	BackBtnCorner.CornerRadius = UDim.new(0, 6)
+	BackBtnCorner.Parent = BackBtn
+
+	local ForwardBtn = Instance.new("TextButton")
+	ForwardBtn.Name = "ForwardBtn"
+	ForwardBtn.Parent = TopFrame
+	ForwardBtn.BackgroundColor3 = Color3.fromRGB(31, 33, 36)
+	ForwardBtn.BackgroundTransparency = 0
+	ForwardBtn.BorderSizePixel = 0
+	ForwardBtn.Position = UDim2.new(0, 36, 0, 4)
+	ForwardBtn.Size = UDim2.new(0, 24, 0, 24)
+	ForwardBtn.AutoButtonColor = false
+	ForwardBtn.Font = Enum.Font.Gotham
+	ForwardBtn.Text = "→"
+	ForwardBtn.TextColor3 = Color3.fromRGB(184, 186, 189)
+	ForwardBtn.TextSize = 17
+	ForwardBtn.ZIndex = 10
+	local ForwardBtnCorner = Instance.new("UICorner")
+	ForwardBtnCorner.CornerRadius = UDim.new(0, 6)
+	ForwardBtnCorner.Parent = ForwardBtn
+
+	--// Кнопки-иконки справа.
+	local function createTopIconButton(name, xOffset, width)
+		local btn = Instance.new("TextButton")
+		btn.Name = name
+		btn.Parent = TopFrame
+		btn.BackgroundColor3 = Color3.fromRGB(31, 33, 36)
+		btn.BackgroundTransparency = 0
+		btn.BorderSizePixel = 0
+		btn.Position = UDim2.new(1, xOffset, 0, 4)
+		btn.Size = UDim2.new(0, width, 0, 24)
+		btn.AutoButtonColor = false
+		btn.Font = Enum.Font.Gotham
+		btn.Text = ""
+		btn.TextColor3 = Color3.fromRGB(184, 186, 189)
+		btn.TextSize = 14
+		btn.ZIndex = 10
+		local corner = Instance.new("UICorner")
+		corner.CornerRadius = UDim.new(0, 6)
+		corner.Parent = btn
+		return btn
+	end
+
+	local InboxBtn = createTopIconButton("InboxBtn", -204, 28)
+	local InboxBars = {}
+	local function makeInboxBar(ax, ay, xOffset, yOffset, width, height)
+		local bar = Instance.new("Frame")
+		bar.Parent = InboxBtn
+		bar.AnchorPoint = Vector2.new(ax, ay)
+		bar.Position = UDim2.new(0.5, xOffset, 0.5, yOffset)
+		bar.Size = UDim2.new(0, width, 0, height)
+		bar.BackgroundColor3 = Color3.fromRGB(184, 186, 189)
+		bar.BorderSizePixel = 0
+		InboxBars[#InboxBars + 1] = bar
+		return bar
+	end
+	makeInboxBar(0.5, 1, 0, 3, 13, 1.5)
+	makeInboxBar(0, 1, -6, 3, 1.5, 8)
+	makeInboxBar(1, 1, 6, 3, 1.5, 8)
+	makeInboxBar(0.5, 1, 0, -3, 8, 1.5)
+
+	local HelpBtn = createTopIconButton("HelpBtn", -174, 28)
+	local HelpCircle = Instance.new("Frame")
+	HelpCircle.Name = "HelpCircle"
+	HelpCircle.Parent = HelpBtn
+	HelpCircle.AnchorPoint = Vector2.new(0.5, 0.5)
+	HelpCircle.Position = UDim2.new(0.5, 0, 0.5, 0)
+	HelpCircle.Size = UDim2.new(0, 16, 0, 16)
+	HelpCircle.BackgroundColor3 = Color3.fromRGB(184, 186, 189)
+	HelpCircle.BorderSizePixel = 0
+	local HelpCircleCorner = Instance.new("UICorner")
+	HelpCircleCorner.CornerRadius = UDim.new(1, 0)
+	HelpCircleCorner.Parent = HelpCircle
+	local HelpMark = Instance.new("TextLabel")
+	HelpMark.Name = "HelpMark"
+	HelpMark.Parent = HelpCircle
+	HelpMark.BackgroundTransparency = 1
+	HelpMark.Size = UDim2.new(1, 0, 1, 0)
+	HelpMark.Font = Enum.Font.GothamBold
+	HelpMark.Text = "?"
+	HelpMark.TextColor3 = Color3.fromRGB(31, 33, 36)
+	HelpMark.TextSize = 11
+
+	local UpdateBtn = createTopIconButton("UpdateBtn", -144, 28)
+	local UpdateArrow = Instance.new("TextLabel")
+	UpdateArrow.Name = "UpdateArrow"
+	UpdateArrow.Parent = UpdateBtn
+	UpdateArrow.BackgroundTransparency = 1
+	UpdateArrow.AnchorPoint = Vector2.new(0.5, 0.5)
+	UpdateArrow.Position = UDim2.new(0.5, 0, 0.44, 0)
+	UpdateArrow.Size = UDim2.new(0, 20, 0, 20)
+	UpdateArrow.Font = Enum.Font.GothamBold
+	UpdateArrow.Text = "↓"
+	UpdateArrow.TextColor3 = Color3.fromRGB(67, 181, 129)
+	UpdateArrow.TextSize = 16
+	local UpdateTray = Instance.new("Frame")
+	UpdateTray.Name = "UpdateTray"
+	UpdateTray.Parent = UpdateBtn
+	UpdateTray.AnchorPoint = Vector2.new(0.5, 0.5)
+	UpdateTray.Position = UDim2.new(0.5, 0, 0.5, 3)
+	UpdateTray.Size = UDim2.new(0, 10, 0, 1.6)
+	UpdateTray.BackgroundColor3 = Color3.fromRGB(67, 181, 129)
+	UpdateTray.BorderSizePixel = 0
+
+	local TopSep = Instance.new("Frame")
+	TopSep.Name = "TopSep"
+	TopSep.Parent = TopFrame
+	TopSep.BackgroundColor3 = Color3.fromRGB(64, 68, 73)
+	TopSep.BorderSizePixel = 0
+	TopSep.Position = UDim2.new(1, -110, 0, 8)
+	TopSep.Size = UDim2.new(0, 1, 0, 16)
+	TopSep.ZIndex = 10
+
+	local MinimizeBtn = Instance.new("TextButton")
+	MinimizeBtn.Name = "MinimizeButton"
+	MinimizeBtn.Parent = TopFrame
+	MinimizeBtn.BackgroundColor3 = Color3.fromRGB(31, 33, 36)
+	MinimizeBtn.BackgroundTransparency = 0
+	MinimizeBtn.Position = UDim2.new(1, -102, 0, 4)
+	MinimizeBtn.Size = UDim2.new(0, 30, 0, 24)
+	MinimizeBtn.Font = Enum.Font.Gotham
+	MinimizeBtn.Text = ""
+	MinimizeBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
+	MinimizeBtn.TextSize = 14.000
+	MinimizeBtn.BorderSizePixel = 0
+	MinimizeBtn.AutoButtonColor = false
+	MinimizeBtn.ZIndex = 10
+
+	local MinimizeBtnCorner = Instance.new("UICorner")
+	MinimizeBtnCorner.CornerRadius = UDim.new(0, 6)
+	MinimizeBtnCorner.Name = "MinimizeBtnCorner"
+	MinimizeBtnCorner.Parent = MinimizeBtn
+
+	MinimizeIcon.Name = "MinimizeLabel"
+	MinimizeIcon.Parent = MinimizeBtn
+	MinimizeIcon.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
+	MinimizeIcon.BackgroundTransparency = 1.000
+	MinimizeIcon.AnchorPoint = Vector2.new(0.5, 0.5)
+	MinimizeIcon.Position = UDim2.new(0.5, 0, 0.5, 0)
+	MinimizeIcon.Size = UDim2.new(0, 14, 0, 14)
+	MinimizeIcon.ZIndex = 11
+	MinimizeIcon.Image = "http://www.roblox.com/asset/?id=6035067836"
+	MinimizeIcon.ImageColor3 = Color3.fromRGB(184, 186, 189)
+
+	local MaximizeBtn = Instance.new("TextButton")
+	MaximizeBtn.Name = "MaximizeButton"
+	MaximizeBtn.Parent = TopFrame
+	MaximizeBtn.BackgroundColor3 = Color3.fromRGB(31, 33, 36)
+	MaximizeBtn.BackgroundTransparency = 0
+	MaximizeBtn.Position = UDim2.new(1, -70, 0, 4)
+	MaximizeBtn.Size = UDim2.new(0, 30, 0, 24)
+	MaximizeBtn.Font = Enum.Font.Gotham
+	MaximizeBtn.Text = ""
+	MaximizeBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
+	MaximizeBtn.TextSize = 14.000
+	MaximizeBtn.BorderSizePixel = 0
+	MaximizeBtn.AutoButtonColor = false
+	MaximizeBtn.ZIndex = 10
+
+	local MaximizeBtnCorner = Instance.new("UICorner")
+	MaximizeBtnCorner.CornerRadius = UDim.new(0, 6)
+	MaximizeBtnCorner.Name = "MaximizeBtnCorner"
+	MaximizeBtnCorner.Parent = MaximizeBtn
+
+	local MaximizeBars = {}
+	local function makeMaximizeBar(pos, size)
+		local bar = Instance.new("Frame")
+		bar.Parent = MaximizeBtn
+		bar.BackgroundColor3 = Color3.fromRGB(184, 186, 189)
+		bar.BorderSizePixel = 0
+		bar.Position = pos
+		bar.Size = size
+		MaximizeBars[#MaximizeBars + 1] = bar
+		return bar
+	end
+	makeMaximizeBar(UDim2.new(0.5, -5, 0.5, -5), UDim2.new(0, 10, 0, 1.4))
+	makeMaximizeBar(UDim2.new(0.5, -5, 0.5, 3.6), UDim2.new(0, 10, 0, 1.4))
+	makeMaximizeBar(UDim2.new(0.5, -5, 0.5, -4), UDim2.new(0, 1.4, 0, 8))
+	makeMaximizeBar(UDim2.new(0.5, 3.6, 0.5, -4), UDim2.new(0, 1.4, 0, 8))
 
 	CloseBtn.Name = "CloseBtn"
 	CloseBtn.Parent = TopFrame
-	CloseBtn.BackgroundColor3 = Color3.fromRGB(32, 34, 37)
+	CloseBtn.BackgroundColor3 = Color3.fromRGB(31, 33, 36)
 	CloseBtn.BackgroundTransparency = 0
 	CloseBtn.Position = UDim2.new(1, -38, 0, 4)
 	CloseBtn.Size = UDim2.new(0, 30, 0, 24)
@@ -901,36 +1132,6 @@ function DiscordLib:Window(text)
 	CloseIcon.ZIndex = 11
 	CloseIcon.Image = "http://www.roblox.com/asset/?id=6035047409"
 	CloseIcon.ImageColor3 = Color3.fromRGB(184, 186, 189)
-
-	MinimizeBtn.Name = "MinimizeButton"
-	MinimizeBtn.Parent = TopFrame
-	MinimizeBtn.BackgroundColor3 = Color3.fromRGB(32, 34, 37)
-	MinimizeBtn.BackgroundTransparency = 0
-	MinimizeBtn.Position = UDim2.new(1, -70, 0, 4)
-	MinimizeBtn.Size = UDim2.new(0, 30, 0, 24)
-	MinimizeBtn.Font = Enum.Font.Gotham
-	MinimizeBtn.Text = ""
-	MinimizeBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
-	MinimizeBtn.TextSize = 14.000
-	MinimizeBtn.BorderSizePixel = 0
-	MinimizeBtn.AutoButtonColor = false
-	MinimizeBtn.ZIndex = 10
-
-	local MinimizeBtnCorner = Instance.new("UICorner")
-	MinimizeBtnCorner.CornerRadius = UDim.new(0, 6)
-	MinimizeBtnCorner.Name = "MinimizeBtnCorner"
-	MinimizeBtnCorner.Parent = MinimizeBtn
-
-	MinimizeIcon.Name = "MinimizeLabel"
-	MinimizeIcon.Parent = MinimizeBtn
-	MinimizeIcon.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
-	MinimizeIcon.BackgroundTransparency = 1.000
-	MinimizeIcon.AnchorPoint = Vector2.new(0.5, 0.5)
-	MinimizeIcon.Position = UDim2.new(0.5, 0, 0.5, 0)
-	MinimizeIcon.Size = UDim2.new(0, 14, 0, 14)
-	MinimizeIcon.ZIndex = 11
-	MinimizeIcon.Image = "http://www.roblox.com/asset/?id=6035067836"
-	MinimizeIcon.ImageColor3 = Color3.fromRGB(184, 186, 189)
 
 	ServersHolder.Name = "ServersHolder"
 	ServersHolder.Parent = TopFrameHolder
@@ -1016,8 +1217,8 @@ function DiscordLib:Window(text)
 	ServersHold.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
 	ServersHold.BackgroundTransparency = 1.000
 	ServersHold.BorderSizePixel = 0
-	ServersHold.Position = UDim2.new(-0.000359333731, 0, 0, 12)
-	ServersHold.Size = UDim2.new(0, 71, 0, 332)
+	ServersHold.Position = UDim2.new(-0.000359333731, 0, 0, 40)
+	ServersHold.Size = UDim2.new(0, 71, 0, 304)
 	ServersHold.ClipsDescendants = true
 	ServersHold.ScrollBarThickness = 1
 	ServersHold.ScrollBarImageTransparency = 1
@@ -1039,6 +1240,63 @@ CloseBtn.MouseButton1Click:Connect(
     end
 )
 
+	local function connectTopButtonHover(button, onEnter, onLeave)
+		button.MouseEnter:Connect(function()
+			setThemedColor(button, "BackgroundColor3", Color3.fromRGB(40, 43, 46))
+			if onEnter then onEnter() end
+		end)
+		button.MouseLeave:Connect(function()
+			setThemedColor(button, "BackgroundColor3", Color3.fromRGB(31, 33, 36))
+			if onLeave then onLeave() end
+		end)
+	end
+
+	connectTopButtonHover(
+		BackBtn,
+		function()
+			setThemedColor(BackBtn, "TextColor3", Color3.fromRGB(255, 255, 255))
+		end,
+		function()
+			setThemedColor(BackBtn, "TextColor3", Color3.fromRGB(184, 186, 189))
+		end
+	)
+
+	connectTopButtonHover(
+		ForwardBtn,
+		function()
+			setThemedColor(ForwardBtn, "TextColor3", Color3.fromRGB(255, 255, 255))
+		end,
+		function()
+			setThemedColor(ForwardBtn, "TextColor3", Color3.fromRGB(184, 186, 189))
+		end
+	)
+
+	connectTopButtonHover(
+		InboxBtn,
+		function()
+			for _, bar in ipairs(InboxBars) do
+				setThemedColor(bar, "BackgroundColor3", Color3.fromRGB(255, 255, 255))
+			end
+		end,
+		function()
+			for _, bar in ipairs(InboxBars) do
+				setThemedColor(bar, "BackgroundColor3", Color3.fromRGB(184, 186, 189))
+			end
+		end
+	)
+
+	connectTopButtonHover(
+		HelpBtn,
+		function()
+			setThemedColor(HelpCircle, "BackgroundColor3", Color3.fromRGB(255, 255, 255))
+		end,
+		function()
+			setThemedColor(HelpCircle, "BackgroundColor3", Color3.fromRGB(184, 186, 189))
+		end
+	)
+
+	connectTopButtonHover(UpdateBtn)
+
 	CloseBtn.MouseEnter:Connect(
 		function()
 			setThemedColor(CloseBtn, "BackgroundColor3", Color3.fromRGB(240, 71, 71))
@@ -1048,27 +1306,52 @@ CloseBtn.MouseButton1Click:Connect(
 
 	CloseBtn.MouseLeave:Connect(
 		function()
-			setThemedColor(CloseBtn, "BackgroundColor3", Color3.fromRGB(32, 34, 37))
+			setThemedColor(CloseBtn, "BackgroundColor3", Color3.fromRGB(31, 33, 36))
 			setThemedColor(CloseIcon, "ImageColor3", Color3.fromRGB(184, 186, 189))
 		end
 	)
 
-	MinimizeBtn.MouseEnter:Connect(
+	connectTopButtonHover(
+		MinimizeBtn,
 		function()
-			setThemedColor(MinimizeBtn, "BackgroundColor3", Color3.fromRGB(40, 43, 46))
 			setThemedColor(MinimizeIcon, "ImageColor3", Color3.fromRGB(255, 255, 255))
+		end,
+		function()
+			setThemedColor(MinimizeIcon, "ImageColor3", Color3.fromRGB(184, 186, 189))
 		end
 	)
 
-	MinimizeBtn.MouseLeave:Connect(
+	connectTopButtonHover(
+		MaximizeBtn,
 		function()
-			setThemedColor(MinimizeBtn, "BackgroundColor3", Color3.fromRGB(32, 34, 37))
-			setThemedColor(MinimizeIcon, "ImageColor3", Color3.fromRGB(184, 186, 189))
+			for _, bar in ipairs(MaximizeBars) do
+				setThemedColor(bar, "BackgroundColor3", Color3.fromRGB(255, 255, 255))
+			end
+		end,
+		function()
+			for _, bar in ipairs(MaximizeBars) do
+				setThemedColor(bar, "BackgroundColor3", Color3.fromRGB(184, 186, 189))
+			end
+		end
+	)
+
+	MaximizeBtn.MouseButton1Click:Connect(
+		function()
+			maximized = not maximized
+			TweenService:Create(
+				MainFrameScale,
+				TweenInfo.new(.2, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
+				{Scale = maximized and 1.35 or 1}
+			):Play()
 		end
 	)
 
 	MinimizeBtn.MouseButton1Click:Connect(
 		function()
+			if maximized then
+				maximized = false
+				MainFrameScale.Scale = 1
+			end
 			if minimized == false then
 				MainFrame:TweenSize(
 					UDim2.new(0, 681, 0, 32),
@@ -1160,15 +1443,16 @@ CloseBtn.MouseButton1Click:Connect(
 	SettingsFrame.Parent = MainFrame
 	SettingsFrame.BackgroundColor3 = Color3.fromRGB(47, 49, 54)
 	SettingsFrame.BackgroundTransparency = 1.000
-	SettingsFrame.Size = UDim2.new(0, 681, 0, 396)
+	SettingsFrame.Position = UDim2.new(0, 0, 0, 32)
+	SettingsFrame.Size = UDim2.new(0, 681, 0, 364)
 	SettingsFrame.Visible = false
 
 	Settings.Name = "Settings"
 	Settings.Parent = SettingsFrame
 	Settings.BackgroundColor3 = Color3.fromRGB(32, 34, 37)
 	Settings.BorderSizePixel = 0
-	Settings.Position = UDim2.new(0, 0, 0.0530303046, 0)
-	Settings.Size = UDim2.new(0, 681, 0, 375)
+	Settings.Position = UDim2.new(0, 0, 0, 0)
+	Settings.Size = UDim2.new(0, 681, 0, 364)
 
 	SettingsHolder.Name = "SettingsHolder"
 	SettingsHolder.Parent = Settings
@@ -1176,7 +1460,7 @@ CloseBtn.MouseButton1Click:Connect(
 	SettingsHolder.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
 	SettingsHolder.BackgroundTransparency = 1.000
 	SettingsHolder.ClipsDescendants = true
-	SettingsHolder.Position = UDim2.new(0.49926579, 0, 0.498666674, 0)
+	SettingsHolder.Position = UDim2.new(0.5, 0, 0.5, 0)
 	SettingsHolder.Size = UDim2.new(0, 0, 0, 0)
 
 	CloseSettingsBtn.Name = "CloseSettingsBtn"
@@ -1814,7 +2098,7 @@ CloseBtn.MouseButton1Click:Connect(
 	LeftFrame.BackgroundColor3 = Color3.fromRGB(47, 49, 54)
 	LeftFrame.BorderSizePixel = 0
 	LeftFrame.Position = UDim2.new(0, 0, -0.000303059904, 0)
-	LeftFrame.Size = UDim2.new(0, 233, 0, 375)
+	LeftFrame.Size = UDim2.new(0, 233, 0, 364)
 
 	MyAccountBtn.Name = "MyAccountBtn"
 	MyAccountBtn.Parent = LeftFrame
@@ -1918,7 +2202,7 @@ CloseBtn.MouseButton1Click:Connect(
 	AppearancePanel.BackgroundColor3 = Color3.fromRGB(47, 49, 54)
 	AppearancePanel.BorderSizePixel = 0
 	AppearancePanel.Position = UDim2.new(0.365638763, 0, 0.130666673, 0)
-	AppearancePanel.Size = UDim2.new(0, 362, 0, 320)
+	AppearancePanel.Size = UDim2.new(0, 362, 0, 315)
 	AppearancePanel.Visible = false
 
 	local AppearancePanelCorner = Instance.new("UICorner")
@@ -2113,7 +2397,7 @@ CloseBtn.MouseButton1Click:Connect(
 			TopFrameHolder.Visible = false
 			ServersHoldFrame.Visible = false
 			SettingsFrame.Visible = true
-			SettingsHolder:TweenSize(UDim2.new(0, 681, 0, 375), Enum.EasingDirection.Out, Enum.EasingStyle.Quart, .3, true)
+			SettingsHolder:TweenSize(UDim2.new(0, 681, 0, 364), Enum.EasingDirection.Out, Enum.EasingStyle.Quart, .3, true)
 			Settings.BackgroundTransparency = 1
 			TweenService:Create(
 				Settings,
@@ -2776,8 +3060,8 @@ CloseBtn.MouseButton1Click:Connect(
 		ServerFrame.BackgroundColor3 = Color3.fromRGB(47, 49, 54)
 		ServerFrame.BorderSizePixel = 0
 		ServerFrame.ClipsDescendants = true
-		ServerFrame.Position = UDim2.new(0.105726875, 0, 0, 0)
-		ServerFrame.Size = UDim2.new(0, 609, 0, 396)
+		ServerFrame.Position = UDim2.new(0.105726875, 0, 0, 32)
+		ServerFrame.Size = UDim2.new(0, 609, 0, 364)
 		ServerFrame.Visible = false
 
 		ServerFrame1.Name = "ServerFrame1"
@@ -2842,7 +3126,7 @@ CloseBtn.MouseButton1Click:Connect(
 		ServerContentFrame.BackgroundTransparency = 1.000
 		ServerContentFrame.BorderSizePixel = 0
 		ServerContentFrame.Position = UDim2.new(-0.0010054264, 0, 0, 48)
-		ServerContentFrame.Size = UDim2.new(0, 180, 0, 348)
+		ServerContentFrame.Size = UDim2.new(0, 180, 0, 316)
 
 		ServerCorner.CornerRadius = UDim.new(0, 0)
 		ServerCorner.Name = "ServerCorner"
@@ -2886,7 +3170,7 @@ CloseBtn.MouseButton1Click:Connect(
 		ChannelContentFrame.BorderSizePixel = 0
 		ChannelContentFrame.ClipsDescendants = true
 		ChannelContentFrame.Position = UDim2.new(0.294561088, 0, 0, 48)
-		ChannelContentFrame.Size = UDim2.new(0, 429, 0, 348)
+		ChannelContentFrame.Size = UDim2.new(0, 429, 0, 316)
 
 		GlowChannel.Name = "GlowChannel"
 		GlowChannel.Parent = ChannelContentFrame
@@ -2909,7 +3193,7 @@ CloseBtn.MouseButton1Click:Connect(
 		ServerChannelHolder.BorderSizePixel = 0
 		ServerChannelHolder.Position = UDim2.new(0.00535549596, 0, 0, 6)
 		ServerChannelHolder.Selectable = false
-		ServerChannelHolder.Size = UDim2.new(0, 179, 0, 290)
+		ServerChannelHolder.Size = UDim2.new(0, 179, 0, 258)
 		ServerChannelHolder.ClipsDescendants = true
 		ServerChannelHolder.CanvasSize = UDim2.new(0, 0, 0, 0)
 		ServerChannelHolder.ScrollBarThickness = 4
@@ -3053,7 +3337,7 @@ CloseBtn.MouseButton1Click:Connect(
 			ChannelHolder.BackgroundTransparency = 1.000
 			ChannelHolder.BorderSizePixel = 0
 			ChannelHolder.Position = UDim2.new(0.0360843192, 0, 0, 8)
-			ChannelHolder.Size = UDim2.new(0, 412, 0, 330)
+			ChannelHolder.Size = UDim2.new(0, 412, 0, 298)
 			ChannelHolder.ScrollBarThickness = 6
 			ChannelHolder.CanvasSize = UDim2.new(0,0,0,0)
 			ChannelHolder.ScrollBarImageTransparency = 0
