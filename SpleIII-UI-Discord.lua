@@ -1934,7 +1934,7 @@ CloseBtn.MouseButton1Click:Connect(
 	local CloseSettingsBtnCorner = Instance.new("UICorner")
 	local CloseSettingsBtnCircle = Instance.new("Frame")
 	local CloseSettingsBtnCircleCorner = Instance.new("UICorner")
-	local CloseSettingsBtnIcon = Instance.new("ImageLabel")
+	local CloseSettingsBtnIcon = Instance.new("Frame")
 	local UserPanel = Instance.new("Frame")
 	local UserSettingsPad = Instance.new("Frame")
 	local UserSettingsPadCorner = Instance.new("UICorner")
@@ -2141,7 +2141,7 @@ CloseBtn.MouseButton1Click:Connect(
 	CloseSettingsBtn.Parent = SettingsHolder
 	CloseSettingsBtn.AnchorPoint = Vector2.new(1, 0)
 	CloseSettingsBtn.BackgroundColor3 = Color3.fromRGB(113, 117, 123)
-	CloseSettingsBtn.Position = UDim2.new(1, -8, 0, 12)
+	CloseSettingsBtn.Position = UDim2.new(1, -8, 0, 10)
 	CloseSettingsBtn.Selectable = false
 	CloseSettingsBtn.Size = UDim2.new(0, 30, 0, 30)
 	CloseSettingsBtn.AutoButtonColor = false
@@ -2167,13 +2167,26 @@ CloseBtn.MouseButton1Click:Connect(
 
 	CloseSettingsBtnIcon.Name = "CloseSettingsBtnIcon"
 	CloseSettingsBtnIcon.Parent = CloseSettingsBtnCircle
-	CloseSettingsBtnIcon.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
-	CloseSettingsBtnIcon.BackgroundTransparency = 1.000
+	CloseSettingsBtnIcon.BackgroundTransparency = 1
 	CloseSettingsBtnIcon.AnchorPoint = Vector2.new(0.5, 0.5)
 	CloseSettingsBtnIcon.Position = UDim2.new(0.5, 0, 0.5, 0)
-	CloseSettingsBtnIcon.Size = UDim2.new(0, 16, 0, 16)
-	CloseSettingsBtnIcon.Image = "http://www.roblox.com/asset/?id=6035047409"
-	CloseSettingsBtnIcon.ImageColor3 = Color3.fromRGB(222, 222, 222)
+	CloseSettingsBtnIcon.Size = UDim2.new(0, 14, 0, 14)
+
+	for index, angle in ipairs({45, -45}) do
+		local line = Instance.new("Frame")
+		line.Name = "CloseSettingsBtnLine" .. index
+		line.Parent = CloseSettingsBtnIcon
+		line.AnchorPoint = Vector2.new(0.5, 0.5)
+		line.BackgroundColor3 = Color3.fromRGB(222, 222, 222)
+		line.BorderSizePixel = 0
+		line.Position = UDim2.new(0.5, 0, 0.5, 0)
+		line.Rotation = angle
+		line.Size = UDim2.new(0, 2, 0, 12)
+		line.ZIndex = 5
+		local lineCorner = Instance.new("UICorner")
+		lineCorner.CornerRadius = UDim.new(1, 0)
+		lineCorner.Parent = line
+	end
 	
 	CloseSettingsBtn.MouseButton1Click:Connect(function()
 		if closeSettings then closeSettings() end
@@ -2793,8 +2806,8 @@ CloseBtn.MouseButton1Click:Connect(
 		local holes = {
 			{ UDim2.new(0, 4, 0, 4), UDim2.new(0, 3, 0, 3) },
 			{ UDim2.new(0, 9, 0, 3), UDim2.new(0, 3, 0, 3) },
-			{ UDim2.new(0, 12, 0, 8), UDim2.new(0, 3, 0, 3) },
-			{ UDim2.new(0, 6, 0, 8), UDim2.new(0, 3, 0, 3) },
+			{ UDim2.new(0, 12, 0, 7), UDim2.new(0, 2, 0, 2) },
+			{ UDim2.new(0, 5, 0, 9), UDim2.new(0, 3, 0, 3) },
 		}
 		for i, h in ipairs(holes) do
 			local hole = Instance.new("Frame")
@@ -2814,8 +2827,8 @@ CloseBtn.MouseButton1Click:Connect(
 		cutout.Parent = box
 		cutout.BackgroundColor3 = ICON_HOLE
 		cutout.BorderSizePixel = 0
-		cutout.Position = UDim2.new(0, 10, 0, 10)
-		cutout.Size = UDim2.new(0, 7, 0, 7)
+		cutout.Position = UDim2.new(0, 11, 0, 11)
+		cutout.Size = UDim2.new(0, 4, 0, 4)
 		cutout.ZIndex = 4
 		local cc = Instance.new("UICorner")
 		cc.CornerRadius = UDim.new(1, 0)
@@ -3794,15 +3807,20 @@ CloseBtn.MouseButton1Click:Connect(
 	local function applySidebarStyles()
 		for _, item in ipairs(sidebarItems) do
 			local active = activeSettingsSection == item.section
-			local highlight = active or sidebarHovered[item.button]
-			if highlight then
+			local hovered = sidebarHovered[item.button]
+			if active then
 				setThemedColor(item.button, "BackgroundColor3", Color3.fromRGB(57, 60, 67))
 				setThemedColor(item.title, "TextColor3", Color3.fromRGB(255, 255, 255))
+				setSidebarIconActive(item.iconParts, true)
+			elseif hovered then
+				setThemedColor(item.button, "BackgroundColor3", Color3.fromRGB(54, 57, 63))
+				setThemedColor(item.title, "TextColor3", Color3.fromRGB(184, 186, 189))
+				setSidebarIconActive(item.iconParts, false)
 			else
 				setThemedColor(item.button, "BackgroundColor3", Color3.fromRGB(47, 49, 54))
 				setThemedColor(item.title, "TextColor3", Color3.fromRGB(150, 153, 158))
+				setSidebarIconActive(item.iconParts, false)
 			end
-			setSidebarIconActive(item.iconParts, highlight)
 		end
 	end
 	local function applySettingsSection()
@@ -3896,7 +3914,7 @@ CloseBtn.MouseButton1Click:Connect(
 		HotkeysTitle.Size = UDim2.new(0, innerW, 0, 24)
 		HotkeysDesc.Size = UDim2.new(0, innerW, 0, 40)
 		HideUiBindBtn.Size = UDim2.new(0, innerW, 0, 42)
-		CloseSettingsBtn.Position = UDim2.new(1, -8, 0, 12)
+		CloseSettingsBtn.Position = UDim2.new(1, -8, 0, 10)
 	end)
 
 	closeSettings = function()
