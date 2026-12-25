@@ -7097,6 +7097,375 @@ CloseBtn.MouseButton1Click:Connect(
 
 				return DropFunc
 			end
+
+			--// Multi-select список: остаётся открытым при выборе, пункты можно
+			--// отмечать/снимать независимо. Подходит для списка команд.
+			function ChannelContent:MultiSelect(text, list, callback)
+				local MultiFunc = {}
+				local selected = {}
+				local itemValues = {}
+				local rowWidgets = {}
+				local dropOpen = false
+				local W = targetWidth(401)
+				local mainW = W - 4
+				local outlineW = W
+				local ROW_HEIGHT = 29
+				local MAX_VISIBLE_ROWS = 5
+
+				local Multi = Instance.new("Frame")
+				local MultiTitle = Instance.new("TextLabel")
+				local MultiFrameOutline = Instance.new("Frame")
+				local MultiFrameOutlineCorner = Instance.new("UICorner")
+				local MultiFrame = Instance.new("Frame")
+				local MultiFrameCorner = Instance.new("UICorner")
+				local CurrentSelectedText = Instance.new("TextLabel")
+				local ArrowImg = Instance.new("ImageLabel")
+				local MultiFrameBtn = Instance.new("TextButton")
+				local ListOutline = Instance.new("Frame")
+				local ListOutlineCorner = Instance.new("UICorner")
+				local ListFrame = Instance.new("Frame")
+				local ListFrameCorner = Instance.new("UICorner")
+				local ListHolder = Instance.new("ScrollingFrame")
+				local ListLayout = Instance.new("UIListLayout")
+				local EmptyLabel = Instance.new("TextLabel")
+
+				Multi.Name = "MultiSelect"
+				Multi.Parent = TargetHolder
+				Multi.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
+				Multi.BackgroundTransparency = 1
+				Multi.Position = UDim2.new(0.0796874985, 0, 0.445175439, 0)
+				Multi.Size = UDim2.new(0, W, 0, 73)
+
+				MultiTitle.Name = "MultiSelectTitle"
+				MultiTitle.Parent = Multi
+				MultiTitle.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
+				MultiTitle.BackgroundTransparency = 1
+				MultiTitle.Position = UDim2.new(0, 10, 0, 0)
+				MultiTitle.Size = UDim2.new(0, W - 20, 0, 29)
+				MultiTitle.Font = Enum.Font.Gotham
+				MultiTitle.Text = text
+				MultiTitle.TextColor3 = Color3.fromRGB(255, 255, 255)
+				MultiTitle.TextSize = 14
+				MultiTitle.TextXAlignment = Enum.TextXAlignment.Left
+
+				MultiFrameOutline.Name = "MultiSelectFrameOutline"
+				MultiFrameOutline.Parent = Multi
+				MultiFrameOutline.BackgroundColor3 = Color3.fromRGB(37, 40, 43)
+				MultiFrameOutline.Position = UDim2.new(0, 0, 0, 29)
+				MultiFrameOutline.Size = UDim2.new(0, outlineW, 0, 36)
+
+				MultiFrameOutlineCorner.CornerRadius = UDim.new(0, 8)
+				MultiFrameOutlineCorner.Parent = MultiFrameOutline
+
+				MultiFrame.Name = "MultiSelectFrame"
+				MultiFrame.Parent = Multi
+				MultiFrame.BackgroundColor3 = Color3.fromRGB(48, 51, 57)
+				MultiFrame.ClipsDescendants = true
+				MultiFrame.Position = UDim2.new(0, 2, 0, 31)
+				MultiFrame.Selectable = true
+				MultiFrame.Size = UDim2.new(0, mainW, 0, 32)
+
+				MultiFrameCorner.CornerRadius = UDim.new(0, 8)
+				MultiFrameCorner.Parent = MultiFrame
+
+				CurrentSelectedText.Name = "CurrentSelectedText"
+				CurrentSelectedText.Parent = MultiFrame
+				CurrentSelectedText.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
+				CurrentSelectedText.BackgroundTransparency = 1
+				CurrentSelectedText.Position = UDim2.new(0, 7, 0, 0)
+				CurrentSelectedText.Size = UDim2.new(1, -46, 0, 32)
+				CurrentSelectedText.Font = Enum.Font.Gotham
+				CurrentSelectedText.Text = "..."
+				CurrentSelectedText.TextColor3 = Color3.fromRGB(212, 212, 212)
+				CurrentSelectedText.TextSize = 14
+				CurrentSelectedText.TextXAlignment = Enum.TextXAlignment.Left
+				CurrentSelectedText.TextTruncate = Enum.TextTruncate.AtEnd
+
+				ArrowImg.Name = "ArrowImg"
+				ArrowImg.Parent = MultiFrame
+				ArrowImg.AnchorPoint = Vector2.new(0, 0.5)
+				ArrowImg.BackgroundTransparency = 1
+				ArrowImg.Position = UDim2.new(1, -30, 0.5, 0)
+				ArrowImg.Size = UDim2.new(0, 22, 0, 22)
+				ArrowImg.Image = "http://www.roblox.com/asset/?id=6034818372"
+				ArrowImg.ImageColor3 = Color3.fromRGB(212, 212, 212)
+
+				MultiFrameBtn.Name = "MultiSelectFrameBtn"
+				MultiFrameBtn.Parent = MultiFrame
+				MultiFrameBtn.BackgroundTransparency = 1
+				MultiFrameBtn.Size = UDim2.new(1, 0, 0, 32)
+				MultiFrameBtn.AutoButtonColor = false
+				MultiFrameBtn.Font = Enum.Font.SourceSans
+				MultiFrameBtn.Text = ""
+				MultiFrameBtn.TextSize = 14
+
+				ListOutline.Name = "MultiSelectListOutline"
+				ListOutline.Parent = Multi
+				ListOutline.BackgroundColor3 = Color3.fromRGB(37, 40, 43)
+				ListOutline.Position = UDim2.new(0, 0, 0, 64)
+				ListOutline.Size = UDim2.new(0, outlineW, 0, 0)
+				ListOutline.Visible = false
+
+				ListOutlineCorner.CornerRadius = UDim.new(0, 8)
+				ListOutlineCorner.Parent = ListOutline
+
+				ListFrame.Name = "MultiSelectListFrame"
+				ListFrame.Parent = Multi
+				ListFrame.BackgroundColor3 = Color3.fromRGB(47, 49, 54)
+				ListFrame.ClipsDescendants = true
+				ListFrame.Position = UDim2.new(0, 2, 0, 66)
+				ListFrame.Selectable = true
+				ListFrame.Size = UDim2.new(0, mainW, 0, 0)
+				ListFrame.Visible = false
+
+				ListFrameCorner.CornerRadius = UDim.new(0, 8)
+				ListFrameCorner.Parent = ListFrame
+
+				ListHolder.Name = "MultiSelectList"
+				ListHolder.Parent = ListFrame
+				ListHolder.Active = true
+				ListHolder.BackgroundTransparency = 1
+				ListHolder.BorderSizePixel = 0
+				ListHolder.Position = UDim2.new(0, 0, 0, 2)
+				ListHolder.Size = UDim2.new(1, 0, 0, 0)
+				ListHolder.CanvasSize = UDim2.new(0, 0, 0, 0)
+				ListHolder.AutomaticCanvasSize = Enum.AutomaticSize.Y
+				ListHolder.ScrollBarThickness = 4
+				ListHolder.ScrollBarImageColor3 = Color3.fromRGB(88, 92, 99)
+				ListHolder.ScrollBarImageTransparency = 0.3
+
+				ListLayout.Name = "MultiSelectListLayout"
+				ListLayout.Parent = ListHolder
+				ListLayout.FillDirection = Enum.FillDirection.Vertical
+				ListLayout.SortOrder = Enum.SortOrder.LayoutOrder
+				ListLayout.Padding = UDim.new(0, 0)
+
+				EmptyLabel.Name = "MultiSelectEmpty"
+				EmptyLabel.Parent = ListFrame
+				EmptyLabel.BackgroundTransparency = 1
+				EmptyLabel.Position = UDim2.new(0, 0, 0, 0)
+				EmptyLabel.Size = UDim2.new(1, 0, 0, ROW_HEIGHT)
+				EmptyLabel.Font = Enum.Font.Gotham
+				EmptyLabel.Text = "Нет команд"
+				EmptyLabel.TextColor3 = Color3.fromRGB(127, 131, 137)
+				EmptyLabel.TextSize = 13
+				EmptyLabel.TextXAlignment = Enum.TextXAlignment.Center
+				EmptyLabel.Visible = false
+
+				local function getSelectedList()
+					local result = {}
+					for _, value in ipairs(itemValues) do
+						if selected[value] then
+							result[#result + 1] = value
+						end
+					end
+					return result
+				end
+
+				local function updateSummary()
+					local chosen = getSelectedList()
+					if #chosen == 0 then
+						CurrentSelectedText.Text = #itemValues == 0 and "Нет команд" or "..."
+					elseif #chosen <= 2 then
+						CurrentSelectedText.Text = table.concat(chosen, ", ")
+					else
+						CurrentSelectedText.Text = table.concat(chosen, ", ", 1, 2) .. " +" .. tostring(#chosen - 2)
+					end
+				end
+
+				local function applyLayout()
+					local count = #itemValues
+					local listH = 0
+					if count == 0 then
+						EmptyLabel.Visible = dropOpen
+						ListHolder.Visible = false
+						if dropOpen then listH = ROW_HEIGHT end
+					else
+						EmptyLabel.Visible = false
+						ListHolder.Visible = dropOpen
+						listH = math.min(count, MAX_VISIBLE_ROWS) * ROW_HEIGHT
+						ListHolder.Size = UDim2.new(1, 0, 0, listH)
+						ListHolder.CanvasSize = UDim2.new(0, 0, 0, count * ROW_HEIGHT)
+					end
+					ListOutline.Visible = dropOpen
+					ListFrame.Visible = dropOpen
+					if dropOpen then
+						ListOutline.Size = UDim2.new(0, outlineW, 0, listH + 10)
+						ListFrame.Size = UDim2.new(0, mainW, 0, listH + 6)
+						Multi.Size = UDim2.new(0, W, 0, 73 + listH + 10)
+					else
+						ListOutline.Size = UDim2.new(0, outlineW, 0, 0)
+						ListFrame.Size = UDim2.new(0, mainW, 0, 0)
+						Multi.Size = UDim2.new(0, W, 0, 73)
+					end
+					refreshChannelCanvas()
+					task.defer(refreshChannelCanvas)
+				end
+
+				local function updateRowVisual(value)
+					local widget = rowWidgets[value]
+					if not widget then return end
+					local isSelected = selected[value] == true
+					widget.check.Visible = isSelected
+					if isSelected then
+						setThemedColor(widget.text, "TextColor3", Color3.fromRGB(255, 255, 255))
+					else
+						setThemedColor(widget.text, "TextColor3", Color3.fromRGB(212, 212, 212))
+					end
+				end
+
+				local function rebuildRows(newList)
+					for _, child in ipairs(ListHolder:GetChildren()) do
+						if child:IsA("TextButton") then
+							child:Destroy()
+						end
+					end
+					itemValues = {}
+					rowWidgets = {}
+					local seen = {}
+					local source = type(newList) == "table" and newList or {}
+					for _, raw in ipairs(source) do
+						local value = tostring(raw)
+						if value ~= "" and not seen[value] then
+							seen[value] = true
+							itemValues[#itemValues + 1] = value
+							local order = #itemValues
+							local Item = Instance.new("TextButton")
+							local ItemCorner = Instance.new("UICorner")
+							local ItemText = Instance.new("TextLabel")
+							local Check = Instance.new("TextLabel")
+
+							Item.Name = "Item"
+							Item.Parent = ListHolder
+							Item.LayoutOrder = order
+							Item.BackgroundColor3 = Color3.fromRGB(42, 44, 48)
+							Item.BackgroundTransparency = 1
+							Item.BorderSizePixel = 0
+							Item.Size = UDim2.new(1, -4, 0, ROW_HEIGHT)
+							Item.AutoButtonColor = false
+							Item.Font = Enum.Font.SourceSans
+							Item.Text = ""
+							Item.TextSize = 14
+
+							ItemCorner.CornerRadius = UDim.new(0, 6)
+							ItemCorner.Parent = Item
+
+							Check.Name = "Check"
+							Check.Parent = Item
+							Check.BackgroundTransparency = 1
+							Check.Position = UDim2.new(0, 8, 0, 0)
+							Check.Size = UDim2.new(0, 18, 0, ROW_HEIGHT)
+							Check.Font = Enum.Font.GothamBold
+							Check.Text = "✓"
+							Check.TextColor3 = Color3.fromRGB(67, 181, 129)
+							Check.TextSize = 14
+							Check.TextXAlignment = Enum.TextXAlignment.Left
+							Check.Visible = false
+
+							ItemText.Name = "ItemText"
+							ItemText.Parent = Item
+							ItemText.BackgroundTransparency = 1
+							ItemText.Position = UDim2.new(0, 28, 0, 0)
+							ItemText.Size = UDim2.new(1, -36, 0, ROW_HEIGHT)
+							ItemText.Font = Enum.Font.Gotham
+							ItemText.Text = value
+							ItemText.TextColor3 = Color3.fromRGB(212, 212, 212)
+							ItemText.TextSize = 14
+							ItemText.TextXAlignment = Enum.TextXAlignment.Left
+							ItemText.TextTruncate = Enum.TextTruncate.AtEnd
+
+							rowWidgets[value] = {button = Item, text = ItemText, check = Check}
+
+							Item.MouseEnter:Connect(function()
+								Item.BackgroundTransparency = 0
+								setThemedColor(ItemText, "TextColor3", Color3.fromRGB(255, 255, 255))
+							end)
+							Item.MouseLeave:Connect(function()
+								Item.BackgroundTransparency = 1
+								if selected[value] then
+									setThemedColor(ItemText, "TextColor3", Color3.fromRGB(255, 255, 255))
+								else
+									setThemedColor(ItemText, "TextColor3", Color3.fromRGB(212, 212, 212))
+								end
+							end)
+							Item.MouseButton1Click:Connect(function()
+								selected[value] = not selected[value] and true or nil
+								updateRowVisual(value)
+								updateSummary()
+								pcall(callback, getSelectedList())
+							end)
+						end
+					end
+
+					local removed = false
+					for value in pairs(selected) do
+						if not seen[value] then
+							selected[value] = nil
+							removed = true
+						end
+					end
+					for _, value in ipairs(itemValues) do
+						updateRowVisual(value)
+					end
+					updateSummary()
+					applyLayout()
+					if removed then
+						pcall(callback, getSelectedList())
+					end
+				end
+
+				MultiFrameBtn.MouseButton1Click:Connect(function()
+					dropOpen = not dropOpen
+					if dropOpen then
+						ListHolder.CanvasPosition = Vector2.new(0, 0)
+					end
+					applyLayout()
+				end)
+
+				function MultiFunc:Clear()
+					selected = {}
+					rebuildRows({})
+				end
+
+				function MultiFunc:Add(value)
+					if value == nil then return end
+					local nextList = {}
+					for _, existing in ipairs(itemValues) do
+						nextList[#nextList + 1] = existing
+					end
+					nextList[#nextList + 1] = tostring(value)
+					rebuildRows(nextList)
+				end
+
+				function MultiFunc:SetList(newList)
+					rebuildRows(newList)
+				end
+
+				function MultiFunc:GetSelected()
+					return getSelectedList()
+				end
+
+				function MultiFunc:SetSelected(value, state)
+					value = tostring(value)
+					if not rowWidgets[value] then return end
+					local nextState = state and true or false
+					local oldState = selected[value] == true
+					if oldState == nextState then return end
+					selected[value] = nextState and true or nil
+					updateRowVisual(value)
+					updateSummary()
+					pcall(callback, getSelectedList())
+				end
+
+				function MultiFunc:Close()
+					if not dropOpen then return end
+					dropOpen = false
+					applyLayout()
+				end
+
+				rebuildRows(list)
+				return MultiFunc
+			end
 			function ChannelContent:Colorpicker(text, preset, callback)
 				local OldToggleColor = Color3.fromRGB(0, 0, 0)
 				local OldColor = Color3.fromRGB(0, 0, 0)
@@ -7617,7 +7986,7 @@ CloseBtn.MouseButton1Click:Connect(
 				refreshChannelCanvas()
 
 				local Proxy = {}
-				local methods = {"Toggle", "Bind", "Button", "Slider", "Dropdown", "Colorpicker", "Textbox", "Label", "Seperator"}
+				local methods = {"Toggle", "Bind", "Button", "Slider", "Dropdown", "MultiSelect", "Colorpicker", "Textbox", "Label", "Seperator"}
 				for _, methodName in ipairs(methods) do
 					Proxy[methodName] = function(_, ...)
 						local previous = TargetHolder
@@ -7631,6 +8000,7 @@ CloseBtn.MouseButton1Click:Connect(
 						return result
 					end
 				end
+				Proxy.MultiDropdown = Proxy.MultiSelect
 				Proxy._frame = Panel
 				return Proxy
 			end
