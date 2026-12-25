@@ -5873,6 +5873,20 @@ CloseBtn.MouseButton1Click:Connect(
 		end)
 	end
 
+	CustomServers.logScriptError = function(detail)
+		pcall(function()
+			print("======" .. translateText("Script error") .. "======")
+			print(tostring(detail or ""))
+			print("==========================")
+		end)
+	end
+
+	CustomServers.reportScriptError = function(itemName, err)
+		local detail = "«" .. tostring(itemName or "?") .. "»: " .. tostring(err)
+		CustomServers.logScriptError(detail)
+		CustomServers.notify(translateText("Script error"), detail)
+	end
+
 	CustomServers.trim = function(value)
 		value = tostring(value or "")
 		local result = string.match(value, "^%s*(.-)%s*$")
@@ -6165,6 +6179,9 @@ CloseBtn.MouseButton1Click:Connect(
 			return
 		end
 		run.stopping = true
+		if run.active then
+			run.stopRequestedAt = os.clock()
+		end
 		run.active = false
 		if CustomServers.runs[itemId] == run then
 			CustomServers.runs[itemId] = nil
@@ -6172,7 +6189,10 @@ CloseBtn.MouseButton1Click:Connect(
 		local callbacks = run.stopCallbacks
 		run.stopCallbacks = {}
 		for _, callback in ipairs(callbacks or {}) do
-			pcall(callback)
+			local okCallback, callbackErr = pcall(callback)
+			if not okCallback then
+				CustomServers.reportScriptError(run.itemName, callbackErr)
+			end
 		end
 	end
 
@@ -6198,10 +6218,13 @@ CloseBtn.MouseButton1Click:Connect(
 			CustomServers.runs[item.id] = nil
 		end
 		if run.stopping then
+			if not ok and err ~= CustomServers.stopSentinel then
+				CustomServers.reportScriptError(item.name, err)
+			end
 			return
 		end
 		if not ok and err ~= CustomServers.stopSentinel then
-			CustomServers.notify(translateText("Script error"), "«" .. tostring(item.name) .. "»: " .. tostring(err))
+			CustomServers.reportScriptError(item.name, err)
 		end
 		if run.kind == "toggle" then
 			CustomServers.setToggleVisual(serverId, item, false)
@@ -6209,7 +6232,10 @@ CloseBtn.MouseButton1Click:Connect(
 		local callbacks = run.stopCallbacks
 		run.stopCallbacks = {}
 		for _, callback in ipairs(callbacks or {}) do
-			pcall(callback)
+			local okCallback, callbackErr = pcall(callback)
+			if not okCallback then
+				CustomServers.reportScriptError(item.name, callbackErr)
+			end
 		end
 	end
 
@@ -6217,7 +6243,7 @@ CloseBtn.MouseButton1Click:Connect(
 		CustomServers.stopRun(item.id)
 		local source = type(item.script) == "string" and item.script or ""
 		if CustomServers.trim(source) == "" then
-			CustomServers.notify(translateText("Script error"), "«" .. tostring(item.name) .. "»: " .. translateText("Empty script"))
+			CustomServers.reportScriptError(item.name, translateText("Empty script"))
 			if kind == "toggle" then
 				CustomServers.setToggleVisual(serverId, item, false)
 			end
@@ -6238,8 +6264,10 @@ CloseBtn.MouseButton1Click:Connect(
 		local run = {
 			active = true,
 			itemId = item.id,
+			itemName = item.name,
 			serverId = serverId,
 			kind = kind,
+			cooperative = string.find(source, "isActive", 1, true) ~= nil,
 			stopCallbacks = {},
 			startedAt = os.clock(),
 		}
@@ -6248,36 +6276,77 @@ CloseBtn.MouseButton1Click:Connect(
 		local stopSentinel = CustomServers.stopSentinel
 		local baseTask = task
 		local baseWait = baseTask.wait
+		local COOPERATIVE_STOP_GRACE = 5
 
-		local function cancelWait(seconds)
-			if not run.active then
+		local function ensureCanContinue()
+			if run.active then
+				return true
+			end
+			if not run.cooperative then
 				error(stopSentinel, 0)
 			end
+			local stoppedAt = run.stopRequestedAt
+			if not stoppedAt then
+				stoppedAt = os.clock()
+				run.stopRequestedAt = stoppedAt
+			end
+			if os.clock() - stoppedAt > COOPERATIVE_STOP_GRACE then
+				error(stopSentinel, 0)
+			end
+			return true
+		end
+
+		local function cancelWait(seconds)
 			local duration = tonumber(seconds)
 			if duration == nil or duration < 0 then
 				duration = 0
 			end
+			if not run.active then
+				--// Ожидание уже в коде после цикла. Даём ему выполниться,
+				--// но ограничиваем общее время на остановку.
+				ensureCanContinue()
+				if duration <= 0 then
+					baseWait()
+					ensureCanContinue()
+					return 0
+				end
+				local started = os.clock()
+				while true do
+					local remaining = duration - (os.clock() - started)
+					if remaining <= 0 then
+						break
+					end
+					baseWait(math.min(0.1, remaining))
+					ensureCanContinue()
+				end
+				ensureCanContinue()
+				return duration
+			end
 			if duration <= 0 then
 				local elapsed = baseWait()
 				if not run.active then
-					error(stopSentinel, 0)
+					ensureCanContinue()
 				end
 				return elapsed or 0
 			end
 			local started = os.clock()
 			while true do
-				if not run.active then
-					error(stopSentinel, 0)
-				end
-				local elapsed = os.clock() - started
-				local remaining = duration - elapsed
+				local remaining = duration - (os.clock() - started)
 				if remaining <= 0 then
 					break
 				end
 				baseWait(math.min(0.1, remaining))
+				if not run.active then
+					--// Для скриптов с SpleIII.isActive() не прерываем поток ошибкой:
+					--// цикл сам завершится, и код после него (очистка) выполнится.
+					ensureCanContinue()
+					if run.cooperative then
+						return os.clock() - started
+					end
+				end
 			end
 			if not run.active then
-				error(stopSentinel, 0)
+				ensureCanContinue()
 			end
 			return duration
 		end
@@ -6288,8 +6357,8 @@ CloseBtn.MouseButton1Click:Connect(
 			end
 			local args = table.pack(...)
 			local ok, err = pcall(fn, table.unpack(args, 1, args.n))
-			if not ok and err ~= stopSentinel and run.active then
-				CustomServers.notify(translateText("Script error"), "«" .. tostring(item.name) .. "»: " .. tostring(err))
+			if not ok and err ~= stopSentinel then
+				CustomServers.reportScriptError(item.name, err)
 			end
 		end
 
@@ -6342,7 +6411,10 @@ CloseBtn.MouseButton1Click:Connect(
 			if run.active then
 				run.stopCallbacks[#run.stopCallbacks + 1] = callback
 			else
-				pcall(callback)
+				local okCallback, callbackErr = pcall(callback)
+				if not okCallback then
+					CustomServers.reportScriptError(item.name, callbackErr)
+				end
 			end
 		end
 		api.openServer = function(name)
@@ -6362,7 +6434,7 @@ CloseBtn.MouseButton1Click:Connect(
 			run.active = false
 			run.finished = true
 			CustomServers.runs[item.id] = nil
-			CustomServers.notify(translateText("Script error"), "«" .. tostring(item.name) .. "»: " .. tostring(compileErr or translateText("Compilation failed")))
+			CustomServers.reportScriptError(item.name, compileErr or translateText("Compilation failed"))
 			if kind == "toggle" then
 				CustomServers.setToggleVisual(serverId, item, false)
 			end
@@ -6899,7 +6971,9 @@ CloseBtn.MouseButton1Click:Connect(
 while SpleIII.isActive() do
 	-- действие каждый тик
 	task.wait()
-end]=],
+end
+-- Код после цикла выполнится при выключении тумблера:
+-- здесь можно вернуть объект, отключить соединения и т.п.]=],
 		},
 		{
 			id = "toggle_delay",
