@@ -1,4 +1,4 @@
-local DiscordLib = loadstring(game:HttpGet("https://raw.githubusercontent.com/SpleIII/Roblox-Scripts/3eac9db/SpleIII-UI-Discord.lua"))()
+local DiscordLib = loadstring(game:HttpGet("https://raw.githubusercontent.com/SpleIII/Roblox-Scripts/fc13ca6/SpleIII-UI-Discord.lua"))()
 local win = DiscordLib:Window("SpleIII Tools")
 
 -- Вкладки (Сервера)
@@ -7,7 +7,6 @@ local Cheats = win:Server("Шутеры", "")
 local Clicker = win:Server("Кликер", "")
 local World = win:Server("Мир", "")
 local Misc = win:Server("Прочее", "")
-local Settings = win:Server("Настройки", "")
 local Socials = win:Server("Ссылки", "")
 local Screamer = win:Server("СКРИМЕР", "")
 
@@ -24,8 +23,16 @@ local function uiPanel(channel, title)
     return channel
 end
 
+local function notify(text)
+    pcall(function()
+        DiscordLib:Notification("Читы", text, "Ок")
+    end)
+end
+
 -- Скрытие UI регистрируем сразу, до всех остальных секций: даже если какая-то
 -- функция ниже вызовет ошибку при загрузке, бинд скрытия продолжит работать.
+-- Основной бинд живёт в настройках UI (вкладка «Горячие клавиши»); fallback
+-- остаётся только для старых версий UI-библиотеки.
 local HideUiInput = game:GetService("UserInputService")
 local function toggleMainUI()
     local ok, coreGui = pcall(function()
@@ -39,6 +46,11 @@ local function toggleMainUI()
 end
 
 local hideUiBoundByUI = false
+pcall(function()
+    if DiscordLib.HasBuiltinHideUiBind or DiscordLib.GetHideUiKeybind then
+        hideUiBoundByUI = true
+    end
+end)
 HideUiInput.InputBegan:Connect(function(input, gameProcessed)
     if hideUiBoundByUI then return end
     if input.KeyCode ~= Enum.KeyCode.RightShift then return end
@@ -49,80 +61,6 @@ HideUiInput.InputBegan:Connect(function(input, gameProcessed)
         if not ok or focused then return end
     end
     toggleMainUI()
-end)
-
-local SettingsChannel = Settings:Channel("Настройки")
-local settingsPanel = uiPanel(SettingsChannel, "Настройки")
-local appearancePanel = uiPanel(SettingsChannel, "Внешний вид")
-
--- Выбор темы: сама тема и её сохранение живут в UI-библиотеке (файл SpleIII-Config.json).
-local themeNames = {"Тёмная", "Светлая", "Полночь", "Изумрудная", "Аметист", "Кровавая"}
-pcall(function()
-    if DiscordLib.GetThemes then
-        local themes = DiscordLib:GetThemes()
-        if type(themes) == "table" and #themes > 0 then
-            themeNames = {}
-            for _, theme in ipairs(themes) do
-                themeNames[#themeNames + 1] = theme.name or theme.id
-            end
-        end
-    end
-end)
-local currentThemeName = nil
-pcall(function()
-    if DiscordLib.GetThemeName then
-        currentThemeName = DiscordLib:GetThemeName()
-    elseif DiscordLib.GetTheme then
-        local idMap = {
-            dark = "Тёмная",
-            light = "Светлая",
-            midnight = "Полночь",
-            emerald = "Изумрудная",
-            amethyst = "Аметист",
-            crimson = "Кровавая",
-        }
-        currentThemeName = idMap[DiscordLib:GetTheme()] or "Тёмная"
-    end
-end)
-appearancePanel:Label("Тема сохраняется между запусками")
-local themeDropdown = appearancePanel:Dropdown("Тема", themeNames, function(selected)
-    pcall(function()
-        if DiscordLib.SetTheme then
-            DiscordLib:SetTheme(selected)
-        end
-    end)
-end)
-pcall(function()
-    if themeDropdown and themeDropdown.Set and currentThemeName then
-        themeDropdown:Set(currentThemeName)
-    end
-end)
-pcall(function()
-    if DiscordLib.OnThemeChanged and themeDropdown and themeDropdown.Set then
-        DiscordLib:OnThemeChanged(function(_, themeNameArg)
-            themeDropdown:Set(themeNameArg)
-        end)
-    end
-end)
-
-local hideBindOk = pcall(function()
-    settingsPanel:Bind("Скрыть UI", Enum.KeyCode.RightShift, function(_, pressed)
-        if pressed == false then return end
-        toggleMainUI()
-    end)
-end)
-if hideBindOk then
-    hideUiBoundByUI = true
-end
-
-settingsPanel:Button("Перезайти", function()
-    local sound = Instance.new("Sound", game.Workspace)
-    sound.Volume = 1
-    sound.SoundId = "rbxassetid://123821894082707"
-    sound.Looped = false
-    sound:Play()
-    wait(0.75)
-    game:GetService("TeleportService"):Teleport(game.PlaceId, game:GetService("Players").LocalPlayer)
 end)
 
 -- Функции
@@ -136,12 +74,6 @@ local simpleOk, simpleErr = pcall(function()
     local UserInputService = game:GetService("UserInputService")
     local ContextActionService = game:GetService("ContextActionService")
     local localPlayer = Players.LocalPlayer
-
-    local function notify(text)
-        pcall(function()
-            DiscordLib:Notification("Читы", text, "Ок")
-        end)
-    end
 
     local function syncToggle(text, state)
         local setters = Section._toggleSetters
@@ -223,9 +155,9 @@ local simpleOk, simpleErr = pcall(function()
     end)
 
     flyPanel:Bind("Клавиша флая", Enum.KeyCode.B, function(_, pressed)
-        if pressed then
-            setFlyEnabled(not flyEnabled)
-        end
+        if not pressed then return end
+        if not flyEnabled then return end
+        setFlyEnabled(false)
     end)
 
     --// Ноклип
@@ -295,9 +227,9 @@ local simpleOk, simpleErr = pcall(function()
     end)
 
     noclipPanel:Bind("Клавиша ноклипа", Enum.KeyCode.N, function(_, pressed)
-        if pressed then
-            setNoclipEnabled(not noclipEnabled)
-        end
+        if not pressed then return end
+        if not noclipEnabled then return end
+        setNoclipEnabled(false)
     end)
 
     --// Свободная камера
@@ -447,9 +379,9 @@ local simpleOk, simpleErr = pcall(function()
     end)
 
     freecamPanel:Bind("Клавиша свободной камеры", Enum.KeyCode.P, function(_, pressed)
-        if pressed then
-            setFreecamEnabled(not freecamEnabled)
-        end
+        if not pressed then return end
+        if not freecamEnabled then return end
+        setFreecamEnabled(false)
     end)
 end)
 if not simpleOk then
@@ -2719,6 +2651,7 @@ local chamsPanel = uiPanel(ChamsChannel, "Чамсы")
 chamsPanel:Toggle("Чамсы", false, function(state)
     local esp = initializeESP()
     esp.Chams = state
+    notify(state and "Чамсы - Включены" or "Чамсы - Выключены")
 end)
 
 chamsPanel:Toggle("Видимые", true, function(state)
@@ -4005,6 +3938,7 @@ aimbotMainPanel:Toggle("АимБот", false, function(state)
         aimbotBindActive = false
     end
     syncAimbotState()
+    notify(aimbotEnabled and "АимБот - Включён" or "АимБот - Выключен")
 end)
 
 aimbotMainPanel:Toggle("Silent Aim", false, function(state)
@@ -4080,6 +4014,7 @@ aimbotMainPanel:Bind("Клавиша аимбота", Enum.KeyCode.H, function(i
         if aimbotHeld == pressed then return end
         aimbotHeld = pressed
         syncAimbotState()
+        notify(aimbotHeld and "АимБот: Активен" or "АимБот: На паузе")
         return
     end
     -- Toggle: нажатие ставит наведение на паузу/возобновляет, отпускание игнорируем.
@@ -4385,6 +4320,7 @@ local triggerBotOk, triggerBotErr = pcall(function()
             triggerActive = false
             stopTriggerLoop()
         end
+        notify(state and "Триггер - Включён" or "Триггер - Выключен")
     end)
 
     triggerPanel:Dropdown("Режим (Toggle/Hold)", {"Toggle", "Hold"}, function(selected)
@@ -4412,6 +4348,7 @@ local triggerBotOk, triggerBotErr = pcall(function()
             else
                 releaseTriggerMouse()
             end
+            notify(triggerActive and "Триггер: Активен" or "Триггер: На паузе")
             return
         end
         if not pressed then return end
@@ -4421,6 +4358,7 @@ local triggerBotOk, triggerBotErr = pcall(function()
         else
             releaseTriggerMouse()
         end
+        notify(triggerActive and "Триггер: Активен" or "Триггер: На паузе")
     end)
 
     triggerPanel:Toggle("Проверка команды", false, function(state)
@@ -4479,6 +4417,7 @@ local clickerOk, clickerErr = pcall(function()
     clickerPanel:Toggle("Авто-кликер", false, function(state)
         autoClickerEnabled = state
         autoClicking = state
+        notify(state and "Авто-кликер - Включён" or "Авто-кликер - Выключен")
     end)
 
     clickerPanel:Textbox("Скорость (сек)", "0.1", true, function(txt)
@@ -4492,6 +4431,7 @@ local clickerOk, clickerErr = pcall(function()
         if pressed == false then return end
         if not autoClickerEnabled then return end
         autoClicking = not autoClicking
+        notify(autoClicking and "Кликер: Активен" or "Кликер: На паузе")
     end)
 end)
 if not clickerOk then
@@ -4533,6 +4473,7 @@ local worldOk, worldErr = pcall(function()
             stopTimeLoop()
             lighting.ClockTime = originalClockTime
         end
+        notify(state and "Время - Включено" or "Время - Выключено")
     end)
 
     worldPanel:Slider("Время суток", 0, 24, 12, function(hour)
@@ -4555,28 +4496,75 @@ local miscOk, miscErr = pcall(function()
     local zoomPanel = uiPanel(MiscChannel, "Зум")
 
     local zoomEnabled = false
-    local camera = workspace.CurrentCamera
+    local zoomHolding = false
+    local zoomFov = 30
+    local DEFAULT_ZOOM_RESTORE_FOV = 70
+    local zoomRestoreFov = nil
 
-    UserInputService.InputBegan:Connect(function(input, gameProcessed)
-        if gameProcessed then return end
-        if not zoomEnabled then return end
-        if input.KeyCode == Enum.KeyCode.Z then
-            camera.FieldOfView = 20
-        end
-    end)
+    local function getZoomCamera()
+        return workspace.CurrentCamera
+    end
 
-    UserInputService.InputEnded:Connect(function(input, gameProcessed)
-        if gameProcessed then return end
-        if not zoomEnabled then return end
-        if input.KeyCode == Enum.KeyCode.Z then
-            camera.FieldOfView = 70
+    local function restoreZoomFov()
+        local cam = getZoomCamera()
+        if cam then
+            cam.FieldOfView = zoomRestoreFov or DEFAULT_ZOOM_RESTORE_FOV
         end
-    end)
+    end
+
+    local function setZoomHolding(state)
+        state = state and true or false
+        if not zoomEnabled then
+            if zoomHolding then
+                zoomHolding = false
+                restoreZoomFov()
+            end
+            return
+        end
+        if zoomHolding == state then return end
+        zoomHolding = state
+        local cam = getZoomCamera()
+        if state then
+            if cam then
+                if zoomRestoreFov == nil then
+                    zoomRestoreFov = cam.FieldOfView
+                end
+                cam.FieldOfView = math.clamp(zoomFov, 20, 70)
+            end
+            notify("Зум: Активен")
+        else
+            restoreZoomFov()
+            notify("Зум: На паузе")
+        end
+    end
 
     zoomPanel:Toggle("Включить зум", false, function(state)
-        zoomEnabled = state
-        if not state then
-            camera.FieldOfView = 70
+        zoomEnabled = state and true or false
+        if zoomEnabled then
+            local cam = getZoomCamera()
+            zoomRestoreFov = cam and cam.FieldOfView or DEFAULT_ZOOM_RESTORE_FOV
+            zoomHolding = false
+            notify("Зум - Включён")
+        else
+            zoomHolding = false
+            restoreZoomFov()
+            zoomRestoreFov = nil
+            notify("Зум - Выключен")
+        end
+    end)
+
+    zoomPanel:Bind("Клавиша зума", Enum.KeyCode.Z, function(_, pressed)
+        if not zoomEnabled then return end
+        setZoomHolding(pressed and true or false)
+    end)
+
+    zoomPanel:Slider("Сила зума (FOV)", 20, 70, 30, function(value)
+        zoomFov = math.clamp(tonumber(value) or 30, 20, 70)
+        if zoomEnabled and zoomHolding then
+            local cam = getZoomCamera()
+            if cam then
+                cam.FieldOfView = zoomFov
+            end
         end
     end)
 
