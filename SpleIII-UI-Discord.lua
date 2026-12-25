@@ -38,7 +38,17 @@ local function MakeDraggable(topbarobject, object)
 				StartPosition.Y.Scale,
 				StartPosition.Y.Offset + Delta.Y
 			)
-		object.Position = pos
+		-- Окно нельзя утащить за пределы экрана: иначе остаётся лишь узкая полоска.
+		local viewport = workspace.CurrentCamera and workspace.CurrentCamera.ViewportSize or Vector2.new(1280, 720)
+		local size = object.AbsoluteSize
+		local anchor = object.AnchorPoint
+		local centerX = pos.X.Scale * viewport.X + pos.X.Offset
+		local centerY = pos.Y.Scale * viewport.Y + pos.Y.Offset
+		local left = centerX - size.X * anchor.X
+		local top = centerY - size.Y * anchor.Y
+		left = math.clamp(left, 0, math.max(0, viewport.X - size.X))
+		top = math.clamp(top, 0, math.max(0, viewport.Y - size.Y))
+		object.Position = UDim2.new(0, left + size.X * anchor.X, 0, top + size.Y * anchor.Y)
 	end
 
 	topbarobject.InputBegan:Connect(
@@ -563,11 +573,369 @@ Discord.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
 		{ "Discord Server", "Дискорд Сервер" },
 		{ "Discord Studio", "Дискорд Студия" },
 		{ "Telegram", "Телеграм" },
+		--// Горячие клавиши, уведомления модулей и языковая панель.
+		{ "Hotkeys", "Горячие клавиши" },
+		{ "HOTKEYS", "ГОРЯЧИЕ КЛАВИШИ" },
+		{ "Hide UI shortcut", "Бинд скрытия UI" },
+		{ "Click the key below and press a new key to change the hide UI shortcut.", "Нажмите на поле ниже и нажмите новую клавишу, чтобы изменить бинд скрытия UI." },
+		{ "Press key", "Нажмите клавишу" },
+		{ "Choose a language", "Выберите язык" },
+		{ "Choose the language you want Discord to display in.", "Выберите язык, на котором будет отображаться Discord." },
+		{ "Aimbot - Enabled", "АимБот - Включён" },
+		{ "Aimbot - Disabled", "АимБот - Выключен" },
+		{ "TriggerBot - Enabled", "Триггер - Включён" },
+		{ "TriggerBot - Disabled", "Триггер - Выключен" },
+		{ "TriggerBot: Active", "Триггер: Активен" },
+		{ "TriggerBot: Paused", "Триггер: На паузе" },
+		{ "Auto clicker - Enabled", "Авто-кликер - Включён" },
+		{ "Auto clicker - Disabled", "Авто-кликер - Выключен" },
+		{ "Clicker: Active", "Кликер: Активен" },
+		{ "Clicker: Paused", "Кликер: На паузе" },
+		{ "Chams - Enabled", "Чамсы - Включены" },
+		{ "Chams - Disabled", "Чамсы - Выключены" },
+		{ "Time - Enabled", "Время - Включено" },
+		{ "Time - Disabled", "Время - Выключено" },
+		{ "Zoom key", "Клавиша зума" },
+		{ "Zoom strength (FOV)", "Сила зума (FOV)" },
+		{ "Zoom - Enabled", "Зум - Включён" },
+		{ "Zoom - Disabled", "Зум - Выключен" },
+		{ "Zoom: Active", "Зум: Активен" },
+		{ "Zoom: Paused", "Зум: На паузе" },
+	}
+
+	--// Переводы на украинский и польский (ключ — английская строка из LANGUAGE_PAIRS).
+	local LANGUAGE_TRANSLATIONS = {
+		uk = {
+			["Dark"] = "Темна",
+			["Light"] = "Світла",
+			["Midnight"] = "Північ",
+			["Emerald"] = "Смарагдова",
+			["Amethyst"] = "Аметист",
+			["Crimson"] = "Кривава",
+			["My Account"] = "Обліковий запис",
+			["Appearance"] = "Зовнішній вигляд",
+			["Language"] = "Мова",
+			["SETTINGS"] = "НАЛАШТУВАННЯ",
+			["MY ACCOUNT"] = "ОБЛІКОВИЙ ЗАПИС",
+			["APPEARANCE"] = "ЗОВНІШНІЙ ВИГЛЯД",
+			["LANGUAGE"] = "МОВА",
+			["HOTKEYS"] = "ГАРЯЧІ КЛАВІШІ",
+			["Interface theme. Your choice is saved automatically."] = "Тема інтерфейсу. Вибір зберігається автоматично.",
+			["Edit"] = "Змінити",
+			["Change"] = "Змінити",
+			["Close"] = "Закрити",
+			["Reset"] = "Скинути",
+			["Change your avatar"] = "Змінити аватар",
+			["Enter your new profile in a Roblox decal link."] = "Введіть посилання на нову декаль Roblox.",
+			["Change your username"] = "Змінити ім'я користувача",
+			["Enter your new username."] = "Введіть нове ім'я користувача.",
+			["USERNAME"] = "ІМ'Я КОРИСТУВАЧА",
+			["CHAGNE    AVATAR"] = "ЗМІНИТИ    АВАТАР",
+			["LMB"] = "ЛКМ",
+			["RMB"] = "ПКМ",
+			["MMB"] = "СКМ",
+			["Functions"] = "Функції",
+			["Shooters"] = "Шутери",
+			["Clicker"] = "Клікер",
+			["World"] = "Світ",
+			["Misc"] = "Різне",
+			["Settings"] = "Налаштування",
+			["Links"] = "Посилання",
+			["SCREAMER"] = "СКРИМЕР",
+			["Simple functions"] = "Прості функції",
+			["Chams"] = "Чамси",
+			["Checks"] = "Перевірки",
+			["Aim settings"] = "Налаштування наведення",
+			["Zoom"] = "Зум",
+			["Teleport to players"] = "Телепорт до гравців",
+			["DO NOT PRESS"] = "НЕ НАТИСКАЙ",
+			["Theme is saved between launches"] = "Тема зберігається між запусками",
+			["Theme"] = "Тема",
+			["Hide UI"] = "Приховати UI",
+			["Rejoin"] = "Перезайти",
+			["Cheats"] = "Чити",
+			["OK"] = "Ок",
+			["Fly"] = "Флай",
+			["Fly - Enabled"] = "Флай - Увімкнено",
+			["Fly - Disabled"] = "Флай - Вимкнено",
+			["Fly key"] = "Клавіша флая",
+			["Noclip"] = "Нокліп",
+			["Noclip - Enabled"] = "Нокліп - Увімкнено",
+			["Noclip - Disabled"] = "Нокліп - Вимкнено",
+			["Noclip key"] = "Клавіша нокліпа",
+			["Freecam"] = "Вільна камера",
+			["Freecam - Enabled"] = "Вільна камера - Увімкнена",
+			["Freecam - Disabled"] = "Вільна камера - Вимкнена",
+			["Freecam key"] = "Клавіша вільної камери",
+			["Character settings"] = "Параметри персонажа",
+			["Walk speed"] = "Швидкість бігу",
+			["Reset speed"] = "Скинути швидкість",
+			["Jump power"] = "Сила стрибка",
+			["Reset jump"] = "Скинути стрибок",
+			["Gravity"] = "Гравітація",
+			["Reset gravity"] = "Скинути гравітацію",
+			["WallHack"] = "ВаллХак",
+			["WallHack - Enabled"] = "WallHack - Увімкнено",
+			["WallHack - Disabled"] = "WallHack - Вимкнено",
+			["Box"] = "Бокс",
+			["Nickname"] = "Нікнейм",
+			["Health"] = "Здоров'я",
+			["Tracer"] = "Трейсер",
+			["Distance"] = "Дистанція",
+			["Ignore bots"] = "Ігнорувати ботів",
+			["Team check"] = "Перевірка команди",
+			["Wall check"] = "Перевірка стін",
+			["Skeleton"] = "Скелет",
+			["Bypass #2: ESP objects"] = "Обхід №2: ESP об'єктами",
+			["Visible"] = "Видимі",
+			["Visible color"] = "Колір видимих",
+			["Invisible"] = "Невидимі",
+			["Invisible color"] = "Колір невидимих",
+			["Chams transparency"] = "Прозорість чамсів",
+			["Aimbot"] = "АімБот",
+			["Silent Aim - Enabled (weapon/bodycam)"] = "Silent Aim - Увімкнено (зброя/bodycam)",
+			["Silent Aim - Enabled"] = "Silent Aim - Увімкнено",
+			["Silent Aim is not supported by this executor"] = "Silent Aim не підтримується цим виконавцем",
+			["Silent Aim - Disabled"] = "Silent Aim - Вимкнено",
+			["Keep target"] = "Зберігати ціль",
+			["Aimbot mode (Toggle/Hold)"] = "Режим аімбота (Toggle/Hold)",
+			["Aimbot mode: Toggle"] = "Режим аімбота: Toggle",
+			["Aimbot mode: Hold"] = "Режим аімбота: Hold",
+			["Aimbot key"] = "Клавіша аімбота",
+			["Aimbot: Active"] = "АімБот: Активен",
+			["Aimbot: Paused"] = "АімБот: На паузі",
+			["Smoothing (0 — sharp, 100 — smooth)"] = "Згладжування (0 — різко, 100 — плавно)",
+			["Max distance (0 = unlimited)"] = "Макс. дистанція (0 = без ліміту)",
+			["Target priority"] = "Пріоритет цілі",
+			["Priority: FOV"] = "Пріоритет: FOV",
+			["Priority: Distance"] = "Пріоритет: Дистанція",
+			["Priority: Health"] = "Пріоритет: Здоров'я",
+			["Aim mode"] = "Режим наведення",
+			["Auto"] = "Авто",
+			["Mouse (camera)"] = "Миша (камера)",
+			["Cursor"] = "Курсор",
+			["Weapon (bodycam)"] = "Зброя (bodycam)",
+			["Weapon bodycam not found, auto mode enabled"] = "Зброю bodycam не знайдено, увімкнено авторежим",
+			["Aim: Auto"] = "Наведення: Авто",
+			["Aim: Mouse (camera)"] = "Наведення: Миша (камера)",
+			["Aim: Cursor"] = "Наведення: Курсор",
+			["Aim: CFrame (bodycam)"] = "Наведення: CFrame (bodycam)",
+			["Aim: Weapon (bodycam)"] = "Наведення: Зброя (bodycam)",
+			["Enable"] = "Увімкнути",
+			["Mode (Toggle/Hold)"] = "Режим (Toggle/Hold)",
+			["Trigger key"] = "Клавіша тригера",
+			["Shoot at bots/NPC"] = "Стріляти по ботам/NPC",
+			["Capture radius (px)"] = "Радіус захоплення (px)",
+			["Delay between shots (ms)"] = "Затримка між пострілами (мс)",
+			["Auto clicker"] = "Авто-клікер",
+			["Speed (sec)"] = "Швидкість (сек)",
+			["Clicker key"] = "Клавіша клікера",
+			["Change time"] = "Змінити час",
+			["Time of day"] = "Час доби",
+			["Reset time"] = "Скинути час",
+			["Enable zoom"] = "Увімкнути зум",
+			["Select player"] = "Вибрати гравця",
+			["Refresh list"] = "Оновити список",
+			["Teleport to player"] = "Телепорт до гравця",
+			["Discord Server"] = "Діскорд Сервер",
+			["Discord Studio"] = "Діскорд Студія",
+			["Telegram"] = "Телеграм",
+			["Hotkeys"] = "Гарячі клавіші",
+			["Hide UI shortcut"] = "Бінд приховування UI",
+			["Click the key below and press a new key to change the hide UI shortcut."] = "Натисніть на поле нижче й натисніть нову клавішу, щоб змінити бінд приховування UI.",
+			["Press key"] = "Натисніть клавішу",
+			["Choose a language"] = "Виберіть мову",
+			["Choose the language you want Discord to display in."] = "Виберіть мову, якою відображатиметься Discord.",
+			["Aimbot - Enabled"] = "АімБот - Увімкнено",
+			["Aimbot - Disabled"] = "АімБот - Вимкнено",
+			["TriggerBot - Enabled"] = "Тригер - Увімкнено",
+			["TriggerBot - Disabled"] = "Тригер - Вимкнено",
+			["TriggerBot: Active"] = "Тригер: Активний",
+			["TriggerBot: Paused"] = "Тригер: На паузі",
+			["Auto clicker - Enabled"] = "Авто-клікер - Увімкнено",
+			["Auto clicker - Disabled"] = "Авто-клікер - Вимкнено",
+			["Clicker: Active"] = "Клікер: Активний",
+			["Clicker: Paused"] = "Клікер: На паузі",
+			["Chams - Enabled"] = "Чамси - Увімкнено",
+			["Chams - Disabled"] = "Чамси - Вимкнено",
+			["Time - Enabled"] = "Час - Увімкнено",
+			["Time - Disabled"] = "Час - Вимкнено",
+			["Zoom key"] = "Клавіша зуму",
+			["Zoom strength (FOV)"] = "Сила зуму (FOV)",
+			["Zoom - Enabled"] = "Зум - Увімкнено",
+			["Zoom - Disabled"] = "Зум - Вимкнено",
+			["Zoom: Active"] = "Зум: Активний",
+			["Zoom: Paused"] = "Зум: На паузі",
+		},
+		pl = {
+			["Dark"] = "Ciemny",
+			["Light"] = "Jasny",
+			["Midnight"] = "Północ",
+			["Emerald"] = "Szmaragd",
+			["Amethyst"] = "Ametyst",
+			["Crimson"] = "Krwawy",
+			["My Account"] = "Moje konto",
+			["Appearance"] = "Wygląd",
+			["Language"] = "Język",
+			["SETTINGS"] = "USTAWIENIA",
+			["MY ACCOUNT"] = "MOJE KONTO",
+			["APPEARANCE"] = "WYGLĄD",
+			["LANGUAGE"] = "JĘZYK",
+			["HOTKEYS"] = "SKRÓTY KLAWISZOWE",
+			["Interface theme. Your choice is saved automatically."] = "Motyw interfejsu. Wybór jest zapisywany automatycznie.",
+			["Edit"] = "Edytuj",
+			["Change"] = "Zmień",
+			["Close"] = "Zamknij",
+			["Reset"] = "Resetuj",
+			["Change your avatar"] = "Zmień awatar",
+			["Enter your new profile in a Roblox decal link."] = "Wprowadź link do nowej naklejki Roblox.",
+			["Change your username"] = "Zmień nazwę użytkownika",
+			["Enter your new username."] = "Wprowadź nową nazwę użytkownika.",
+			["USERNAME"] = "NAZWA UŻYTKOWNIKA",
+			["CHAGNE    AVATAR"] = "ZMIEŃ    AWATAR",
+			["LMB"] = "LPM",
+			["RMB"] = "PPM",
+			["MMB"] = "ŚPM",
+			["Functions"] = "Funkcje",
+			["Shooters"] = "Strzelanki",
+			["Clicker"] = "Kliker",
+			["World"] = "Świat",
+			["Misc"] = "Różne",
+			["Settings"] = "Ustawienia",
+			["Links"] = "Linki",
+			["SCREAMER"] = "KRZYK",
+			["Simple functions"] = "Proste funkcje",
+			["Chams"] = "Chamsy",
+			["Checks"] = "Sprawdzanie",
+			["Aim settings"] = "Ustawienia celowania",
+			["Zoom"] = "Zoom",
+			["Teleport to players"] = "Teleport do graczy",
+			["DO NOT PRESS"] = "NIE NACISKAJ",
+			["Theme is saved between launches"] = "Motyw jest zapisywany między uruchomieniami",
+			["Theme"] = "Motyw",
+			["Hide UI"] = "Ukryj UI",
+			["Rejoin"] = "Dołącz ponownie",
+			["Cheats"] = "Cheaty",
+			["OK"] = "OK",
+			["Fly"] = "Lot",
+			["Fly - Enabled"] = "Lot - Włączony",
+			["Fly - Disabled"] = "Lot - Wyłączony",
+			["Fly key"] = "Klawisz lotu",
+			["Noclip"] = "Noclip",
+			["Noclip - Enabled"] = "Noclip - Włączony",
+			["Noclip - Disabled"] = "Noclip - Wyłączony",
+			["Noclip key"] = "Klawisz noclip",
+			["Freecam"] = "Wolna kamera",
+			["Freecam - Enabled"] = "Wolna kamera - Włączona",
+			["Freecam - Disabled"] = "Wolna kamera - Wyłączona",
+			["Freecam key"] = "Klawisz wolnej kamery",
+			["Character settings"] = "Ustawienia postaci",
+			["Walk speed"] = "Szybkość chodu",
+			["Reset speed"] = "Resetuj szybkość",
+			["Jump power"] = "Siła skoku",
+			["Reset jump"] = "Resetuj skok",
+			["Gravity"] = "Grawitacja",
+			["Reset gravity"] = "Resetuj grawitację",
+			["WallHack"] = "WallHack",
+			["WallHack - Enabled"] = "WallHack - Włączony",
+			["WallHack - Disabled"] = "WallHack - Wyłączony",
+			["Box"] = "Pudełko",
+			["Nickname"] = "Nick",
+			["Health"] = "Zdrowie",
+			["Tracer"] = "Smuga",
+			["Distance"] = "Odległość",
+			["Ignore bots"] = "Ignoruj boty",
+			["Team check"] = "Sprawdzanie drużyny",
+			["Wall check"] = "Sprawdzanie ścian",
+			["Skeleton"] = "Szkielet",
+			["Bypass #2: ESP objects"] = "Obejście #2: obiekty ESP",
+			["Visible"] = "Widoczni",
+			["Visible color"] = "Kolor widocznych",
+			["Invisible"] = "Niewidoczni",
+			["Invisible color"] = "Kolor niewidocznych",
+			["Chams transparency"] = "Przezroczystość chams",
+			["Aimbot"] = "Aimbot",
+			["Silent Aim - Enabled (weapon/bodycam)"] = "Silent Aim - Włączony (broń/bodycam)",
+			["Silent Aim - Enabled"] = "Silent Aim - Włączony",
+			["Silent Aim is not supported by this executor"] = "Silent Aim nie jest obsługiwany przez ten executor",
+			["Silent Aim - Disabled"] = "Silent Aim - Wyłączony",
+			["Keep target"] = "Trzymaj cel",
+			["Aimbot mode (Toggle/Hold)"] = "Tryb aimbota (Toggle/Hold)",
+			["Aimbot mode: Toggle"] = "Tryb aimbota: Toggle",
+			["Aimbot mode: Hold"] = "Tryb aimbota: Hold",
+			["Aimbot key"] = "Klawisz aimbota",
+			["Aimbot: Active"] = "Aimbot: Aktywny",
+			["Aimbot: Paused"] = "Aimbot: Wstrzymany",
+			["Smoothing (0 — sharp, 100 — smooth)"] = "Wygładzanie (0 — ostro, 100 — płynnie)",
+			["Max distance (0 = unlimited)"] = "Maks. odległość (0 = bez limitu)",
+			["Target priority"] = "Priorytet celu",
+			["Priority: FOV"] = "Priorytet: FOV",
+			["Priority: Distance"] = "Priorytet: Odległość",
+			["Priority: Health"] = "Priorytet: Zdrowie",
+			["Aim mode"] = "Tryb celowania",
+			["Auto"] = "Auto",
+			["Mouse (camera)"] = "Mysz (kamera)",
+			["Cursor"] = "Kursor",
+			["Weapon (bodycam)"] = "Broń (bodycam)",
+			["Weapon bodycam not found, auto mode enabled"] = "Nie znaleziono broni bodycam, włączono tryb auto",
+			["Aim: Auto"] = "Celowanie: Auto",
+			["Aim: Mouse (camera)"] = "Celowanie: Mysz (kamera)",
+			["Aim: Cursor"] = "Celowanie: Kursor",
+			["Aim: CFrame (bodycam)"] = "Celowanie: CFrame (bodycam)",
+			["Aim: Weapon (bodycam)"] = "Celowanie: Broń (bodycam)",
+			["Enable"] = "Włącz",
+			["Mode (Toggle/Hold)"] = "Tryb (Toggle/Hold)",
+			["Trigger key"] = "Klawisz triggera",
+			["Shoot at bots/NPC"] = "Strzelaj do botów/NPC",
+			["Capture radius (px)"] = "Promień przechwytywania (px)",
+			["Delay between shots (ms)"] = "Opóźnienie między strzałami (ms)",
+			["Auto clicker"] = "Auto kliker",
+			["Speed (sec)"] = "Szybkość (sek)",
+			["Clicker key"] = "Klawisz klikera",
+			["Change time"] = "Zmień czas",
+			["Time of day"] = "Pora dnia",
+			["Reset time"] = "Resetuj czas",
+			["Enable zoom"] = "Włącz zoom",
+			["Select player"] = "Wybierz gracza",
+			["Refresh list"] = "Odśwież listę",
+			["Teleport to player"] = "Teleportuj do gracza",
+			["Discord Server"] = "Serwer Discord",
+			["Discord Studio"] = "Studio Discord",
+			["Telegram"] = "Telegram",
+			["Hotkeys"] = "Skróty klawiszowe",
+			["Hide UI shortcut"] = "Skrót ukrywania UI",
+			["Click the key below and press a new key to change the hide UI shortcut."] = "Kliknij pole poniżej i naciśnij nowy klawisz, aby zmienić skrót ukrywania UI.",
+			["Press key"] = "Naciśnij klawisz",
+			["Choose a language"] = "Wybierz język",
+			["Choose the language you want Discord to display in."] = "Wybierz język wyświetlania Discorda.",
+			["Aimbot - Enabled"] = "Aimbot - Włączony",
+			["Aimbot - Disabled"] = "Aimbot - Wyłączony",
+			["TriggerBot - Enabled"] = "TriggerBot - Włączony",
+			["TriggerBot - Disabled"] = "TriggerBot - Wyłączony",
+			["TriggerBot: Active"] = "TriggerBot: Aktywny",
+			["TriggerBot: Paused"] = "TriggerBot: Wstrzymany",
+			["Auto clicker - Enabled"] = "Auto kliker - Włączony",
+			["Auto clicker - Disabled"] = "Auto kliker - Wyłączony",
+			["Clicker: Active"] = "Kliker: Aktywny",
+			["Clicker: Paused"] = "Kliker: Wstrzymany",
+			["Chams - Enabled"] = "Chamsy - Włączone",
+			["Chams - Disabled"] = "Chamsy - Wyłączone",
+			["Time - Enabled"] = "Czas - Włączony",
+			["Time - Disabled"] = "Czas - Wyłączony",
+			["Zoom key"] = "Klawisz zoomu",
+			["Zoom strength (FOV)"] = "Siła zoomu (FOV)",
+			["Zoom - Enabled"] = "Zoom - Włączony",
+			["Zoom - Disabled"] = "Zoom - Wyłączony",
+			["Zoom: Active"] = "Zoom: Aktywny",
+			["Zoom: Paused"] = "Zoom: Wstrzymany",
+		},
 	}
 
 	local LANGUAGES = {
-		{ id = "en", native = "English, US", names = { en = "English, US", ru = "Английский, США" } },
-		{ id = "ru", native = "Русский", names = { en = "Russian", ru = "Русский" } },
+		{ id = "en", native = "English, US", names = { en = "English, US", ru = "Английский, США", uk = "Англійська, США", pl = "Angielski, USA" } },
+		{ id = "ru", native = "Русский", names = { en = "Russian", ru = "Русский", uk = "Російська", pl = "Rosyjski" } },
+		{ id = "uk", native = "Українська", names = { en = "Ukrainian", ru = "Украинский", uk = "Українська", pl = "Ukraiński" } },
+		{ id = "pl", native = "Polski", names = { en = "Polish", ru = "Польский", uk = "Польська", pl = "Polski" } },
 	}
 
 	local function resolveLanguageId(value)
@@ -583,6 +951,8 @@ Discord.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
 		end
 		if lowered == "english" or lowered == "en-us" then return "en" end
 		if lowered == "russian" or lowered == "ru-ru" then return "ru" end
+		if lowered == "ukrainian" or lowered == "uk-ua" then return "uk" end
+		if lowered == "polish" or lowered == "pl-pl" then return "pl" end
 		return nil
 	end
 
@@ -604,12 +974,32 @@ Discord.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
 		end
 	end
 
+	local UK_TEXT = LANGUAGE_TRANSLATIONS.uk or {}
+	local PL_TEXT = LANGUAGE_TRANSLATIONS.pl or {}
+	local TEXT_TO_KEY = {}
+	for _, pair in ipairs(LANGUAGE_PAIRS) do
+		TEXT_TO_KEY[pair[1]] = pair[1]
+		TEXT_TO_KEY[pair[2]] = pair[1]
+	end
+	for _, map in ipairs({ UK_TEXT, PL_TEXT }) do
+		for key, value in pairs(map) do
+			if TEXT_TO_KEY[value] == nil then
+				TEXT_TO_KEY[value] = key
+			end
+		end
+	end
+
 	local function translateText(text)
 		if type(text) ~= "string" or text == "" then return text end
+		local key = TEXT_TO_KEY[text] or text
 		if LanguageState.id == "ru" then
-			return RU_TEXT[text] or text
+			return RU_TEXT[key] or key
+		elseif LanguageState.id == "uk" then
+			return UK_TEXT[key] or key
+		elseif LanguageState.id == "pl" then
+			return PL_TEXT[key] or key
 		end
-		return EN_TEXT[text] or text
+		return key
 	end
 
 	local languageChangedCallbacks = {}
@@ -664,11 +1054,12 @@ Discord.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
 				return
 			end
 		end
-		if not RU_TEXT[current] and not EN_TEXT[current] then
+		local key = TEXT_TO_KEY[current]
+		if not key then
 			languageRecords[instance] = nil
 			return
 		end
-		rec = { key = current }
+		rec = { key = key }
 		languageRecords[instance] = rec
 		applyLanguageRecord(instance, rec)
 	end
@@ -1143,12 +1534,18 @@ function DiscordLib:Window(text)
 	local maximized = false
 	local fs = false
 	local settingsopened = false
+	local openSettings, closeSettings
+	local setWindowTargetSize, toggleWindowMinimized, toggleWindowMaximized
+	local TOP_BAR_HEIGHT = 29
+	local BASE_WIDTH, BASE_HEIGHT = 681, 396
+	local targetW, targetH = BASE_WIDTH, BASE_HEIGHT
+	local layoutUpdaters = {}
+	local registerLayoutUpdater
 	local MainFrame = Instance.new("Frame")
 	local TopFrame = Instance.new("Frame")
 	local Title = Instance.new("TextLabel")
 	local CloseBtn = Instance.new("TextButton")
 	local CloseIcon = Instance.new("ImageLabel")
-	local MinimizeBtn = Instance.new("TextButton")
 	local MinimizeIcon = Instance.new("ImageLabel")
 	local ServersHolder = Instance.new("Folder")
 	local Userpad = Instance.new("Frame")
@@ -1186,16 +1583,16 @@ function DiscordLib:Window(text)
 	TopFrame.BackgroundColor3 = Color3.fromRGB(31, 33, 36)
 	TopFrame.BackgroundTransparency = 0
 	TopFrame.BorderSizePixel = 0
-	TopFrame.Position = UDim2.new(-0.000658480625, 0, 0, 0)
-	TopFrame.Size = UDim2.new(0, 681, 0, 32)
+	TopFrame.Position = UDim2.new(0, 0, 0, 0)
+	TopFrame.Size = UDim2.new(0, 681, 0, TOP_BAR_HEIGHT)
 
 	TopFrameHolder.Name = "TopFrameHolder"
 	TopFrameHolder.Parent = TopFrame
 	TopFrameHolder.BackgroundColor3 = Color3.fromRGB(32, 34, 37)
 	TopFrameHolder.BackgroundTransparency = 1.000
 	TopFrameHolder.BorderSizePixel = 0
-	TopFrameHolder.Position = UDim2.new(-0.000658480625, 0, 0, 0)
-	TopFrameHolder.Size = UDim2.new(0, 681, 0, 32)
+	TopFrameHolder.Position = UDim2.new(0, 0, 0, 0)
+	TopFrameHolder.Size = UDim2.new(0, 681, 0, TOP_BAR_HEIGHT)
 
 	--// Центр титлбара: аватар + название окна, как в новом Discord.
 	local TopTextService = game:GetService("TextService")
@@ -1215,7 +1612,7 @@ function DiscordLib:Window(text)
 	TopAvatar.Name = "TopAvatar"
 	TopAvatar.Parent = TopFrame
 	TopAvatar.AnchorPoint = Vector2.new(0, 0.5)
-	TopAvatar.Position = UDim2.new(0, topGroupLeft, 0, 16)
+	TopAvatar.Position = UDim2.new(0, topGroupLeft, 0, TOP_BAR_HEIGHT / 2)
 	TopAvatar.Size = UDim2.new(0, 22, 0, 22)
 	TopAvatar.BackgroundColor3 = Color3.fromRGB(31, 33, 36)
 	TopAvatar.BorderSizePixel = 0
@@ -1232,7 +1629,7 @@ function DiscordLib:Window(text)
 	Title.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
 	Title.BackgroundTransparency = 1.000
 	Title.Position = UDim2.new(0, topGroupLeft + 30, 0, 0)
-	Title.Size = UDim2.new(0, topTitleWidth + 12, 0, 32)
+	Title.Size = UDim2.new(0, topTitleWidth + 12, 0, TOP_BAR_HEIGHT)
 	Title.Font = Enum.Font.GothamBold
 	Title.Text = topTitleText
 	Title.TextColor3 = Color3.fromRGB(255, 255, 255)
@@ -1241,141 +1638,12 @@ function DiscordLib:Window(text)
 	Title.TextYAlignment = Enum.TextYAlignment.Center
 	Title.ZIndex = 11
 
-	--// Навигационные стрелки слева.
-	local BackBtn = Instance.new("TextButton")
-	BackBtn.Name = "BackBtn"
-	BackBtn.Parent = TopFrame
-	BackBtn.BackgroundColor3 = Color3.fromRGB(31, 33, 36)
-	BackBtn.BackgroundTransparency = 0
-	BackBtn.BorderSizePixel = 0
-	BackBtn.Position = UDim2.new(0, 10, 0, 4)
-	BackBtn.Size = UDim2.new(0, 24, 0, 24)
-	BackBtn.AutoButtonColor = false
-	BackBtn.Font = Enum.Font.Gotham
-	BackBtn.Text = "←"
-	BackBtn.TextColor3 = Color3.fromRGB(184, 186, 189)
-	BackBtn.TextSize = 17
-	BackBtn.ZIndex = 10
-	local BackBtnCorner = Instance.new("UICorner")
-	BackBtnCorner.CornerRadius = UDim.new(0, 6)
-	BackBtnCorner.Parent = BackBtn
-
-	local ForwardBtn = Instance.new("TextButton")
-	ForwardBtn.Name = "ForwardBtn"
-	ForwardBtn.Parent = TopFrame
-	ForwardBtn.BackgroundColor3 = Color3.fromRGB(31, 33, 36)
-	ForwardBtn.BackgroundTransparency = 0
-	ForwardBtn.BorderSizePixel = 0
-	ForwardBtn.Position = UDim2.new(0, 36, 0, 4)
-	ForwardBtn.Size = UDim2.new(0, 24, 0, 24)
-	ForwardBtn.AutoButtonColor = false
-	ForwardBtn.Font = Enum.Font.Gotham
-	ForwardBtn.Text = "→"
-	ForwardBtn.TextColor3 = Color3.fromRGB(184, 186, 189)
-	ForwardBtn.TextSize = 17
-	ForwardBtn.ZIndex = 10
-	local ForwardBtnCorner = Instance.new("UICorner")
-	ForwardBtnCorner.CornerRadius = UDim.new(0, 6)
-	ForwardBtnCorner.Parent = ForwardBtn
-
-	--// Кнопки-иконки справа.
-	local function createTopIconButton(name, xOffset, width)
-		local btn = Instance.new("TextButton")
-		btn.Name = name
-		btn.Parent = TopFrame
-		btn.BackgroundColor3 = Color3.fromRGB(31, 33, 36)
-		btn.BackgroundTransparency = 0
-		btn.BorderSizePixel = 0
-		btn.Position = UDim2.new(1, xOffset, 0, 4)
-		btn.Size = UDim2.new(0, width, 0, 24)
-		btn.AutoButtonColor = false
-		btn.Font = Enum.Font.Gotham
-		btn.Text = ""
-		btn.TextColor3 = Color3.fromRGB(184, 186, 189)
-		btn.TextSize = 14
-		btn.ZIndex = 10
-		local corner = Instance.new("UICorner")
-		corner.CornerRadius = UDim.new(0, 6)
-		corner.Parent = btn
-		return btn
-	end
-
-	local InboxBtn = createTopIconButton("InboxBtn", -204, 28)
-	local InboxBars = {}
-	local function makeInboxBar(ax, ay, xOffset, yOffset, width, height)
-		local bar = Instance.new("Frame")
-		bar.Parent = InboxBtn
-		bar.AnchorPoint = Vector2.new(ax, ay)
-		bar.Position = UDim2.new(0.5, xOffset, 0.5, yOffset)
-		bar.Size = UDim2.new(0, width, 0, height)
-		bar.BackgroundColor3 = Color3.fromRGB(184, 186, 189)
-		bar.BorderSizePixel = 0
-		InboxBars[#InboxBars + 1] = bar
-		return bar
-	end
-	makeInboxBar(0.5, 1, 0, 3, 13, 1.5)
-	makeInboxBar(0, 1, -6, 3, 1.5, 8)
-	makeInboxBar(1, 1, 6, 3, 1.5, 8)
-	makeInboxBar(0.5, 1, 0, -3, 8, 1.5)
-
-	local HelpBtn = createTopIconButton("HelpBtn", -174, 28)
-	local HelpCircle = Instance.new("Frame")
-	HelpCircle.Name = "HelpCircle"
-	HelpCircle.Parent = HelpBtn
-	HelpCircle.AnchorPoint = Vector2.new(0.5, 0.5)
-	HelpCircle.Position = UDim2.new(0.5, 0, 0.5, 0)
-	HelpCircle.Size = UDim2.new(0, 16, 0, 16)
-	HelpCircle.BackgroundColor3 = Color3.fromRGB(184, 186, 189)
-	HelpCircle.BorderSizePixel = 0
-	local HelpCircleCorner = Instance.new("UICorner")
-	HelpCircleCorner.CornerRadius = UDim.new(1, 0)
-	HelpCircleCorner.Parent = HelpCircle
-	local HelpMark = Instance.new("TextLabel")
-	HelpMark.Name = "HelpMark"
-	HelpMark.Parent = HelpCircle
-	HelpMark.BackgroundTransparency = 1
-	HelpMark.Size = UDim2.new(1, 0, 1, 0)
-	HelpMark.Font = Enum.Font.GothamBold
-	HelpMark.Text = "?"
-	HelpMark.TextColor3 = Color3.fromRGB(31, 33, 36)
-	HelpMark.TextSize = 11
-
-	local UpdateBtn = createTopIconButton("UpdateBtn", -144, 28)
-	local UpdateArrow = Instance.new("TextLabel")
-	UpdateArrow.Name = "UpdateArrow"
-	UpdateArrow.Parent = UpdateBtn
-	UpdateArrow.BackgroundTransparency = 1
-	UpdateArrow.AnchorPoint = Vector2.new(0.5, 0.5)
-	UpdateArrow.Position = UDim2.new(0.5, 0, 0.44, 0)
-	UpdateArrow.Size = UDim2.new(0, 20, 0, 20)
-	UpdateArrow.Font = Enum.Font.GothamBold
-	UpdateArrow.Text = "↓"
-	UpdateArrow.TextColor3 = Color3.fromRGB(67, 181, 129)
-	UpdateArrow.TextSize = 16
-	local UpdateTray = Instance.new("Frame")
-	UpdateTray.Name = "UpdateTray"
-	UpdateTray.Parent = UpdateBtn
-	UpdateTray.AnchorPoint = Vector2.new(0.5, 0.5)
-	UpdateTray.Position = UDim2.new(0.5, 0, 0.5, 3)
-	UpdateTray.Size = UDim2.new(0, 10, 0, 1.6)
-	UpdateTray.BackgroundColor3 = Color3.fromRGB(67, 181, 129)
-	UpdateTray.BorderSizePixel = 0
-
-	local TopSep = Instance.new("Frame")
-	TopSep.Name = "TopSep"
-	TopSep.Parent = TopFrame
-	TopSep.BackgroundColor3 = Color3.fromRGB(64, 68, 73)
-	TopSep.BorderSizePixel = 0
-	TopSep.Position = UDim2.new(1, -110, 0, 8)
-	TopSep.Size = UDim2.new(0, 1, 0, 16)
-	TopSep.ZIndex = 10
-
 	local MinimizeBtn = Instance.new("TextButton")
 	MinimizeBtn.Name = "MinimizeButton"
 	MinimizeBtn.Parent = TopFrame
 	MinimizeBtn.BackgroundColor3 = Color3.fromRGB(31, 33, 36)
 	MinimizeBtn.BackgroundTransparency = 0
-	MinimizeBtn.Position = UDim2.new(1, -102, 0, 4)
+	MinimizeBtn.Position = UDim2.new(1, -102, 0, 2.5)
 	MinimizeBtn.Size = UDim2.new(0, 30, 0, 24)
 	MinimizeBtn.Font = Enum.Font.Gotham
 	MinimizeBtn.Text = ""
@@ -1406,7 +1674,7 @@ function DiscordLib:Window(text)
 	MaximizeBtn.Parent = TopFrame
 	MaximizeBtn.BackgroundColor3 = Color3.fromRGB(31, 33, 36)
 	MaximizeBtn.BackgroundTransparency = 0
-	MaximizeBtn.Position = UDim2.new(1, -70, 0, 4)
+	MaximizeBtn.Position = UDim2.new(1, -70, 0, 2.5)
 	MaximizeBtn.Size = UDim2.new(0, 30, 0, 24)
 	MaximizeBtn.Font = Enum.Font.Gotham
 	MaximizeBtn.Text = ""
@@ -1429,19 +1697,22 @@ function DiscordLib:Window(text)
 		bar.BorderSizePixel = 0
 		bar.Position = pos
 		bar.Size = size
+		local barCorner = Instance.new("UICorner")
+		barCorner.CornerRadius = UDim.new(0, 1)
+		barCorner.Parent = bar
 		MaximizeBars[#MaximizeBars + 1] = bar
 		return bar
 	end
-	makeMaximizeBar(UDim2.new(0.5, -5, 0.5, -5), UDim2.new(0, 10, 0, 1.4))
-	makeMaximizeBar(UDim2.new(0.5, -5, 0.5, 3.6), UDim2.new(0, 10, 0, 1.4))
-	makeMaximizeBar(UDim2.new(0.5, -5, 0.5, -4), UDim2.new(0, 1.4, 0, 8))
-	makeMaximizeBar(UDim2.new(0.5, 3.6, 0.5, -4), UDim2.new(0, 1.4, 0, 8))
+	makeMaximizeBar(UDim2.new(0.5, -5, 0.5, -5), UDim2.new(0, 10, 0, 1.5))
+	makeMaximizeBar(UDim2.new(0.5, -5, 0.5, 3.5), UDim2.new(0, 10, 0, 1.5))
+	makeMaximizeBar(UDim2.new(0.5, -5, 0.5, -5), UDim2.new(0, 1.5, 0, 10))
+	makeMaximizeBar(UDim2.new(0.5, 3.5, 0.5, -5), UDim2.new(0, 1.5, 0, 10))
 
 	CloseBtn.Name = "CloseBtn"
 	CloseBtn.Parent = TopFrame
 	CloseBtn.BackgroundColor3 = Color3.fromRGB(31, 33, 36)
 	CloseBtn.BackgroundTransparency = 0
-	CloseBtn.Position = UDim2.new(1, -38, 0, 4)
+	CloseBtn.Position = UDim2.new(1, -38, 0, 2.5)
 	CloseBtn.Size = UDim2.new(0, 30, 0, 24)
 	CloseBtn.Font = Enum.Font.Gotham
 	CloseBtn.Text = ""
@@ -1587,52 +1858,6 @@ CloseBtn.MouseButton1Click:Connect(
 		end)
 	end
 
-	connectTopButtonHover(
-		BackBtn,
-		function()
-			setThemedColor(BackBtn, "TextColor3", Color3.fromRGB(255, 255, 255))
-		end,
-		function()
-			setThemedColor(BackBtn, "TextColor3", Color3.fromRGB(184, 186, 189))
-		end
-	)
-
-	connectTopButtonHover(
-		ForwardBtn,
-		function()
-			setThemedColor(ForwardBtn, "TextColor3", Color3.fromRGB(255, 255, 255))
-		end,
-		function()
-			setThemedColor(ForwardBtn, "TextColor3", Color3.fromRGB(184, 186, 189))
-		end
-	)
-
-	connectTopButtonHover(
-		InboxBtn,
-		function()
-			for _, bar in ipairs(InboxBars) do
-				setThemedColor(bar, "BackgroundColor3", Color3.fromRGB(255, 255, 255))
-			end
-		end,
-		function()
-			for _, bar in ipairs(InboxBars) do
-				setThemedColor(bar, "BackgroundColor3", Color3.fromRGB(184, 186, 189))
-			end
-		end
-	)
-
-	connectTopButtonHover(
-		HelpBtn,
-		function()
-			setThemedColor(HelpCircle, "BackgroundColor3", Color3.fromRGB(255, 255, 255))
-		end,
-		function()
-			setThemedColor(HelpCircle, "BackgroundColor3", Color3.fromRGB(184, 186, 189))
-		end
-	)
-
-	connectTopButtonHover(UpdateBtn)
-
 	CloseBtn.MouseEnter:Connect(
 		function()
 			setThemedColor(CloseBtn, "BackgroundColor3", Color3.fromRGB(240, 71, 71))
@@ -1673,39 +1898,13 @@ CloseBtn.MouseButton1Click:Connect(
 
 	MaximizeBtn.MouseButton1Click:Connect(
 		function()
-			maximized = not maximized
-			TweenService:Create(
-				MainFrameScale,
-				TweenInfo.new(.2, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
-				{Scale = maximized and 1.35 or 1}
-			):Play()
+			if toggleWindowMaximized then toggleWindowMaximized() end
 		end
 	)
 
 	MinimizeBtn.MouseButton1Click:Connect(
 		function()
-			if maximized then
-				maximized = false
-				MainFrameScale.Scale = 1
-			end
-			if minimized == false then
-				MainFrame:TweenSize(
-					UDim2.new(0, 681, 0, 32),
-					Enum.EasingDirection.Out,
-					Enum.EasingStyle.Quart,
-					.3,
-					true
-				)
-			else
-				MainFrame:TweenSize(
-					UDim2.new(0, 681, 0, 396),
-					Enum.EasingDirection.Out,
-					Enum.EasingStyle.Quart,
-					.3,
-					true
-				)
-			end
-			minimized = not minimized
+			if toggleWindowMinimized then toggleWindowMinimized() end
 		end
 	)
 	
@@ -1738,7 +1937,6 @@ CloseBtn.MouseButton1Click:Connect(
 	local CloseSettingsBtnCircle = Instance.new("Frame")
 	local CloseSettingsBtnCircleCorner = Instance.new("UICorner")
 	local CloseSettingsBtnIcon = Instance.new("ImageLabel")
-	local TextLabel = Instance.new("TextLabel")
 	local UserPanel = Instance.new("Frame")
 	local UserSettingsPad = Instance.new("Frame")
 	local UserSettingsPadCorner = Instance.new("UICorner")
@@ -1779,8 +1977,8 @@ CloseBtn.MouseButton1Click:Connect(
 	SettingsFrame.Parent = MainFrame
 	SettingsFrame.BackgroundColor3 = Color3.fromRGB(47, 49, 54)
 	SettingsFrame.BackgroundTransparency = 1.000
-	SettingsFrame.Position = UDim2.new(0, 0, 0, 32)
-	SettingsFrame.Size = UDim2.new(0, 681, 0, 364)
+	SettingsFrame.Position = UDim2.new(0, 0, 0, TOP_BAR_HEIGHT)
+	SettingsFrame.Size = UDim2.new(0, 681, 0, 396 - TOP_BAR_HEIGHT)
 	SettingsFrame.Visible = false
 
 	Settings.Name = "Settings"
@@ -1788,7 +1986,7 @@ CloseBtn.MouseButton1Click:Connect(
 	Settings.BackgroundColor3 = Color3.fromRGB(32, 34, 37)
 	Settings.BorderSizePixel = 0
 	Settings.Position = UDim2.new(0, 0, 0, 0)
-	Settings.Size = UDim2.new(0, 681, 0, 364)
+	Settings.Size = UDim2.new(0, 681, 0, 396 - TOP_BAR_HEIGHT)
 
 	SettingsHolder.Name = "SettingsHolder"
 	SettingsHolder.Parent = Settings
@@ -1799,11 +1997,145 @@ CloseBtn.MouseButton1Click:Connect(
 	SettingsHolder.Position = UDim2.new(0.5, 0, 0.5, 0)
 	SettingsHolder.Size = UDim2.new(0, 0, 0, 0)
 
+	registerLayoutUpdater = function(fn)
+		layoutUpdaters[#layoutUpdaters + 1] = fn
+		pcall(fn, targetW, targetH)
+	end
+
+	local sizeTween = nil
+	local function tweenWindowSize(w, h, animate)
+		if sizeTween then
+			pcall(function() sizeTween:Cancel() end)
+			sizeTween = nil
+		end
+		local target = UDim2.new(0, w, 0, h)
+		if animate then
+			sizeTween = TweenService:Create(
+				MainFrame,
+				TweenInfo.new(0.22, Enum.EasingStyle.Quart, Enum.EasingDirection.Out),
+				{Size = target}
+			)
+			sizeTween:Play()
+		else
+			MainFrame.Size = target
+		end
+	end
+
+	local function getWindowViewport()
+		local camera = workspace.CurrentCamera
+		return camera and camera.ViewportSize or Vector2.new(1280, 720)
+	end
+
+	local function clampMainFrameToViewport()
+		local viewport = getWindowViewport()
+		local anchor = MainFrame.AnchorPoint
+		local pos = MainFrame.Position
+		local w, h = targetW, targetH
+		if minimized then h = TOP_BAR_HEIGHT end
+		local centerX = pos.X.Scale * viewport.X + pos.X.Offset
+		local centerY = pos.Y.Scale * viewport.Y + pos.Y.Offset
+		local left = math.clamp(centerX - w * anchor.X, 0, math.max(0, viewport.X - w))
+		local top = math.clamp(centerY - h * anchor.Y, 0, math.max(0, viewport.Y - h))
+		MainFrame.Position = UDim2.new(0, left + w * anchor.X, 0, top + h * anchor.Y)
+	end
+
+	local function updateWindowLayout(w, h)
+		targetW, targetH = w, h
+		TopFrame.Size = UDim2.new(0, w, 0, TOP_BAR_HEIGHT)
+		TopFrameHolder.Size = UDim2.new(0, w, 0, TOP_BAR_HEIGHT)
+		local centeredLeft = math.max(42, (w - topGroupWidth) / 2)
+		TopAvatar.Position = UDim2.new(0, centeredLeft, 0, TOP_BAR_HEIGHT / 2)
+		Title.Position = UDim2.new(0, centeredLeft + 30, 0, 0)
+		Title.Size = UDim2.new(0, topTitleWidth + 12, 0, TOP_BAR_HEIGHT)
+		ServersHoldFrame.Size = UDim2.new(0, 71, 0, h)
+		ServersHold.Size = UDim2.new(0, 71, 0, math.max(80, h - 89))
+		Userpad.Position = UDim2.new(0, 4, 0, h - 48)
+		SettingsFrame.Position = UDim2.new(0, 0, 0, TOP_BAR_HEIGHT)
+		SettingsFrame.Size = UDim2.new(0, w, 0, h - TOP_BAR_HEIGHT)
+		Settings.Size = UDim2.new(0, w, 0, h - TOP_BAR_HEIGHT)
+		if LeftFrame then
+			LeftFrame.Size = UDim2.new(0, 233, 0, math.max(120, h - TOP_BAR_HEIGHT))
+		end
+		if settingsopened and SettingsHolder then
+			SettingsHolder.Size = UDim2.new(0, w, 0, math.max(60, h - TOP_BAR_HEIGHT))
+		end
+		for _, fn in ipairs(layoutUpdaters) do
+			pcall(fn, w, h)
+		end
+	end
+
+	setWindowTargetSize = function(w, h, animate)
+		w = math.floor(w + 0.5)
+		h = math.floor(h + 0.5)
+		updateWindowLayout(w, h)
+		tweenWindowSize(w, h, animate)
+		clampMainFrameToViewport()
+	end
+
+	toggleWindowMinimized = function()
+		if minimized then
+			minimized = false
+			tweenWindowSize(targetW, targetH, true)
+		else
+			minimized = true
+			tweenWindowSize(targetW, TOP_BAR_HEIGHT, true)
+		end
+		clampMainFrameToViewport()
+	end
+
+	local function getMaximizedWindowSize()
+		local viewport = getWindowViewport()
+		local w = math.max(BASE_WIDTH, math.min(1100, math.floor(viewport.X * 0.86)))
+		local h = math.max(BASE_HEIGHT, math.min(700, math.floor(viewport.Y * 0.82)))
+		return w, h
+	end
+
+	toggleWindowMaximized = function()
+		maximized = not maximized
+		minimized = false
+		if maximized then
+			local w, h = getMaximizedWindowSize()
+			setWindowTargetSize(w, h, true)
+		else
+			setWindowTargetSize(BASE_WIDTH, BASE_HEIGHT, true)
+		end
+	end
+
+	--// При смене разрешения/камеры окно не должно «уезжать» за экран и
+	-- превращаться в узкую полоску (баг 8). Подписываемся на ViewportSize.
+	local viewportConnection = nil
+	local function refreshWindowForViewport()
+		if maximized then
+			local w, h = getMaximizedWindowSize()
+			setWindowTargetSize(w, h, false)
+		else
+			clampMainFrameToViewport()
+		end
+	end
+
+	local function bindViewportCamera()
+		if viewportConnection then
+			pcall(function() viewportConnection:Disconnect() end)
+			viewportConnection = nil
+		end
+		local camera = workspace.CurrentCamera
+		if camera then
+			pcall(function()
+				viewportConnection = camera:GetPropertyChangedSignal("ViewportSize"):Connect(refreshWindowForViewport)
+			end)
+		end
+		refreshWindowForViewport()
+	end
+	pcall(function()
+		workspace:GetPropertyChangedSignal("CurrentCamera"):Connect(bindViewportCamera)
+	end)
+	bindViewportCamera()
+
 	CloseSettingsBtn.Name = "CloseSettingsBtn"
 	CloseSettingsBtn.Parent = SettingsHolder
-	CloseSettingsBtn.AnchorPoint = Vector2.new(0.5, 0.5)
+	CloseSettingsBtn.AnchorPoint = Vector2.new(1, 0)
 	CloseSettingsBtn.BackgroundColor3 = Color3.fromRGB(113, 117, 123)
-	CloseSettingsBtn.Position = UDim2.new(0.952967286, 0, 0.0853333324, 0)
+	CloseSettingsBtn.Position = UDim2.new(1, -12, 0, 12)
 	CloseSettingsBtn.Selectable = false
 	CloseSettingsBtn.Size = UDim2.new(0, 30, 0, 30)
 	CloseSettingsBtn.AutoButtonColor = false
@@ -1818,8 +2150,9 @@ CloseBtn.MouseButton1Click:Connect(
 
 	CloseSettingsBtnCircle.Name = "CloseSettingsBtnCircle"
 	CloseSettingsBtnCircle.Parent = CloseSettingsBtn
+	CloseSettingsBtnCircle.AnchorPoint = Vector2.new(0.5, 0.5)
 	CloseSettingsBtnCircle.BackgroundColor3 = Color3.fromRGB(54, 57, 63)
-	CloseSettingsBtnCircle.Position = UDim2.new(0.0879999995, 0, 0.118000001, 0)
+	CloseSettingsBtnCircle.Position = UDim2.new(0.5, 0, 0.5, 0)
 	CloseSettingsBtnCircle.Size = UDim2.new(0, 24, 0, 24)
 
 	CloseSettingsBtnCircleCorner.CornerRadius = UDim.new(1, 0)
@@ -1830,30 +2163,14 @@ CloseBtn.MouseButton1Click:Connect(
 	CloseSettingsBtnIcon.Parent = CloseSettingsBtnCircle
 	CloseSettingsBtnIcon.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
 	CloseSettingsBtnIcon.BackgroundTransparency = 1.000
-	CloseSettingsBtnIcon.Position = UDim2.new(0, 2, 0, 2)
-	CloseSettingsBtnIcon.Size = UDim2.new(0, 19, 0, 19)
+	CloseSettingsBtnIcon.AnchorPoint = Vector2.new(0.5, 0.5)
+	CloseSettingsBtnIcon.Position = UDim2.new(0.5, 0, 0.5, 0)
+	CloseSettingsBtnIcon.Size = UDim2.new(0, 16, 0, 16)
 	CloseSettingsBtnIcon.Image = "http://www.roblox.com/asset/?id=6035047409"
 	CloseSettingsBtnIcon.ImageColor3 = Color3.fromRGB(222, 222, 222)
 	
 	CloseSettingsBtn.MouseButton1Click:Connect(function()
-		settingsopened = false
-		TopFrameHolder.Visible = true
-		ServersHoldFrame.Visible = true
-		SettingsHolder:TweenSize(UDim2.new(0, 0, 0, 0), Enum.EasingDirection.Out, Enum.EasingStyle.Quart, .3, true)
-		TweenService:Create(
-			Settings,
-			TweenInfo.new(.3, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
-			{BackgroundTransparency = 1}
-		):Play()
-		for i,v in next, SettingsHolder:GetChildren() do
-			TweenService:Create(
-				v,
-				TweenInfo.new(.3, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
-				{BackgroundTransparency = 1}
-			):Play()
-		end
-		wait(.3)
-		SettingsFrame.Visible = false
+		if closeSettings then closeSettings() end
 	end)
 	
 	CloseSettingsBtn.MouseEnter:Connect(function()
@@ -1863,43 +2180,6 @@ CloseBtn.MouseButton1Click:Connect(
 	CloseSettingsBtn.MouseLeave:Connect(function()
 		setThemedColor(CloseSettingsBtnCircle, "BackgroundColor3", Color3.fromRGB(54, 57, 63))
 	end)
-	
-	UserInputService.InputBegan:Connect(
-		function(io, p)
-			if io.KeyCode == Enum.KeyCode.RightControl then
-				if settingsopened == true then
-					settingsopened = false
-					TopFrameHolder.Visible = true
-					ServersHoldFrame.Visible = true
-					SettingsHolder:TweenSize(UDim2.new(0, 0, 0, 0), Enum.EasingDirection.Out, Enum.EasingStyle.Quart, .3, true)
-					TweenService:Create(
-						Settings,
-						TweenInfo.new(.3, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
-						{BackgroundTransparency = 1}
-					):Play()
-					for i,v in next, SettingsHolder:GetChildren() do
-						TweenService:Create(
-							v,
-							TweenInfo.new(.3, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
-							{BackgroundTransparency = 1}
-						):Play()
-					end
-					wait(.3)
-					SettingsFrame.Visible = false
-				end
-			end
-		end
-	)
-
-	TextLabel.Parent = CloseSettingsBtn
-	TextLabel.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
-	TextLabel.BackgroundTransparency = 1.000
-	TextLabel.Position = UDim2.new(-0.0666666701, 0, 1.06666672, 0)
-	TextLabel.Size = UDim2.new(0, 34, 0, 22)
-	TextLabel.Font = Enum.Font.GothamSemibold
-	TextLabel.Text = "rightctrl"
-	TextLabel.TextColor3 = Color3.fromRGB(113, 117, 123)
-	TextLabel.TextSize = 11.000
 
 	UserPanel.Name = "UserPanel"
 	UserPanel.Parent = SettingsHolder
@@ -2650,9 +2930,47 @@ CloseBtn.MouseButton1Click:Connect(
 		red.Position = UDim2.new(0, 0, 2 / 3, 0)
 		red.Size = UDim2.new(1, 0, 1 / 3, 0)
 
+		local uk = Instance.new("Frame")
+		uk.Name = "UK"
+		uk.Parent = holder
+		uk.BackgroundColor3 = Color3.fromRGB(59, 98, 181)
+		uk.BorderSizePixel = 0
+		uk.Size = UDim2.new(1, 0, 1, 0)
+		uk.ClipsDescendants = true
+		local ukCorner = Instance.new("UICorner")
+		ukCorner.CornerRadius = UDim.new(0, 2)
+		ukCorner.Parent = uk
+		local ukYellow = Instance.new("Frame")
+		ukYellow.Name = "Yellow"
+		ukYellow.Parent = uk
+		ukYellow.BackgroundColor3 = Color3.fromRGB(255, 215, 0)
+		ukYellow.BorderSizePixel = 0
+		ukYellow.Position = UDim2.new(0, 0, 0.5, 0)
+		ukYellow.Size = UDim2.new(1, 0, 0.5, 0)
+
+		local pl = Instance.new("Frame")
+		pl.Name = "PL"
+		pl.Parent = holder
+		pl.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
+		pl.BorderSizePixel = 0
+		pl.Size = UDim2.new(1, 0, 1, 0)
+		pl.ClipsDescendants = true
+		local plCorner = Instance.new("UICorner")
+		plCorner.CornerRadius = UDim.new(0, 2)
+		plCorner.Parent = pl
+		local plRed = Instance.new("Frame")
+		plRed.Name = "Red"
+		plRed.Parent = pl
+		plRed.BackgroundColor3 = Color3.fromRGB(220, 20, 60)
+		plRed.BorderSizePixel = 0
+		plRed.Position = UDim2.new(0, 0, 0.5, 0)
+		plRed.Size = UDim2.new(1, 0, 0.5, 0)
+
 		us.Visible = false
 		ru.Visible = false
-		return { holder = holder, US = us, RU = ru }
+		uk.Visible = false
+		pl.Visible = false
+		return { holder = holder, US = us, RU = ru, UK = uk, PL = pl }
 	end
 
 	MyAccountBtn.Name = "MyAccountBtn"
@@ -2793,6 +3111,77 @@ CloseBtn.MouseButton1Click:Connect(
 
 	local languageIconParts = createLanguageIcon(LanguageBtn)
 	setSidebarIconActive(languageIconParts, false)
+
+	local function createKeyboardIcon(parent)
+		local box = makeIconBox(parent)
+		local parts = {}
+		local body = makeIconPart(
+			box,
+			"KeyboardBody",
+			UDim2.new(0, 0, 0, 3),
+			UDim2.new(0, 18, 0, 12),
+			ICON_ACTIVE,
+			UDim.new(0, 3)
+		)
+		parts[#parts + 1] = body
+		for row = 0, 1 do
+			for col = 0, 4 do
+				local key = Instance.new("Frame")
+				key.Name = "Key" .. row .. "_" .. col
+				key.Parent = body
+				key.BackgroundColor3 = ICON_HOLE
+				key.BorderSizePixel = 0
+				key.Position = UDim2.new(0, 3 + col * 3, 0, 2 + row * 3)
+				key.Size = UDim2.new(0, 2, 0, 2)
+				key.ZIndex = 4
+			end
+		end
+		local space = Instance.new("Frame")
+		space.Name = "Space"
+		space.Parent = body
+		space.BackgroundColor3 = ICON_HOLE
+		space.BorderSizePixel = 0
+		space.Position = UDim2.new(0, 5, 0, 8)
+		space.Size = UDim2.new(0, 8, 0, 2)
+		space.ZIndex = 4
+		return parts
+	end
+
+	local HotkeysBtn = Instance.new("TextButton")
+	local HotkeysBtnCorner = Instance.new("UICorner")
+	local HotkeysBtnTitle = Instance.new("TextLabel")
+
+	HotkeysBtn.Name = "HotkeysBtn"
+	HotkeysBtn.Parent = LeftFrame
+	HotkeysBtn.BackgroundColor3 = Color3.fromRGB(47, 49, 54)
+	HotkeysBtn.BorderSizePixel = 0
+	HotkeysBtn.Position = UDim2.new(0, 63, 0, 154)
+	HotkeysBtn.Size = UDim2.new(0, 160, 0, 30)
+	HotkeysBtn.AutoButtonColor = false
+	HotkeysBtn.Font = Enum.Font.SourceSans
+	HotkeysBtn.Text = ""
+	HotkeysBtn.TextColor3 = Color3.fromRGB(0, 0, 0)
+	HotkeysBtn.TextSize = 14.000
+
+	HotkeysBtnCorner.CornerRadius = UDim.new(0, 8)
+	HotkeysBtnCorner.Name = "HotkeysBtnCorner"
+	HotkeysBtnCorner.Parent = HotkeysBtn
+
+	HotkeysBtnTitle.Name = "HotkeysBtnTitle"
+	HotkeysBtnTitle.Parent = HotkeysBtn
+	HotkeysBtnTitle.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
+	HotkeysBtnTitle.BackgroundTransparency = 1.000
+	HotkeysBtnTitle.BorderSizePixel = 0
+	HotkeysBtnTitle.Position = UDim2.new(0, 34, 0, -4.5)
+	HotkeysBtnTitle.Size = UDim2.new(1, -40, 0, 39)
+	HotkeysBtnTitle.Font = Enum.Font.GothamSemibold
+	HotkeysBtnTitle.Text = "Hotkeys"
+	HotkeysBtnTitle.TextColor3 = Color3.fromRGB(150, 153, 158)
+	HotkeysBtnTitle.TextSize = 14.000
+	HotkeysBtnTitle.TextXAlignment = Enum.TextXAlignment.Left
+
+	local hotkeysIconParts = createKeyboardIcon(HotkeysBtn)
+	setSidebarIconActive(hotkeysIconParts, false)
 
 	AppearancePanel.Name = "AppearancePanel"
 	AppearancePanel.Parent = SettingsHolder
@@ -2964,6 +3353,14 @@ CloseBtn.MouseButton1Click:Connect(
 			title = "Выберите язык",
 			desc = "Выберите язык, на котором будет отображаться Discord.",
 		},
+		uk = {
+			title = "Оберіть мову",
+			desc = "Оберіть мову, якою відображатиметься Discord.",
+		},
+		pl = {
+			title = "Wybierz język",
+			desc = "Wybierz język, w którym ma być wyświetlany Discord.",
+		},
 	}
 
 	local LanguagePanel = Instance.new("Frame")
@@ -3076,11 +3473,32 @@ CloseBtn.MouseButton1Click:Connect(
 
 	LanguageOptions.Name = "LanguageOptions"
 	LanguageOptions.Parent = LanguagePanel
-	LanguageOptions.BackgroundTransparency = 1
+	LanguageOptions.BackgroundColor3 = Color3.fromRGB(30, 31, 34)
+	LanguageOptions.BackgroundTransparency = 0
+	LanguageOptions.BorderSizePixel = 0
 	LanguageOptions.Position = UDim2.new(0, 10, 0, 108)
-	LanguageOptions.Size = UDim2.new(0, 342, 0, 74)
+	LanguageOptions.Size = UDim2.new(0, 342, 0, 158)
 	LanguageOptions.Visible = false
-	LanguageOptions.ClipsDescendants = false
+	LanguageOptions.Active = true
+	LanguageOptions.ZIndex = 25
+	LanguageOptions.ClipsDescendants = true
+
+	local LanguageOptionsCorner = Instance.new("UICorner")
+	LanguageOptionsCorner.CornerRadius = UDim.new(0, 8)
+	LanguageOptionsCorner.Parent = LanguageOptions
+
+	local LanguageOptionsStroke = Instance.new("UIStroke")
+	LanguageOptionsStroke.Color = Color3.fromRGB(64, 68, 73)
+	LanguageOptionsStroke.Transparency = 0.25
+	LanguageOptionsStroke.Thickness = 1
+	LanguageOptionsStroke.Parent = LanguageOptions
+
+	local LanguageOptionsPadding = Instance.new("UIPadding")
+	LanguageOptionsPadding.Parent = LanguageOptions
+	LanguageOptionsPadding.PaddingTop = UDim.new(0, 4)
+	LanguageOptionsPadding.PaddingBottom = UDim.new(0, 4)
+	LanguageOptionsPadding.PaddingLeft = UDim.new(0, 4)
+	LanguageOptionsPadding.PaddingRight = UDim.new(0, 4)
 
 	LanguageOptionsLayout.Parent = LanguageOptions
 	LanguageOptionsLayout.FillDirection = Enum.FillDirection.Vertical
@@ -3098,17 +3516,21 @@ CloseBtn.MouseButton1Click:Connect(
 		row.BackgroundColor3 = Color3.fromRGB(57, 60, 67)
 		row.BackgroundTransparency = 1
 		row.BorderSizePixel = 0
-		row.Size = UDim2.new(0, 342, 0, 36)
+		row.Size = UDim2.new(1, 0, 0, 36)
 		row.AutoButtonColor = false
 		row.Text = ""
+		row.ZIndex = 26
 
 		local rowCorner = Instance.new("UICorner")
 		rowCorner.CornerRadius = UDim.new(0, 8)
 		rowCorner.Parent = row
 
 		local flag = buildLanguageFlag(row, "Flag", UDim2.new(0, 10, 0, 12))
+		flag.holder.ZIndex = 27
 		flag.US.Visible = lang.id == "en"
 		flag.RU.Visible = lang.id == "ru"
+		flag.UK.Visible = lang.id == "uk"
+		flag.PL.Visible = lang.id == "pl"
 
 		local native = Instance.new("TextLabel")
 		native.Name = "NativeName"
@@ -3121,7 +3543,7 @@ CloseBtn.MouseButton1Click:Connect(
 		native.TextColor3 = Color3.fromRGB(212, 212, 212)
 		native.TextSize = 14
 		native.TextXAlignment = Enum.TextXAlignment.Left
-		native.ZIndex = 4
+		native.ZIndex = 27
 
 		local translated = Instance.new("TextLabel")
 		translated.Name = "TranslatedName"
@@ -3134,7 +3556,7 @@ CloseBtn.MouseButton1Click:Connect(
 		translated.TextColor3 = Color3.fromRGB(127, 131, 137)
 		translated.TextSize = 13
 		translated.TextXAlignment = Enum.TextXAlignment.Right
-		translated.ZIndex = 4
+		translated.ZIndex = 27
 
 		local info = {
 			lang = lang,
@@ -3171,6 +3593,8 @@ CloseBtn.MouseButton1Click:Connect(
 		LanguageSelectTranslated.Text = selected.names[LanguageState.id] or selected.native
 		languageSelectFlag.US.Visible = selected.id == "en"
 		languageSelectFlag.RU.Visible = selected.id == "ru"
+		languageSelectFlag.UK.Visible = selected.id == "uk"
+		languageSelectFlag.PL.Visible = selected.id == "pl"
 
 		for _, info in ipairs(languageRows) do
 			local isSelected = info.lang.id == LanguageState.id
@@ -3200,14 +3624,169 @@ CloseBtn.MouseButton1Click:Connect(
 	languageUiRefresh = updateLanguagePanel
 	updateLanguagePanel()
 
+	--// Вкладка «Горячие клавиши»: бинд скрытия UI (перенесён из сервера «Настройки»).
+	local HotkeysPanel = Instance.new("Frame")
+	local HotkeysPanelCorner = Instance.new("UICorner")
+	local HotkeysTitle = Instance.new("TextLabel")
+	local HotkeysDesc = Instance.new("TextLabel")
+	local HideUiBindBtn = Instance.new("TextButton")
+	local HideUiBindBtnCorner = Instance.new("UICorner")
+	local HideUiBindTitle = Instance.new("TextLabel")
+	local HideUiBindKey = Instance.new("TextLabel")
+
+	HotkeysPanel.Name = "HotkeysPanel"
+	HotkeysPanel.Parent = SettingsHolder
+	HotkeysPanel.BackgroundColor3 = Color3.fromRGB(47, 49, 54)
+	HotkeysPanel.BorderSizePixel = 0
+	HotkeysPanel.Position = UDim2.new(0.365638763, 0, 0.130666673, 0)
+	HotkeysPanel.Size = UDim2.new(0, 362, 0, 315)
+	HotkeysPanel.Visible = false
+
+	HotkeysPanelCorner.CornerRadius = UDim.new(0, 10)
+	HotkeysPanelCorner.Parent = HotkeysPanel
+
+	HotkeysTitle.Name = "HotkeysTitle"
+	HotkeysTitle.Parent = HotkeysPanel
+	HotkeysTitle.BackgroundTransparency = 1
+	HotkeysTitle.Position = UDim2.new(0, 10, 0, 8)
+	HotkeysTitle.Size = UDim2.new(0, 342, 0, 24)
+	HotkeysTitle.Font = Enum.Font.GothamSemibold
+	HotkeysTitle.Text = "Hotkeys"
+	HotkeysTitle.TextColor3 = Color3.fromRGB(255, 255, 255)
+	HotkeysTitle.TextSize = 17
+	HotkeysTitle.TextXAlignment = Enum.TextXAlignment.Left
+
+	HotkeysDesc.Name = "HotkeysDesc"
+	HotkeysDesc.Parent = HotkeysPanel
+	HotkeysDesc.BackgroundTransparency = 1
+	HotkeysDesc.Position = UDim2.new(0, 10, 0, 34)
+	HotkeysDesc.Size = UDim2.new(0, 342, 0, 40)
+	HotkeysDesc.Font = Enum.Font.Gotham
+	HotkeysDesc.Text = "Click the key below and press a new key to change the hide UI shortcut."
+	HotkeysDesc.TextColor3 = Color3.fromRGB(127, 131, 137)
+	HotkeysDesc.TextSize = 13
+	HotkeysDesc.TextWrapped = true
+	HotkeysDesc.TextXAlignment = Enum.TextXAlignment.Left
+
+	HideUiBindBtn.Name = "HideUiBindBtn"
+	HideUiBindBtn.Parent = HotkeysPanel
+	HideUiBindBtn.BackgroundColor3 = Color3.fromRGB(54, 57, 63)
+	HideUiBindBtn.BorderSizePixel = 0
+	HideUiBindBtn.Position = UDim2.new(0, 10, 0, 86)
+	HideUiBindBtn.Size = UDim2.new(0, 342, 0, 42)
+	HideUiBindBtn.AutoButtonColor = false
+	HideUiBindBtn.Text = ""
+	HideUiBindBtn:SetAttribute("SpleIII_NoLang", true)
+
+	HideUiBindBtnCorner.CornerRadius = UDim.new(0, 8)
+	HideUiBindBtnCorner.Parent = HideUiBindBtn
+
+	HideUiBindTitle.Name = "HideUiBindTitle"
+	HideUiBindTitle.Parent = HideUiBindBtn
+	HideUiBindTitle.BackgroundTransparency = 1
+	HideUiBindTitle.Position = UDim2.new(0, 12, 0, 0)
+	HideUiBindTitle.Size = UDim2.new(1, -124, 0, 42)
+	HideUiBindTitle.Font = Enum.Font.Gotham
+	HideUiBindTitle.Text = "Hide UI shortcut"
+	HideUiBindTitle.TextColor3 = Color3.fromRGB(255, 255, 255)
+	HideUiBindTitle.TextSize = 14
+	HideUiBindTitle.TextXAlignment = Enum.TextXAlignment.Left
+
+	HideUiBindKey.Name = "HideUiBindKey"
+	HideUiBindKey.Parent = HideUiBindBtn
+	HideUiBindKey:SetAttribute("SpleIII_NoLang", true)
+	HideUiBindKey.BackgroundTransparency = 1
+	HideUiBindKey.Position = UDim2.new(1, -108, 0, 0)
+	HideUiBindKey.Size = UDim2.new(0, 96, 0, 42)
+	HideUiBindKey.Font = Enum.Font.GothamSemibold
+	HideUiBindKey.Text = "RightShift"
+	HideUiBindKey.TextColor3 = Color3.fromRGB(212, 212, 212)
+	HideUiBindKey.TextSize = 13
+	HideUiBindKey.TextXAlignment = Enum.TextXAlignment.Right
+
+	local HIDE_UI_DEFAULT_KEY = "RightShift"
+	local hideUiKeyName = HIDE_UI_DEFAULT_KEY
+	pcall(function()
+		local saved = DiscordLib:GetSetting("hideUiKey", HIDE_UI_DEFAULT_KEY)
+		if type(saved) == "string" and saved ~= "" then
+			local okCode, code = pcall(function() return Enum.KeyCode[saved] end)
+			if okCode and code then
+				hideUiKeyName = saved
+			end
+		end
+	end)
+
+	local hideKeyCapturing = false
+	local function updateHideUiBindText()
+		HideUiBindKey.Text = hideKeyCapturing and "..." or formatBindName(hideUiKeyName)
+	end
+	updateHideUiBindText()
+
+	HideUiBindBtn.MouseButton1Click:Connect(function()
+		hideKeyCapturing = true
+		updateHideUiBindText()
+		local okWait, inputwait = pcall(function()
+			return UserInputService.InputBegan:Wait()
+		end)
+		local newKey = okWait and getInputBindName(inputwait) or nil
+		hideKeyCapturing = false
+		if newKey and newKey ~= "Escape" then
+			hideUiKeyName = newKey
+			pcall(function()
+				DiscordLib:SetSetting("hideUiKey", hideUiKeyName)
+			end)
+		end
+		updateHideUiBindText()
+	end)
+
+	HideUiBindBtn.MouseEnter:Connect(function()
+		setThemedColor(HideUiBindBtn, "BackgroundColor3", Color3.fromRGB(64, 66, 73))
+	end)
+	HideUiBindBtn.MouseLeave:Connect(function()
+		setThemedColor(HideUiBindBtn, "BackgroundColor3", Color3.fromRGB(54, 57, 63))
+	end)
+
+	DiscordLib.HasBuiltinHideUiBind = true
+	function DiscordLib:GetHideUiKeybind()
+		return hideUiKeyName
+	end
+	function DiscordLib:SetHideUiKeybind(keyName)
+		if type(keyName) ~= "string" then return false end
+		local okCode, code = pcall(function() return Enum.KeyCode[keyName] end)
+		if not okCode or not code then return false end
+		hideUiKeyName = keyName
+		updateHideUiBindText()
+		pcall(function()
+			DiscordLib:SetSetting("hideUiKey", hideUiKeyName)
+		end)
+		return true
+	end
+
+	UserInputService.InputBegan:Connect(function(input, gameProcessed)
+		if hideKeyCapturing then return end
+		if getInputBindName(input) ~= hideUiKeyName then return end
+		local isKeyboard = input.UserInputType == Enum.UserInputType.Keyboard
+		if not isKeyboard then
+			if gameProcessed then return end
+		elseif gameProcessed then
+			local okFocused, focused = pcall(function()
+				return UserInputService:GetFocusedTextBox() ~= nil
+			end)
+			if not okFocused or focused then return end
+		end
+		Discord.Enabled = not Discord.Enabled
+	end)
+
 	local activeSettingsSection = "account"
 	local function applySettingsSection()
 		local showAccount = activeSettingsSection == "account"
 		local showAppearance = activeSettingsSection == "appearance"
 		local showLanguage = activeSettingsSection == "language"
+		local showHotkeys = activeSettingsSection == "hotkeys"
 		UserPanel.Visible = showAccount
 		AppearancePanel.Visible = showAppearance
 		LanguagePanel.Visible = showLanguage
+		HotkeysPanel.Visible = showHotkeys
 		if not showLanguage then
 			LanguageOptions.Visible = false
 		end
@@ -3215,10 +3794,14 @@ CloseBtn.MouseButton1Click:Connect(
 			AppearancePanel.BackgroundTransparency = 0
 		elseif showLanguage then
 			LanguagePanel.BackgroundTransparency = 0
+		elseif showHotkeys then
+			HotkeysPanel.BackgroundTransparency = 0
 		else
 			UserPanel.BackgroundTransparency = 0
 		end
-		CurrentSettingOpen.Text = showAppearance and "APPEARANCE" or (showLanguage and "LANGUAGE" or "MY ACCOUNT")
+		CurrentSettingOpen.Text = showHotkeys and "HOTKEYS"
+			or (showAppearance and "APPEARANCE"
+			or (showLanguage and "LANGUAGE" or "MY ACCOUNT"))
 
 		local function styleSidebar(button, title, iconParts, active)
 			if active then
@@ -3234,6 +3817,7 @@ CloseBtn.MouseButton1Click:Connect(
 		styleSidebar(MyAccountBtn, MyAccountBtnTitle, accountIconParts, showAccount)
 		styleSidebar(AppearanceBtn, AppearanceBtnTitle, appearanceIconParts, showAppearance)
 		styleSidebar(LanguageBtn, LanguageBtnTitle, languageIconParts, showLanguage)
+		styleSidebar(HotkeysBtn, HotkeysBtnTitle, hotkeysIconParts, showHotkeys)
 	end
 
 	MyAccountBtn.MouseButton1Click:Connect(function()
@@ -3248,22 +3832,93 @@ CloseBtn.MouseButton1Click:Connect(
 		activeSettingsSection = "language"
 		applySettingsSection()
 	end)
+	HotkeysBtn.MouseButton1Click:Connect(function()
+		activeSettingsSection = "hotkeys"
+		applySettingsSection()
+	end)
 	updateThemeButtons()
 	applySettingsSection()
 
-	SettingsOpenBtn.MouseButton1Click:Connect(function ()
+	local settingsPanels = { UserPanel, AppearancePanel, LanguagePanel, HotkeysPanel }
+	registerLayoutUpdater(function(w, h)
+		local availH = math.max(120, h - TOP_BAR_HEIGHT)
+		local panelW = math.min(460, math.max(362, w - 249 - 64))
+		local panelH = math.min(460, math.max(315, availH - 90))
+		for _, panel in ipairs(settingsPanels) do
+			panel.Position = UDim2.new(0, 249, 0, 48)
+			if panel == UserPanel then
+				panel.Size = UDim2.new(0, panelW, 0, 164)
+			else
+				panel.Size = UDim2.new(0, panelW, 0, panelH)
+			end
+		end
+		local innerW = panelW - 20
+		LanguageTitle.Size = UDim2.new(0, innerW, 0, 24)
+		LanguageDesc.Size = UDim2.new(0, innerW, 0, 20)
+		LanguageSelect.Size = UDim2.new(0, innerW, 0, 40)
+		LanguageOptions.Size = UDim2.new(0, innerW, 0, 158)
+		HotkeysTitle.Size = UDim2.new(0, innerW, 0, 24)
+		HotkeysDesc.Size = UDim2.new(0, innerW, 0, 40)
+		HideUiBindBtn.Size = UDim2.new(0, innerW, 0, 42)
+		CloseSettingsBtn.Position = UDim2.new(1, -12, 0, 12)
+	end)
+
+	closeSettings = function()
+		if not settingsopened then return end
+		settingsopened = false
+		LanguageOptions.Visible = false
+		TopFrameHolder.Visible = true
+		ServersHoldFrame.Visible = true
+		SettingsHolder:TweenSize(
+			UDim2.new(0, 0, 0, 0),
+			Enum.EasingDirection.Out,
+			Enum.EasingStyle.Quart,
+			.3,
+			true
+		)
+		TweenService:Create(
+			Settings,
+			TweenInfo.new(.3, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
+			{BackgroundTransparency = 1}
+		):Play()
+		for i, v in next, SettingsHolder:GetChildren() do
+			if v:IsA("GuiObject") then
+				TweenService:Create(
+					v,
+					TweenInfo.new(.3, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
+					{BackgroundTransparency = 1}
+				):Play()
+			end
+		end
+		task.delay(.3, function()
+			if not settingsopened then
+				SettingsFrame.Visible = false
+			end
+		end)
+	end
+
+	openSettings = function()
 		settingsopened = true
-			TopFrameHolder.Visible = false
-			ServersHoldFrame.Visible = false
-			SettingsFrame.Visible = true
-			SettingsHolder:TweenSize(UDim2.new(0, 681, 0, 364), Enum.EasingDirection.Out, Enum.EasingStyle.Quart, .3, true)
-			Settings.BackgroundTransparency = 1
-			TweenService:Create(
-				Settings,
-				TweenInfo.new(.3, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
-				{BackgroundTransparency = 0}
-			):Play()
-			for i,v in next, SettingsHolder:GetChildren() do
+		TopFrameHolder.Visible = false
+		ServersHoldFrame.Visible = false
+		LanguageOptions.Visible = false
+		SettingsHolder.Size = UDim2.new(0, 0, 0, 0)
+		SettingsFrame.Visible = true
+		SettingsHolder:TweenSize(
+			UDim2.new(0, targetW, 0, targetH - TOP_BAR_HEIGHT),
+			Enum.EasingDirection.Out,
+			Enum.EasingStyle.Quart,
+			.3,
+			true
+		)
+		Settings.BackgroundTransparency = 1
+		TweenService:Create(
+			Settings,
+			TweenInfo.new(.3, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
+			{BackgroundTransparency = 0}
+		):Play()
+		for i, v in next, SettingsHolder:GetChildren() do
+			if v:IsA("GuiObject") then
 				v.BackgroundTransparency = 1
 				TweenService:Create(
 					v,
@@ -3271,6 +3926,11 @@ CloseBtn.MouseButton1Click:Connect(
 					{BackgroundTransparency = 0}
 				):Play()
 			end
+		end
+	end
+
+	SettingsOpenBtn.MouseButton1Click:Connect(function()
+		if openSettings then openSettings() end
 	end)
 	
 	EditBtn.MouseButton1Click:Connect(function()
@@ -3790,6 +4450,7 @@ CloseBtn.MouseButton1Click:Connect(
 	local TextService = game:GetService("TextService")
 	local serverTooltip = nil
 	local serverTooltipLabel = nil
+	local serverTooltipStroke = nil
 
 	local function hideServerTooltip()
 		if serverTooltip then
@@ -3802,14 +4463,22 @@ CloseBtn.MouseButton1Click:Connect(
 			local tip = Instance.new("Frame")
 			tip.Name = "SpleIIIServerTooltip"
 			tip.Parent = Discord
-			tip.BackgroundColor3 = Color3.fromRGB(38, 38, 38)
+			tip.BackgroundColor3 = Color3.fromRGB(32, 34, 37)
 			tip.BorderSizePixel = 0
 			tip.Visible = false
 			tip.ZIndex = 10000
+			setThemedColor(tip, "BackgroundColor3", Color3.fromRGB(32, 34, 37))
 
 			local corner = Instance.new("UICorner")
 			corner.CornerRadius = UDim.new(0, 8)
 			corner.Parent = tip
+
+			local stroke = Instance.new("UIStroke")
+			stroke.Color = themedColor(Color3.fromRGB(64, 68, 73), "Color", tip)
+			stroke.Transparency = 0.25
+			stroke.Thickness = 1
+			stroke.Parent = tip
+			serverTooltipStroke = stroke
 
 			local label = Instance.new("TextLabel")
 			label.Name = "Label"
@@ -3839,18 +4508,31 @@ CloseBtn.MouseButton1Click:Connect(
 		serverTooltipLabel.Text = titleText
 		serverTooltip.Size = UDim2.new(0, tipWidth, 0, tipHeight)
 
+		local viewport = workspace.CurrentCamera and workspace.CurrentCamera.ViewportSize or Vector2.new(1280, 720)
 		local absPos = serverButton.AbsolutePosition
 		local absSize = serverButton.AbsoluteSize
-		serverTooltip.Position = UDim2.new(
-			0,
-			absPos.X + absSize.X + 10,
-			0,
-			absPos.Y + (absSize.Y - tipHeight) / 2
-		)
+		local tipX = absPos.X + absSize.X + 10
+		if tipX + tipWidth > viewport.X - 4 then
+			tipX = math.max(4, absPos.X - tipWidth - 10)
+		end
+		local tipY = math.clamp(absPos.Y + (absSize.Y - tipHeight) / 2, 4, math.max(4, viewport.Y - tipHeight - 4))
+		serverTooltip.Position = UDim2.new(0, tipX, 0, tipY)
 		serverTooltip.Visible = true
 	end
 
+	local previousThemeRefresh = windowThemeRefresh
+	windowThemeRefresh = function()
+		if previousThemeRefresh then previousThemeRefresh() end
+		if serverTooltip and serverTooltip.Parent then
+			setThemedColor(serverTooltip, "BackgroundColor3", Color3.fromRGB(32, 34, 37))
+			if serverTooltipStroke then
+				serverTooltipStroke.Color = themedColor(Color3.fromRGB(64, 68, 73), "Color", serverTooltip)
+			end
+		end
+	end
+
 	local ServerHold = {}
+	local serverVisualUpdaters = setmetatable({}, { __mode = "k" })
 	function ServerHold:Server(text, img)
 		local displayText = translateText(text)
 		local fc = false
@@ -3889,13 +4571,68 @@ CloseBtn.MouseButton1Click:Connect(
 		ServerWhiteFrame.Parent = Server
 		ServerWhiteFrame.AnchorPoint = Vector2.new(0.5, 0.5)
 		ServerWhiteFrame.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
-		ServerWhiteFrame.Position = UDim2.new(-0.347378343, 0, 0.502659559, 0)
-		ServerWhiteFrame.Size = UDim2.new(0, 11, 0, 10)
-
+		ServerWhiteFrame.Position = UDim2.new(0, -12, 0.5, 0)
+		ServerWhiteFrame.Size = UDim2.new(0, 4, 0, 0)
 		ServerWhiteFrame.Visible = false
+		setThemedColor(ServerWhiteFrame, "BackgroundColor3", Color3.fromRGB(255, 255, 255))
 		ServerWhiteFrameCorner.CornerRadius = UDim.new(1, 0)
 		ServerWhiteFrameCorner.Name = "ServerWhiteFrameCorner"
 		ServerWhiteFrameCorner.Parent = ServerWhiteFrame
+
+		local serverSelected = false
+		local serverHovered = false
+		local serverIndicatorTween = nil
+
+		local function updateServerVisuals(animate)
+			if serverSelected then
+				setThemedColor(Server, "BackgroundColor3", Color3.fromRGB(57, 60, 67))
+				ServerBtnCorner.CornerRadius = UDim.new(0, 14)
+			elseif serverHovered then
+				setThemedColor(Server, "BackgroundColor3", Color3.fromRGB(52, 55, 60))
+				ServerBtnCorner.CornerRadius = UDim.new(0, 14)
+			else
+				setThemedColor(Server, "BackgroundColor3", Color3.fromRGB(31, 33, 36))
+				ServerBtnCorner.CornerRadius = UDim.new(1, 0)
+			end
+
+			local targetHeight = 0
+			if serverSelected then
+				targetHeight = 44
+			elseif serverHovered then
+				targetHeight = 22
+			end
+			local goal = UDim2.new(0, 4, 0, targetHeight)
+			if serverIndicatorTween then
+				pcall(function() serverIndicatorTween:Cancel() end)
+				serverIndicatorTween = nil
+			end
+			if targetHeight > 0 then
+				ServerWhiteFrame.Visible = true
+			end
+			if animate then
+				serverIndicatorTween = TweenService:Create(
+					ServerWhiteFrame,
+					TweenInfo.new(0.16, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
+					{Size = goal}
+				)
+				serverIndicatorTween:Play()
+				if targetHeight == 0 then
+					task.delay(0.18, function()
+						if ServerWhiteFrame and ServerWhiteFrame.Parent and not serverSelected and not serverHovered then
+							ServerWhiteFrame.Visible = false
+						end
+					end)
+				end
+			else
+				ServerWhiteFrame.Size = goal
+				ServerWhiteFrame.Visible = targetHeight > 0
+			end
+		end
+
+		serverVisualUpdaters[Server] = function(selected)
+			serverSelected = selected and true or false
+			updateServerVisuals(true)
+		end
 		ServersHold.CanvasSize = UDim2.new(0, 0, 0, ServersHoldLayout.AbsoluteContentSize.Y)
 
 		local ServerFrame = Instance.new("Frame")
@@ -4079,11 +4816,37 @@ CloseBtn.MouseButton1Click:Connect(
 			ServerChannelHolder.ScrollBarImageTransparency = 1
 		end)
 
+		registerLayoutUpdater(function(w, h)
+			local contentW = math.max(200, w - 71)
+			local contentH = math.max(100, h - TOP_BAR_HEIGHT)
+			local sidebarW = 180
+			ServerFrame.Position = UDim2.new(0, 71, 0, TOP_BAR_HEIGHT)
+			ServerFrame.Size = UDim2.new(0, contentW, 0, contentH)
+			ServerTitleFrame.Position = UDim2.new(0, 0, 0, 0)
+			ServerTitleFrame.Size = UDim2.new(0, sidebarW, 0, 48)
+			ServerContentFrame.Position = UDim2.new(0, 0, 0, 48)
+			ServerContentFrame.Size = UDim2.new(0, sidebarW, 0, math.max(60, contentH - 48))
+			ChannelTitleFrame.Position = UDim2.new(0, sidebarW, 0, 0)
+			ChannelTitleFrame.Size = UDim2.new(0, math.max(120, contentW - sidebarW), 0, 48)
+			ChannelContentFrame.Position = UDim2.new(0, sidebarW, 0, 48)
+			ChannelContentFrame.Size = UDim2.new(0, math.max(120, contentW - sidebarW), 0, math.max(60, contentH - 48))
+			ServerChannelHolder.Position = UDim2.new(0, 1, 0, 6)
+			ServerChannelHolder.Size = UDim2.new(0, sidebarW - 1, 0, math.max(40, contentH - 60))
+			GlowFrame.Position = UDim2.new(0, 0, 0, 0)
+			GlowFrame.Size = UDim2.new(0, contentW, 0, 48)
+			ServerFrame1.Position = UDim2.new(0, 0, 1, -10)
+			ServerFrame2.Position = UDim2.new(1, -12, 1, -9)
+		end)
+
 		Server.MouseEnter:Connect(function()
+			serverHovered = true
+			updateServerVisuals(true)
 			showServerTooltip(Server, text)
 		end)
 
 		Server.MouseLeave:Connect(function()
+			serverHovered = false
+			updateServerVisuals(true)
 			hideServerTooltip()
 		end)
 
@@ -4095,20 +4858,16 @@ CloseBtn.MouseButton1Click:Connect(
 					if v.Name == "ServerFrame" then
 						v.Visible = false
 					end
-					ServerFrame.Visible = true
 				end
+				ServerFrame.Visible = true
 				for i, v in next, ServersHold:GetChildren() do
 					if v.ClassName == "TextButton" then
-						v.ServerWhiteFrame.Visible = false
-						v.ServerWhiteFrame.Size = UDim2.new(0, 11, 0, 8)
-						if v.ServerCorner then
-							v.ServerCorner.CornerRadius = UDim.new(1, 0)
+						local updater = serverVisualUpdaters[v]
+						if updater then
+							updater(v == Server)
 						end
 					end
 				end
-				ServerWhiteFrame.Visible = true
-				ServerWhiteFrame.Size = UDim2.new(0, 11, 0, 44)
-				ServerBtnCorner.CornerRadius = UDim.new(0, 14)
 			end
 		)
 
@@ -4132,9 +4891,8 @@ CloseBtn.MouseButton1Click:Connect(
 		end
 
 		if fs == false then
-			ServerWhiteFrame.Visible = true
-			ServerWhiteFrame.Size = UDim2.new(0, 11, 0, 44)
-			ServerBtnCorner.CornerRadius = UDim.new(0, 14)
+			serverSelected = true
+			updateServerVisuals(false)
 			ServerFrame.Visible = true
 			Server.Name = text .. "Server"
 			currentservertoggled = Server.Name
@@ -4206,6 +4964,14 @@ CloseBtn.MouseButton1Click:Connect(
 			ChannelHolder.ScrollBarImageColor3 = Color3.fromRGB(18, 19, 21)
 			ChannelHolder.Visible = false
 			ChannelHolder.ClipsDescendants = false
+
+			registerLayoutUpdater(function(w, h)
+				local contentW = math.max(200, w - 71)
+				local channelW = math.max(120, contentW - 180)
+				local channelH = math.max(60, h - TOP_BAR_HEIGHT - 48)
+				ChannelHolder.Position = UDim2.new(0, 14, 0, 8)
+				ChannelHolder.Size = UDim2.new(0, math.max(120, channelW - 16), 0, math.max(40, channelH - 16))
+			end)
 
 			ChannelHolderLayout.Name = "ChannelHolderLayout"
 			ChannelHolderLayout.Parent = ChannelHolder
