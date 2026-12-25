@@ -1696,16 +1696,16 @@ function DiscordLib:Window(text)
 	MaximizeIcon.BackgroundTransparency = 1
 	MaximizeIcon.BorderSizePixel = 0
 	MaximizeIcon.Position = UDim2.new(0.5, 0, 0.5, 0)
-	MaximizeIcon.Size = UDim2.new(0, 11, 0, 11)
+	MaximizeIcon.Size = UDim2.new(0, 6, 0, 6)
 	MaximizeIcon.ZIndex = 11
 
 	local MaximizeIconCorner = Instance.new("UICorner")
-	MaximizeIconCorner.CornerRadius = UDim.new(0, 2)
+	MaximizeIconCorner.CornerRadius = UDim.new(0, 1.5)
 	MaximizeIconCorner.Parent = MaximizeIcon
 
 	local MaximizeIconStroke = Instance.new("UIStroke")
 	MaximizeIconStroke.Color = Color3.fromRGB(184, 186, 189)
-	MaximizeIconStroke.Thickness = 1.5
+	MaximizeIconStroke.Thickness = 1
 	MaximizeIconStroke.LineJoinMode = Enum.LineJoinMode.Round
 	MaximizeIconStroke.Parent = MaximizeIcon
 	setThemedColor(MaximizeIconStroke, "Color", Color3.fromRGB(184, 186, 189))
@@ -2141,7 +2141,7 @@ CloseBtn.MouseButton1Click:Connect(
 	CloseSettingsBtn.Parent = SettingsHolder
 	CloseSettingsBtn.AnchorPoint = Vector2.new(1, 0)
 	CloseSettingsBtn.BackgroundColor3 = Color3.fromRGB(113, 117, 123)
-	CloseSettingsBtn.Position = UDim2.new(1, -12, 0, 12)
+	CloseSettingsBtn.Position = UDim2.new(1, -8, 0, 12)
 	CloseSettingsBtn.Selectable = false
 	CloseSettingsBtn.Size = UDim2.new(0, 30, 0, 30)
 	CloseSettingsBtn.AutoButtonColor = false
@@ -3683,7 +3683,6 @@ CloseBtn.MouseButton1Click:Connect(
 	HideUiBindBtn.Size = UDim2.new(0, 342, 0, 42)
 	HideUiBindBtn.AutoButtonColor = false
 	HideUiBindBtn.Text = ""
-	HideUiBindBtn:SetAttribute("SpleIII_NoLang", true)
 
 	HideUiBindBtnCorner.CornerRadius = UDim.new(0, 8)
 	HideUiBindBtnCorner.Parent = HideUiBindBtn
@@ -3785,6 +3784,27 @@ CloseBtn.MouseButton1Click:Connect(
 	end)
 
 	local activeSettingsSection = "account"
+	local sidebarHovered = {}
+	local sidebarItems = {
+		{ section = "account", button = MyAccountBtn, title = MyAccountBtnTitle, iconParts = accountIconParts },
+		{ section = "appearance", button = AppearanceBtn, title = AppearanceBtnTitle, iconParts = appearanceIconParts },
+		{ section = "language", button = LanguageBtn, title = LanguageBtnTitle, iconParts = languageIconParts },
+		{ section = "hotkeys", button = HotkeysBtn, title = HotkeysBtnTitle, iconParts = hotkeysIconParts },
+	}
+	local function applySidebarStyles()
+		for _, item in ipairs(sidebarItems) do
+			local active = activeSettingsSection == item.section
+			local highlight = active or sidebarHovered[item.button]
+			if highlight then
+				setThemedColor(item.button, "BackgroundColor3", Color3.fromRGB(57, 60, 67))
+				setThemedColor(item.title, "TextColor3", Color3.fromRGB(255, 255, 255))
+			else
+				setThemedColor(item.button, "BackgroundColor3", Color3.fromRGB(47, 49, 54))
+				setThemedColor(item.title, "TextColor3", Color3.fromRGB(150, 153, 158))
+			end
+			setSidebarIconActive(item.iconParts, highlight)
+		end
+	end
 	local function applySettingsSection()
 		local showAccount = activeSettingsSection == "account"
 		local showAppearance = activeSettingsSection == "appearance"
@@ -3809,22 +3829,18 @@ CloseBtn.MouseButton1Click:Connect(
 		CurrentSettingOpen.Text = showHotkeys and "HOTKEYS"
 			or (showAppearance and "APPEARANCE"
 			or (showLanguage and "LANGUAGE" or "MY ACCOUNT"))
+		applySidebarStyles()
+	end
 
-		local function styleSidebar(button, title, iconParts, active)
-			if active then
-				setThemedColor(button, "BackgroundColor3", Color3.fromRGB(57, 60, 67))
-				setThemedColor(title, "TextColor3", Color3.fromRGB(255, 255, 255))
-			else
-				setThemedColor(button, "BackgroundColor3", Color3.fromRGB(47, 49, 54))
-				setThemedColor(title, "TextColor3", Color3.fromRGB(150, 153, 158))
-			end
-			setSidebarIconActive(iconParts, active)
-		end
-
-		styleSidebar(MyAccountBtn, MyAccountBtnTitle, accountIconParts, showAccount)
-		styleSidebar(AppearanceBtn, AppearanceBtnTitle, appearanceIconParts, showAppearance)
-		styleSidebar(LanguageBtn, LanguageBtnTitle, languageIconParts, showLanguage)
-		styleSidebar(HotkeysBtn, HotkeysBtnTitle, hotkeysIconParts, showHotkeys)
+	for _, item in ipairs(sidebarItems) do
+		item.button.MouseEnter:Connect(function()
+			sidebarHovered[item.button] = true
+			applySidebarStyles()
+		end)
+		item.button.MouseLeave:Connect(function()
+			sidebarHovered[item.button] = nil
+			applySidebarStyles()
+		end)
 	end
 
 	MyAccountBtn.MouseButton1Click:Connect(function()
@@ -3860,6 +3876,19 @@ CloseBtn.MouseButton1Click:Connect(
 			end
 		end
 		local innerW = panelW - 20
+		UserPanelUserIcon.Position = UDim2.new(0, 12, 0, 12)
+		UserPanelUserTag.Position = UDim2.new(0, 98, 0, 38)
+		UserSettingsPad.Position = UDim2.new(0, 12, 0, 93)
+		UserSettingsPad.Size = UDim2.new(0, panelW - 25, 0, 56)
+		EditBtn.Position = UDim2.new(1, -68, 0, 13)
+		AppearanceTitle.Size = UDim2.new(0, innerW, 0, 24)
+		AppearanceDesc.Size = UDim2.new(0, innerW, 0, 30)
+		for _, info in pairs(themeButtons) do
+			info.button.Size = UDim2.new(0, innerW, 0, 31)
+			info.label.Size = UDim2.new(1, -112, 1, 0)
+			info.check.Position = UDim2.new(1, -42, 0, 0)
+			info.check.Size = UDim2.new(0, 34, 1, 0)
+		end
 		LanguageTitle.Size = UDim2.new(0, innerW, 0, 24)
 		LanguageDesc.Size = UDim2.new(0, innerW, 0, 20)
 		LanguageSelect.Size = UDim2.new(0, innerW, 0, 40)
@@ -3867,7 +3896,7 @@ CloseBtn.MouseButton1Click:Connect(
 		HotkeysTitle.Size = UDim2.new(0, innerW, 0, 24)
 		HotkeysDesc.Size = UDim2.new(0, innerW, 0, 40)
 		HideUiBindBtn.Size = UDim2.new(0, innerW, 0, 42)
-		CloseSettingsBtn.Position = UDim2.new(1, -12, 0, 12)
+		CloseSettingsBtn.Position = UDim2.new(1, -8, 0, 12)
 	end)
 
 	closeSettings = function()
@@ -4838,7 +4867,7 @@ CloseBtn.MouseButton1Click:Connect(
 		GlowChannel.BackgroundTransparency = 1.000
 		GlowChannel.BorderSizePixel = 0
 		GlowChannel.Position = UDim2.new(0, -33, 0, -91)
-		GlowChannel.Size = UDim2.new(1.06396091, 30, 0.228228226, 30)
+		GlowChannel.Size = UDim2.new(1.06396091, 30, 0, 102)
 		GlowChannel.ZIndex = 0
 		GlowChannel.Image = "rbxassetid://4996891970"
 		GlowChannel.ImageColor3 = Color3.fromRGB(15, 15, 15)
