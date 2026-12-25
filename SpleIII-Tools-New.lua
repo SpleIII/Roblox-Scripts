@@ -1,4 +1,4 @@
-local DiscordLib = loadstring(game:HttpGet("https://raw.githubusercontent.com/SpleIII/Roblox-Scripts/725fd0e/SpleIII-UI-Discord.lua"))()
+local DiscordLib = loadstring(game:HttpGet("https://raw.githubusercontent.com/SpleIII/Roblox-Scripts/173a51b/SpleIII-UI-Discord.lua"))()
 local win = DiscordLib:Window("SpleIII Tools")
 
 -- Вкладки (Сервера)
