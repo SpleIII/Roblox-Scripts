@@ -93,11 +93,12 @@ local simpleOk, simpleErr = pcall(function()
 
     --// Флай
     local flyEnabled = false
+    local flyActive = false
     local flyConnection = nil
     local flySpeed = 100
     local flyMaxSpeed = 1000
     local flySpeedIncrement = 0.4
-    local flyOriginalGravity = 300
+    local flyOriginalGravity = nil
 
     local function updateFly()
         local _, root = getCharacterRoot()
@@ -121,28 +122,57 @@ local simpleOk, simpleErr = pcall(function()
         end
     end
 
+    local function startFly()
+        if flyOriginalGravity == nil then
+            flyOriginalGravity = workspace.Gravity
+        end
+        workspace.Gravity = 0
+        flySpeed = 100
+        if flyConnection then flyConnection:Disconnect() end
+        flyConnection = RunService.RenderStepped:Connect(updateFly)
+    end
+
+    local function stopFly()
+        if flyConnection then
+            flyConnection:Disconnect()
+            flyConnection = nil
+        end
+        if flyOriginalGravity ~= nil then
+            workspace.Gravity = flyOriginalGravity
+            flyOriginalGravity = nil
+        end
+        local _, root = getCharacterRoot()
+        if root then root.Velocity = Vector3.new(0, 0, 0) end
+    end
+
+    local function setFlyActive(state)
+        state = state and true or false
+        if not flyEnabled then state = false end
+        if flyActive == state then return end
+        flyActive = state
+        if flyActive then
+            startFly()
+            notify("Флай - Включён")
+        else
+            stopFly()
+            notify("Флай - Выключен")
+        end
+    end
+
     local function setFlyEnabled(state)
         state = state and true or false
         if flyEnabled == state then
-            syncToggle("Флай", state)
+            syncToggle("Флай", flyEnabled)
             return
         end
         flyEnabled = state
         if flyEnabled then
-            flyOriginalGravity = workspace.Gravity
-            workspace.Gravity = 0
-            flySpeed = 100
-            if flyConnection then flyConnection:Disconnect() end
-            flyConnection = RunService.RenderStepped:Connect(updateFly)
+            flyActive = true
+            startFly()
             notify("Флай - Включён")
         else
-            if flyConnection then
-                flyConnection:Disconnect()
-                flyConnection = nil
-            end
-            workspace.Gravity = flyOriginalGravity
-            local _, root = getCharacterRoot()
-            if root then root.Velocity = Vector3.new(0, 0, 0) end
+            flyActive = false
+            stopFly()
             notify("Флай - Выключен")
         end
         syncToggle("Флай", flyEnabled)
@@ -156,7 +186,8 @@ local simpleOk, simpleErr = pcall(function()
 
     flyPanel:Bind("Клавиша флая", Enum.KeyCode.B, function(_, pressed)
         if not pressed then return end
-        setFlyEnabled(not flyEnabled)
+        if not flyEnabled then return end
+        setFlyActive(not flyActive)
     end)
 
     --// Ноклип
@@ -164,6 +195,7 @@ local simpleOk, simpleErr = pcall(function()
     -- Раньше при выключении всем частям ставилось CanCollide = true, из-за чего
     -- части, которые должны были оставаться без коллизии, начинали мешать ходьбе.
     local noclipEnabled = false
+    local noclipActive = false
     local noclipConnection = nil
     local noclipOriginalCollide = setmetatable({}, { __mode = "k" })
 
@@ -196,23 +228,43 @@ local simpleOk, simpleErr = pcall(function()
         noclipOriginalCollide = setmetatable({}, { __mode = "k" })
     end
 
+    local function startNoclip()
+        applyNoclip(localPlayer.Character)
+        if noclipConnection then noclipConnection:Disconnect() end
+        noclipConnection = RunService.Stepped:Connect(function()
+            if noclipEnabled and noclipActive then
+                applyNoclip(localPlayer.Character)
+            end
+        end)
+    end
+
+    local function setNoclipActive(state)
+        state = state and true or false
+        if not noclipEnabled then state = false end
+        if noclipActive == state then return end
+        noclipActive = state
+        if noclipActive then
+            startNoclip()
+            notify("Ноклип - Включён")
+        else
+            restoreNoclip()
+            notify("Ноклип - Выключен")
+        end
+    end
+
     local function setNoclipEnabled(state)
         state = state and true or false
         if noclipEnabled == state then
-            syncToggle("Ноклип", state)
+            syncToggle("Ноклип", noclipEnabled)
             return
         end
         noclipEnabled = state
         if noclipEnabled then
-            applyNoclip(localPlayer.Character)
-            if noclipConnection then noclipConnection:Disconnect() end
-            noclipConnection = RunService.Stepped:Connect(function()
-                if noclipEnabled then
-                    applyNoclip(localPlayer.Character)
-                end
-            end)
+            noclipActive = true
+            startNoclip()
             notify("Ноклип - Включён")
         else
+            noclipActive = false
             restoreNoclip()
             notify("Ноклип - Выключен")
         end
@@ -227,11 +279,13 @@ local simpleOk, simpleErr = pcall(function()
 
     noclipPanel:Bind("Клавиша ноклипа", Enum.KeyCode.N, function(_, pressed)
         if not pressed then return end
-        setNoclipEnabled(not noclipEnabled)
+        if not noclipEnabled then return end
+        setNoclipActive(not noclipActive)
     end)
 
     --// Свободная камера
     local freecamEnabled = false
+    local freecamActive = false
     local freecamRenderBound = false
     local freecamRenderName = "SpleIIISimpleFreecam"
     local freecamKeyAction = "SpleIIISimpleFreecamKeys"
@@ -297,74 +351,102 @@ local simpleOk, simpleErr = pcall(function()
         end)
     end
 
+    local function startFreecam()
+        local camera = workspace.CurrentCamera
+        if not camera then return false end
+        freecamSaved = {
+            camera = camera,
+            cameraType = camera.CameraType,
+            cameraSubject = camera.CameraSubject,
+            cameraCFrame = camera.CFrame,
+            cameraFocus = camera.Focus,
+            fieldOfView = camera.FieldOfView,
+            mouseBehavior = UserInputService.MouseBehavior,
+            mouseIconEnabled = UserInputService.MouseIconEnabled,
+        }
+        local rx, ry = camera.CFrame:ToEulerAnglesYXZ()
+        freecamPitch = rx
+        freecamYaw = ry
+        freecamPosition = camera.CFrame.Position
+        camera.CameraType = Enum.CameraType.Scriptable
+        camera.CameraSubject = nil
+        UserInputService.MouseBehavior = Enum.MouseBehavior.Default
+        UserInputService.MouseIconEnabled = false
+        if not freecamRenderBound then
+            RunService:BindToRenderStep(freecamRenderName, Enum.RenderPriority.Camera.Value + 1, freecamStep)
+            freecamRenderBound = true
+        end
+        pcall(function()
+            ContextActionService:BindActionAtPriority(
+                freecamKeyAction,
+                freecamKeyHandler,
+                false,
+                Enum.ContextActionPriority.High.Value,
+                Enum.KeyCode.W, Enum.KeyCode.A, Enum.KeyCode.S, Enum.KeyCode.D,
+                Enum.KeyCode.Space, Enum.KeyCode.LeftShift, Enum.KeyCode.LeftControl
+            )
+            ContextActionService:BindActionAtPriority(
+                freecamMouseAction,
+                freecamMouseHandler,
+                false,
+                Enum.ContextActionPriority.High.Value,
+                Enum.UserInputType.MouseMovement
+            )
+        end)
+        return true
+    end
+
+    local function stopFreecam()
+        if freecamRenderBound then
+            pcall(function()
+                RunService:UnbindFromRenderStep(freecamRenderName)
+            end)
+            freecamRenderBound = false
+        end
+        pcall(function()
+            ContextActionService:UnbindAction(freecamKeyAction)
+            ContextActionService:UnbindAction(freecamMouseAction)
+        end)
+        local saved = freecamSaved
+        freecamSaved = nil
+        restoreCameraState(saved)
+    end
+
+    local function setFreecamActive(state)
+        state = state and true or false
+        if not freecamEnabled then state = false end
+        if freecamActive == state then return end
+        if state then
+            if not startFreecam() then return end
+            freecamActive = true
+            notify("Свободная камера - Включена")
+        else
+            freecamActive = false
+            stopFreecam()
+            notify("Свободная камера - Выключена")
+        end
+    end
+
     local function setFreecamEnabled(state)
         state = state and true or false
         if freecamEnabled == state then
-            syncToggle("Свободная камера", state)
+            syncToggle("Свободная камера", freecamEnabled)
             return
         end
         if state then
-            local camera = workspace.CurrentCamera
-            if not camera then
+            freecamEnabled = true
+            if not startFreecam() then
+                freecamEnabled = false
+                freecamActive = false
                 syncToggle("Свободная камера", false)
                 return
             end
-            freecamEnabled = true
-            freecamSaved = {
-                camera = camera,
-                cameraType = camera.CameraType,
-                cameraSubject = camera.CameraSubject,
-                cameraCFrame = camera.CFrame,
-                cameraFocus = camera.Focus,
-                fieldOfView = camera.FieldOfView,
-                mouseBehavior = UserInputService.MouseBehavior,
-                mouseIconEnabled = UserInputService.MouseIconEnabled,
-            }
-            local rx, ry = camera.CFrame:ToEulerAnglesYXZ()
-            freecamPitch = rx
-            freecamYaw = ry
-            freecamPosition = camera.CFrame.Position
-            camera.CameraType = Enum.CameraType.Scriptable
-            camera.CameraSubject = nil
-            UserInputService.MouseBehavior = Enum.MouseBehavior.Default
-            UserInputService.MouseIconEnabled = false
-            if not freecamRenderBound then
-                RunService:BindToRenderStep(freecamRenderName, Enum.RenderPriority.Camera.Value + 1, freecamStep)
-                freecamRenderBound = true
-            end
-            pcall(function()
-                ContextActionService:BindActionAtPriority(
-                    freecamKeyAction,
-                    freecamKeyHandler,
-                    false,
-                    Enum.ContextActionPriority.High.Value,
-                    Enum.KeyCode.W, Enum.KeyCode.A, Enum.KeyCode.S, Enum.KeyCode.D,
-                    Enum.KeyCode.Space, Enum.KeyCode.LeftShift, Enum.KeyCode.LeftControl
-                )
-                ContextActionService:BindActionAtPriority(
-                    freecamMouseAction,
-                    freecamMouseHandler,
-                    false,
-                    Enum.ContextActionPriority.High.Value,
-                    Enum.UserInputType.MouseMovement
-                )
-            end)
+            freecamActive = true
             notify("Свободная камера - Включена")
         else
             freecamEnabled = false
-            if freecamRenderBound then
-                pcall(function()
-                    RunService:UnbindFromRenderStep(freecamRenderName)
-                end)
-                freecamRenderBound = false
-            end
-            pcall(function()
-                ContextActionService:UnbindAction(freecamKeyAction)
-                ContextActionService:UnbindAction(freecamMouseAction)
-            end)
-            local saved = freecamSaved
-            freecamSaved = nil
-            restoreCameraState(saved)
+            freecamActive = false
+            stopFreecam()
             notify("Свободная камера - Выключена")
         end
         syncToggle("Свободная камера", freecamEnabled)
@@ -378,7 +460,8 @@ local simpleOk, simpleErr = pcall(function()
 
     freecamPanel:Bind("Клавиша свободной камеры", Enum.KeyCode.P, function(_, pressed)
         if not pressed then return end
-        setFreecamEnabled(not freecamEnabled)
+        if not freecamEnabled then return end
+        setFreecamActive(not freecamActive)
     end)
 end)
 if not simpleOk then
