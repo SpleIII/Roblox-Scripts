@@ -1689,24 +1689,26 @@ function DiscordLib:Window(text)
 	MaximizeBtnCorner.Name = "MaximizeBtnCorner"
 	MaximizeBtnCorner.Parent = MaximizeBtn
 
-	local MaximizeBars = {}
-	local function makeMaximizeBar(pos, size)
-		local bar = Instance.new("Frame")
-		bar.Parent = MaximizeBtn
-		bar.BackgroundColor3 = Color3.fromRGB(184, 186, 189)
-		bar.BorderSizePixel = 0
-		bar.Position = pos
-		bar.Size = size
-		local barCorner = Instance.new("UICorner")
-		barCorner.CornerRadius = UDim.new(0, 1)
-		barCorner.Parent = bar
-		MaximizeBars[#MaximizeBars + 1] = bar
-		return bar
-	end
-	makeMaximizeBar(UDim2.new(0.5, -5, 0.5, -5), UDim2.new(0, 10, 0, 1.5))
-	makeMaximizeBar(UDim2.new(0.5, -5, 0.5, 3.5), UDim2.new(0, 10, 0, 1.5))
-	makeMaximizeBar(UDim2.new(0.5, -5, 0.5, -5), UDim2.new(0, 1.5, 0, 10))
-	makeMaximizeBar(UDim2.new(0.5, 3.5, 0.5, -5), UDim2.new(0, 1.5, 0, 10))
+	local MaximizeIcon = Instance.new("Frame")
+	MaximizeIcon.Name = "MaximizeIcon"
+	MaximizeIcon.Parent = MaximizeBtn
+	MaximizeIcon.AnchorPoint = Vector2.new(0.5, 0.5)
+	MaximizeIcon.BackgroundTransparency = 1
+	MaximizeIcon.BorderSizePixel = 0
+	MaximizeIcon.Position = UDim2.new(0.5, 0, 0.5, 0)
+	MaximizeIcon.Size = UDim2.new(0, 11, 0, 11)
+	MaximizeIcon.ZIndex = 11
+
+	local MaximizeIconCorner = Instance.new("UICorner")
+	MaximizeIconCorner.CornerRadius = UDim.new(0, 2)
+	MaximizeIconCorner.Parent = MaximizeIcon
+
+	local MaximizeIconStroke = Instance.new("UIStroke")
+	MaximizeIconStroke.Color = Color3.fromRGB(184, 186, 189)
+	MaximizeIconStroke.Thickness = 1.5
+	MaximizeIconStroke.LineJoinMode = Enum.LineJoinMode.Round
+	MaximizeIconStroke.Parent = MaximizeIcon
+	setThemedColor(MaximizeIconStroke, "Color", Color3.fromRGB(184, 186, 189))
 
 	CloseBtn.Name = "CloseBtn"
 	CloseBtn.Parent = TopFrame
@@ -1885,14 +1887,10 @@ CloseBtn.MouseButton1Click:Connect(
 	connectTopButtonHover(
 		MaximizeBtn,
 		function()
-			for _, bar in ipairs(MaximizeBars) do
-				setThemedColor(bar, "BackgroundColor3", Color3.fromRGB(255, 255, 255))
-			end
+			setThemedColor(MaximizeIconStroke, "Color", Color3.fromRGB(255, 255, 255))
 		end,
 		function()
-			for _, bar in ipairs(MaximizeBars) do
-				setThemedColor(bar, "BackgroundColor3", Color3.fromRGB(184, 186, 189))
-			end
+			setThemedColor(MaximizeIconStroke, "Color", Color3.fromRGB(184, 186, 189))
 		end
 	)
 
@@ -2086,6 +2084,14 @@ CloseBtn.MouseButton1Click:Connect(
 	local function getMaximizedWindowSize()
 		local viewport = getWindowViewport()
 		local w = math.max(BASE_WIDTH, math.min(1100, math.floor(viewport.X * 0.86)))
+		--// При развёрнутом окне карточки канала должны помещаться в две колонки.
+		--// Минимальная ширина: 71 (rail) + 180 (sidebar) + 16 (отступы) +
+		--// 401*2 (две карточки) + 10 (зазор) + 6 (скроллбар) = 1085.
+		local TWO_COLUMN_MIN_WIDTH = 1085
+		if viewport.X >= TWO_COLUMN_MIN_WIDTH then
+			w = math.max(w, TWO_COLUMN_MIN_WIDTH)
+		end
+		w = math.min(w, math.max(BASE_WIDTH, math.floor(viewport.X)))
 		local h = math.max(BASE_HEIGHT, math.min(700, math.floor(viewport.Y * 0.82)))
 		return w, h
 	end
@@ -2715,7 +2721,7 @@ CloseBtn.MouseButton1Click:Connect(
 	LeftFrame.Parent = SettingsHolder
 	LeftFrame.BackgroundColor3 = Color3.fromRGB(47, 49, 54)
 	LeftFrame.BorderSizePixel = 0
-	LeftFrame.Position = UDim2.new(0, 0, -0.000303059904, 0)
+	LeftFrame.Position = UDim2.new(0, 0, 0, 0)
 	LeftFrame.Size = UDim2.new(0, 233, 0, 364)
 
 	--// Иконки бокового меню настроек и флаги для выбора языка.
@@ -2977,7 +2983,7 @@ CloseBtn.MouseButton1Click:Connect(
 	MyAccountBtn.Parent = LeftFrame
 	MyAccountBtn.BackgroundColor3 = Color3.fromRGB(57, 60, 67)
 	MyAccountBtn.BorderSizePixel = 0
-	MyAccountBtn.Position = UDim2.new(0.271232396, 0, 0.101614028, 0)
+	MyAccountBtn.Position = UDim2.new(0, 63, 0, 37)
 	MyAccountBtn.Size = UDim2.new(0, 160, 0, 30)
 	MyAccountBtn.AutoButtonColor = false
 	MyAccountBtn.Font = Enum.Font.SourceSans
@@ -3009,7 +3015,7 @@ CloseBtn.MouseButton1Click:Connect(
 	SettingsTitle.Parent = LeftFrame
 	SettingsTitle.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
 	SettingsTitle.BackgroundTransparency = 1.000
-	SettingsTitle.Position = UDim2.new(0.308999985, 0, 0.0450000018, 0)
+	SettingsTitle.Position = UDim2.new(0, 72, 0, 16)
 	SettingsTitle.Size = UDim2.new(0, 65, 0, 19)
 	SettingsTitle.Font = Enum.Font.GothamBlack
 	SettingsTitle.Text = "SETTINGS"
@@ -3021,7 +3027,8 @@ CloseBtn.MouseButton1Click:Connect(
 	DiscordInfo.Parent = LeftFrame
 	DiscordInfo.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
 	DiscordInfo.BackgroundTransparency = 1.000
-	DiscordInfo.Position = UDim2.new(0.304721028, 0, 0.821333349, 0)
+	DiscordInfo.AnchorPoint = Vector2.new(0, 1)
+	DiscordInfo.Position = UDim2.new(0, 72, 1, -21)
 	DiscordInfo.Size = UDim2.new(0, 133, 0, 44)
 	DiscordInfo.Font = Enum.Font.Gotham
 	DiscordInfo.Text = "Stable 1.0.0 (00001)  Host 0.0.0.1                Roblox Lua Engine    "
@@ -3035,7 +3042,7 @@ CloseBtn.MouseButton1Click:Connect(
 	CurrentSettingOpen.Parent = LeftFrame
 	CurrentSettingOpen.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
 	CurrentSettingOpen.BackgroundTransparency = 1.000
-	CurrentSettingOpen.Position = UDim2.new(1.07294846, 0, 0.0450000018, 0)
+	CurrentSettingOpen.Position = UDim2.new(0, 249, 0, 16)
 	CurrentSettingOpen.Size = UDim2.new(0, 220, 0, 19)
 	CurrentSettingOpen.Font = Enum.Font.GothamBlack
 	CurrentSettingOpen.Text = "MY ACCOUNT"
@@ -4451,6 +4458,7 @@ CloseBtn.MouseButton1Click:Connect(
 	local serverTooltip = nil
 	local serverTooltipLabel = nil
 	local serverTooltipStroke = nil
+	local serverTooltipArrow = nil
 
 	local function hideServerTooltip()
 		if serverTooltip then
@@ -4479,6 +4487,22 @@ CloseBtn.MouseButton1Click:Connect(
 			stroke.Thickness = 1
 			stroke.Parent = tip
 			serverTooltipStroke = stroke
+
+			local arrow = Instance.new("Frame")
+			arrow.Name = "Arrow"
+			arrow.Parent = tip
+			arrow.AnchorPoint = Vector2.new(0.5, 0.5)
+			arrow.BackgroundColor3 = Color3.fromRGB(32, 34, 37)
+			arrow.BorderSizePixel = 0
+			arrow.Position = UDim2.new(0, 0, 0.5, 0)
+			arrow.Rotation = 45
+			arrow.Size = UDim2.new(0, 10, 0, 10)
+			arrow.ZIndex = 10001
+			setThemedColor(arrow, "BackgroundColor3", Color3.fromRGB(32, 34, 37))
+			local arrowCorner = Instance.new("UICorner")
+			arrowCorner.CornerRadius = UDim.new(0, 2)
+			arrowCorner.Parent = arrow
+			serverTooltipArrow = arrow
 
 			local label = Instance.new("TextLabel")
 			label.Name = "Label"
@@ -4527,6 +4551,9 @@ CloseBtn.MouseButton1Click:Connect(
 			setThemedColor(serverTooltip, "BackgroundColor3", Color3.fromRGB(32, 34, 37))
 			if serverTooltipStroke then
 				serverTooltipStroke.Color = themedColor(Color3.fromRGB(64, 68, 73), "Color", serverTooltip)
+			end
+			if serverTooltipArrow then
+				setThemedColor(serverTooltipArrow, "BackgroundColor3", Color3.fromRGB(32, 34, 37))
 			end
 		end
 	end
@@ -4579,9 +4606,28 @@ CloseBtn.MouseButton1Click:Connect(
 		ServerWhiteFrameCorner.Name = "ServerWhiteFrameCorner"
 		ServerWhiteFrameCorner.Parent = ServerWhiteFrame
 
+		--// Появление/скрытие индикатора анимируем масштабом, чтобы он
+		--// вырастал пропорционально, а не растягивался по высоте из центра.
+		local ServerWhiteFrameScale = Instance.new("UIScale")
+		ServerWhiteFrameScale.Name = "ServerWhiteFrameScale"
+		ServerWhiteFrameScale.Scale = 0
+		ServerWhiteFrameScale.Parent = ServerWhiteFrame
+
 		local serverSelected = false
 		local serverHovered = false
 		local serverIndicatorTween = nil
+		local serverIndicatorScaleTween = nil
+
+		local function cancelServerIndicatorTweens()
+			if serverIndicatorTween then
+				pcall(function() serverIndicatorTween:Cancel() end)
+				serverIndicatorTween = nil
+			end
+			if serverIndicatorScaleTween then
+				pcall(function() serverIndicatorScaleTween:Cancel() end)
+				serverIndicatorScaleTween = nil
+			end
+		end
 
 		local function updateServerVisuals(animate)
 			if serverSelected then
@@ -4602,22 +4648,36 @@ CloseBtn.MouseButton1Click:Connect(
 				targetHeight = 22
 			end
 			local goal = UDim2.new(0, 4, 0, targetHeight)
-			if serverIndicatorTween then
-				pcall(function() serverIndicatorTween:Cancel() end)
-				serverIndicatorTween = nil
-			end
+			cancelServerIndicatorTweens()
 			if targetHeight > 0 then
 				ServerWhiteFrame.Visible = true
 			end
 			if animate then
-				serverIndicatorTween = TweenService:Create(
-					ServerWhiteFrame,
-					TweenInfo.new(0.16, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
-					{Size = goal}
-				)
-				serverIndicatorTween:Play()
-				if targetHeight == 0 then
-					task.delay(0.18, function()
+				if targetHeight > 0 then
+					if ServerWhiteFrameScale.Scale < 0.999 then
+						ServerWhiteFrame.Size = goal
+						serverIndicatorScaleTween = TweenService:Create(
+							ServerWhiteFrameScale,
+							TweenInfo.new(0.16, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
+							{Scale = 1}
+						)
+						serverIndicatorScaleTween:Play()
+					else
+						serverIndicatorTween = TweenService:Create(
+							ServerWhiteFrame,
+							TweenInfo.new(0.16, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
+							{Size = goal}
+						)
+						serverIndicatorTween:Play()
+					end
+				else
+					serverIndicatorScaleTween = TweenService:Create(
+						ServerWhiteFrameScale,
+						TweenInfo.new(0.14, Enum.EasingStyle.Quad, Enum.EasingDirection.In),
+						{Scale = 0}
+					)
+					serverIndicatorScaleTween:Play()
+					task.delay(0.16, function()
 						if ServerWhiteFrame and ServerWhiteFrame.Parent and not serverSelected and not serverHovered then
 							ServerWhiteFrame.Visible = false
 						end
@@ -4625,6 +4685,7 @@ CloseBtn.MouseButton1Click:Connect(
 				end
 			else
 				ServerWhiteFrame.Size = goal
+				ServerWhiteFrameScale.Scale = targetHeight > 0 and 1 or 0
 				ServerWhiteFrame.Visible = targetHeight > 0
 			end
 		end
@@ -4948,7 +5009,6 @@ CloseBtn.MouseButton1Click:Connect(
 			ServerChannelHolder.CanvasSize = UDim2.new(0, 0, 0, ServerChannelHolderLayout.AbsoluteContentSize.Y)
 
 			local ChannelHolder = Instance.new("ScrollingFrame")
-			local ChannelHolderLayout = Instance.new("UIListLayout")
 
 			ChannelHolder.Name = "ChannelHolder"
 			ChannelHolder.Parent = ChannelContentFrame
@@ -4965,18 +5025,121 @@ CloseBtn.MouseButton1Click:Connect(
 			ChannelHolder.Visible = false
 			ChannelHolder.ClipsDescendants = false
 
+			--// Карточки канала раскладываем по двум колонкам, когда окно достаточно
+			--// широкое (развёрнутое). В обычном окне остаётся одна колонка.
+			local CHANNEL_CARD_WIDTH = 401
+			local CHANNEL_CARD_GAP = 10
+
+			local ChannelColumnLeft = Instance.new("Frame")
+			local ChannelColumnLeftLayout = Instance.new("UIListLayout")
+			local ChannelColumnRight = Instance.new("Frame")
+			local ChannelColumnRightLayout = Instance.new("UIListLayout")
+
+			local function setupChannelColumn(column, layout, columnName, xOffset)
+				column.Name = columnName
+				column.Parent = ChannelHolder
+				column.BackgroundTransparency = 1
+				column.BorderSizePixel = 0
+				column.Position = UDim2.new(0, xOffset, 0, 0)
+				column.Size = UDim2.new(0, CHANNEL_CARD_WIDTH, 0, 0)
+				column.AutomaticSize = Enum.AutomaticSize.Y
+				layout.Name = columnName .. "Layout"
+				layout.Parent = column
+				layout.FillDirection = Enum.FillDirection.Vertical
+				layout.SortOrder = Enum.SortOrder.LayoutOrder
+				layout.Padding = UDim.new(0, CHANNEL_CARD_GAP)
+			end
+			setupChannelColumn(ChannelColumnLeft, ChannelColumnLeftLayout, "ChannelColumnLeft", 0)
+			setupChannelColumn(ChannelColumnRight, ChannelColumnRightLayout, "ChannelColumnRight", CHANNEL_CARD_WIDTH + CHANNEL_CARD_GAP)
+
+			local channelCards = {}
+			local channelLayoutScheduled = false
+
+			local function applyChannelLayout()
+				channelLayoutScheduled = false
+				if not ChannelHolder or not ChannelHolder.Parent then return end
+				local availW = ChannelHolder.AbsoluteSize.X
+				local twoColumns = availW >= (CHANNEL_CARD_WIDTH * 2 + CHANNEL_CARD_GAP)
+				local columnHeights = { 0, 0 }
+				local columnCounts = { 0, 0 }
+
+				local liveCards = {}
+				for _, card in ipairs(channelCards) do
+					if card and card.Parent then
+						liveCards[#liveCards + 1] = card
+					end
+				end
+				channelCards = liveCards
+
+				for order, card in ipairs(channelCards) do
+					local targetIndex = 1
+					if twoColumns then
+						local cardH = card.AbsoluteSize.Y
+						if cardH <= 0 then
+							cardH = card.Size.Y.Offset
+						end
+						if columnHeights[2] < columnHeights[1] - 0.5 then
+							targetIndex = 2
+						elseif math.abs(columnHeights[2] - columnHeights[1]) <= 0.5 and columnCounts[1] > columnCounts[2] then
+							targetIndex = 2
+						end
+						if columnCounts[targetIndex] > 0 then
+							columnHeights[targetIndex] = columnHeights[targetIndex] + CHANNEL_CARD_GAP
+						end
+						columnHeights[targetIndex] = columnHeights[targetIndex] + cardH
+						columnCounts[targetIndex] = columnCounts[targetIndex] + 1
+					end
+					local targetColumn = targetIndex == 2 and ChannelColumnRight or ChannelColumnLeft
+					card.LayoutOrder = order
+					if card.Parent ~= targetColumn then
+						card.Parent = targetColumn
+					end
+					if card.Size.X.Scale ~= 0 or card.Size.X.Offset ~= CHANNEL_CARD_WIDTH then
+						card.Size = UDim2.new(0, CHANNEL_CARD_WIDTH, card.Size.Y.Scale, card.Size.Y.Offset)
+					end
+				end
+
+				local canvasH = math.max(ChannelColumnLeftLayout.AbsoluteContentSize.Y, ChannelColumnRightLayout.AbsoluteContentSize.Y)
+				ChannelHolder.CanvasSize = UDim2.new(0, 0, 0, canvasH)
+			end
+
+			local function scheduleChannelLayout()
+				if channelLayoutScheduled then return end
+				channelLayoutScheduled = true
+				task.defer(applyChannelLayout)
+			end
+
+			local function refreshChannelCanvas()
+				local function apply()
+					if not ChannelHolder or not ChannelHolder.Parent then return end
+					local canvasH = math.max(ChannelColumnLeftLayout.AbsoluteContentSize.Y, ChannelColumnRightLayout.AbsoluteContentSize.Y)
+					ChannelHolder.CanvasSize = UDim2.new(0, 0, 0, canvasH)
+				end
+				apply()
+				task.defer(apply)
+			end
+
+			ChannelHolder.ChildAdded:Connect(function(child)
+				if child == ChannelColumnLeft or child == ChannelColumnRight then return end
+				if child:IsA("GuiObject") then
+					channelCards[#channelCards + 1] = child
+				end
+				scheduleChannelLayout()
+			end)
+
+			pcall(function()
+				ChannelColumnLeftLayout:GetPropertyChangedSignal("AbsoluteContentSize"):Connect(refreshChannelCanvas)
+				ChannelColumnRightLayout:GetPropertyChangedSignal("AbsoluteContentSize"):Connect(refreshChannelCanvas)
+			end)
+
 			registerLayoutUpdater(function(w, h)
 				local contentW = math.max(200, w - 71)
 				local channelW = math.max(120, contentW - 180)
 				local channelH = math.max(60, h - TOP_BAR_HEIGHT - 48)
 				ChannelHolder.Position = UDim2.new(0, 14, 0, 8)
 				ChannelHolder.Size = UDim2.new(0, math.max(120, channelW - 16), 0, math.max(40, channelH - 16))
+				scheduleChannelLayout()
 			end)
-
-			ChannelHolderLayout.Name = "ChannelHolderLayout"
-			ChannelHolderLayout.Parent = ChannelHolder
-			ChannelHolderLayout.SortOrder = Enum.SortOrder.LayoutOrder
-			ChannelHolderLayout.Padding = UDim.new(0, 10)
 
 			--// Группы (панельки) внутри канала: элементы модуля складываются в отдельную
 			-- карточку цвета панели категорий.
@@ -4989,21 +5152,6 @@ CloseBtn.MouseButton1Click:Connect(
 				end
 				return PANEL_CONTENT_WIDTH
 			end
-			local function refreshChannelCanvas()
-				local function apply()
-					if not ChannelHolder or not ChannelHolder.Parent then return end
-					ChannelHolder.CanvasSize = UDim2.new(0, 0, 0, ChannelHolderLayout.AbsoluteContentSize.Y)
-				end
-				apply()
-				task.defer(apply)
-			end
-			pcall(function()
-				ChannelHolderLayout:GetPropertyChangedSignal("AbsoluteContentSize"):Connect(function()
-					if ChannelHolder and ChannelHolder.Parent then
-						ChannelHolder.CanvasSize = UDim2.new(0, 0, 0, ChannelHolderLayout.AbsoluteContentSize.Y)
-					end
-				end)
-			end)
 			
 			ChannelBtn.MouseEnter:Connect(function()
 				if currentchanneltoggled ~= ChannelBtn.Name then
@@ -5459,9 +5607,9 @@ CloseBtn.MouseButton1Click:Connect(
 				local CurrentSelectedText = Instance.new("TextLabel")
 				local ArrowImg = Instance.new("ImageLabel")
 				local DropdownFrameBtn = Instance.new("TextButton")
-				local W = targetWidth(403)
-				local mainW = W - 20
-				local outlineW = W - 16
+				local W = targetWidth(401)
+				local mainW = W - 4
+				local outlineW = W
 
 				Dropdown.Name = "Dropdown"
 				Dropdown.Parent = TargetHolder
@@ -5483,10 +5631,9 @@ CloseBtn.MouseButton1Click:Connect(
 				DropdownTitle.TextXAlignment = Enum.TextXAlignment.Left
 
 				DropdownFrameOutline.Name = "DropdownFrameOutline"
-				DropdownFrameOutline.Parent = DropdownTitle
-				DropdownFrameOutline.AnchorPoint = Vector2.new(0.5, 0.5)
+				DropdownFrameOutline.Parent = Dropdown
 				DropdownFrameOutline.BackgroundColor3 = Color3.fromRGB(37, 40, 43)
-				DropdownFrameOutline.Position = UDim2.new(0, (outlineW / 2) - 2, 1.6197437, 0)
+				DropdownFrameOutline.Position = UDim2.new(0, 0, 0, 29)
 				DropdownFrameOutline.Size = UDim2.new(0, outlineW, 0, 36)
 
 				DropdownFrameOutlineCorner.CornerRadius = UDim.new(0, 8)
@@ -5494,10 +5641,10 @@ CloseBtn.MouseButton1Click:Connect(
 				DropdownFrameOutlineCorner.Parent = DropdownFrameOutline
 
 				DropdownFrame.Name = "DropdownFrame"
-				DropdownFrame.Parent = DropdownTitle
+				DropdownFrame.Parent = Dropdown
 				DropdownFrame.BackgroundColor3 = Color3.fromRGB(48, 51, 57)
 				DropdownFrame.ClipsDescendants = true
-				DropdownFrame.Position = UDim2.new(0, 0, 1.06638527, 0)
+				DropdownFrame.Position = UDim2.new(0, 2, 0, 31)
 				DropdownFrame.Selectable = true
 				DropdownFrame.Size = UDim2.new(0, mainW, 0, 32)
 
@@ -5510,7 +5657,7 @@ CloseBtn.MouseButton1Click:Connect(
 				CurrentSelectedText.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
 				CurrentSelectedText.BackgroundTransparency = 1.000
 				CurrentSelectedText.Position = UDim2.new(0, 7, 0, 0)
-				CurrentSelectedText.Size = UDim2.new(0, mainW - 41, 0, 32)
+				CurrentSelectedText.Size = UDim2.new(1, -46, 0, 32)
 				CurrentSelectedText.Font = Enum.Font.Gotham
 				CurrentSelectedText.Text = "..."
 				CurrentSelectedText.TextColor3 = Color3.fromRGB(212, 212, 212)
@@ -5518,10 +5665,11 @@ CloseBtn.MouseButton1Click:Connect(
 				CurrentSelectedText.TextXAlignment = Enum.TextXAlignment.Left
 
 				ArrowImg.Name = "ArrowImg"
-				ArrowImg.Parent = CurrentSelectedText
+				ArrowImg.Parent = DropdownFrame
+				ArrowImg.AnchorPoint = Vector2.new(0, 0.5)
 				ArrowImg.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
 				ArrowImg.BackgroundTransparency = 1.000
-				ArrowImg.Position = UDim2.new(1, 6, 0.167428851, 0)
+				ArrowImg.Position = UDim2.new(1, -30, 0.5, 0)
 				ArrowImg.Size = UDim2.new(0, 22, 0, 22)
 				ArrowImg.Image = "http://www.roblox.com/asset/?id=6034818372"
 				ArrowImg.ImageColor3 = Color3.fromRGB(212, 212, 212)
@@ -5545,9 +5693,9 @@ CloseBtn.MouseButton1Click:Connect(
 				local DropItemHolderLayout = Instance.new("UIListLayout")
 
 				DropdownFrameMainOutline.Name = "DropdownFrameMainOutline"
-				DropdownFrameMainOutline.Parent = DropdownTitle
+				DropdownFrameMainOutline.Parent = Dropdown
 				DropdownFrameMainOutline.BackgroundColor3 = Color3.fromRGB(37, 40, 43)
-				DropdownFrameMainOutline.Position = UDim2.new(0, -2, 2.16983342, 0)
+				DropdownFrameMainOutline.Position = UDim2.new(0, 0, 0, 64)
 				DropdownFrameMainOutline.Size = UDim2.new(0, outlineW, 0, 0)
 				DropdownFrameMainOutline.Visible = false
 
@@ -5556,10 +5704,10 @@ CloseBtn.MouseButton1Click:Connect(
 				DropdownFrameMainOutlineCorner.Parent = DropdownFrameMainOutline
 
 				DropdownFrameMain.Name = "DropdownFrameMain"
-				DropdownFrameMain.Parent = DropdownTitle
+				DropdownFrameMain.Parent = Dropdown
 				DropdownFrameMain.BackgroundColor3 = Color3.fromRGB(47, 49, 54)
 				DropdownFrameMain.ClipsDescendants = true
-				DropdownFrameMain.Position = UDim2.new(0, 0, 2.2568965, 0)
+				DropdownFrameMain.Position = UDim2.new(0, 2, 0, 66)
 				DropdownFrameMain.Selectable = true
 				DropdownFrameMain.Size = UDim2.new(0, mainW, 0, 0)
 				DropdownFrameMain.Visible = false
@@ -5573,7 +5721,7 @@ CloseBtn.MouseButton1Click:Connect(
 				DropItemHolderLabel.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
 				DropItemHolderLabel.BackgroundTransparency = 1.000
 				DropItemHolderLabel.Position = UDim2.new(0, 7, 0, 0)
-				DropItemHolderLabel.Size = UDim2.new(0, mainW - 7, 0, 13)
+				DropItemHolderLabel.Size = UDim2.new(1, -7, 0, 13)
 				DropItemHolderLabel.Font = Enum.Font.Gotham
 				DropItemHolderLabel.Text = ""
 				DropItemHolderLabel.TextColor3 = Color3.fromRGB(212, 212, 212)
@@ -5586,7 +5734,7 @@ CloseBtn.MouseButton1Click:Connect(
 				DropItemHolder.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
 				DropItemHolder.BackgroundTransparency = 1.000
 				DropItemHolder.Position = UDim2.new(0, 0, 0.215384638, 0)
-				DropItemHolder.Size = UDim2.new(0, mainW - 7, 0, 0)
+				DropItemHolder.Size = UDim2.new(1, 0, 0, 0)
 				DropItemHolder.CanvasSize = UDim2.new(0, 0, 0, 0)
 				DropItemHolder.ScrollBarThickness = 6
 				DropItemHolder.BorderSizePixel = 0
@@ -5632,7 +5780,7 @@ CloseBtn.MouseButton1Click:Connect(
 					Item.Name = "Item"
 					Item.Parent = DropItemHolder
 					Item.BackgroundColor3 = Color3.fromRGB(42, 44, 48)
-					Item.Size = UDim2.new(0, mainW - 13, 0, 29)
+					Item.Size = UDim2.new(1, -6, 0, 29)
 					Item.AutoButtonColor = false
 					Item.Font = Enum.Font.SourceSans
 					Item.Text = ""
@@ -5678,7 +5826,7 @@ CloseBtn.MouseButton1Click:Connect(
 					
 					DropItemHolder.CanvasSize = UDim2.new(0,0,0,DropItemHolderLayout.AbsoluteContentSize.Y)
 					
-					DropItemHolder.Size = UDim2.new(0, mainW - 7, 0, framesize)
+					DropItemHolder.Size = UDim2.new(1, 0, 0, framesize)
 					DropdownFrameMain.Size = UDim2.new(0, mainW, 0, framesize + 6)
 					DropdownFrameMainOutline.Size = UDim2.new(0, outlineW, 0, framesize + 10)
 				end
@@ -5696,7 +5844,7 @@ CloseBtn.MouseButton1Click:Connect(
 					
 					itemcount = 0
 					framesize = 0
-					DropItemHolder.Size = UDim2.new(0, mainW - 7, 0, 0)
+					DropItemHolder.Size = UDim2.new(1, 0, 0, 0)
 					DropdownFrameMain.Size = UDim2.new(0, mainW, 0, 0)
 					DropdownFrameMainOutline.Size = UDim2.new(0, outlineW, 0, 0)
 					Dropdown.Size = UDim2.new(0, W, 0, 73)
@@ -5723,7 +5871,7 @@ CloseBtn.MouseButton1Click:Connect(
 					Item.Name = "Item"
 					Item.Parent = DropItemHolder
 					Item.BackgroundColor3 = Color3.fromRGB(42, 44, 48)
-					Item.Size = UDim2.new(0, mainW - 13, 0, 29)
+					Item.Size = UDim2.new(1, -6, 0, 29)
 					Item.AutoButtonColor = false
 					Item.Font = Enum.Font.SourceSans
 					Item.Text = ""
@@ -5769,7 +5917,7 @@ CloseBtn.MouseButton1Click:Connect(
 
 					DropItemHolder.CanvasSize = UDim2.new(0,0,0,DropItemHolderLayout.AbsoluteContentSize.Y)
 
-					DropItemHolder.Size = UDim2.new(0, mainW - 7, 0, framesize)
+					DropItemHolder.Size = UDim2.new(1, 0, 0, framesize)
 					DropdownFrameMain.Size = UDim2.new(0, mainW, 0, framesize + 6)
 					DropdownFrameMainOutline.Size = UDim2.new(0, outlineW, 0, framesize + 10)
 				end
@@ -6021,9 +6169,9 @@ CloseBtn.MouseButton1Click:Connect(
 				local TextboxFrame = Instance.new("Frame")
 				local TextboxFrameCorner = Instance.new("UICorner")
 				local TextBox = Instance.new("TextBox")
-				local W = targetWidth(403)
-				local mainW = W - 20
-				local outlineW = W - 16
+				local W = targetWidth(401)
+				local mainW = W - 4
+				local outlineW = W
 
 				Textbox.Name = "Textbox"
 				Textbox.Parent = TargetHolder
@@ -6045,10 +6193,9 @@ CloseBtn.MouseButton1Click:Connect(
 				TextboxTitle.TextXAlignment = Enum.TextXAlignment.Left
 
 				TextboxFrameOutline.Name = "TextboxFrameOutline"
-				TextboxFrameOutline.Parent = TextboxTitle
-				TextboxFrameOutline.AnchorPoint = Vector2.new(0.5, 0.5)
+				TextboxFrameOutline.Parent = Textbox
 				TextboxFrameOutline.BackgroundColor3 = Color3.fromRGB(37, 40, 43)
-				TextboxFrameOutline.Position = UDim2.new(0, (outlineW / 2) - 2, 1.6197437, 0)
+				TextboxFrameOutline.Position = UDim2.new(0, 0, 0, 29)
 				TextboxFrameOutline.Size = UDim2.new(0, outlineW, 0, 36)
 
 				TextboxFrameOutlineCorner.CornerRadius = UDim.new(0, 8)
@@ -6056,10 +6203,10 @@ CloseBtn.MouseButton1Click:Connect(
 				TextboxFrameOutlineCorner.Parent = TextboxFrameOutline
 
 				TextboxFrame.Name = "TextboxFrame"
-				TextboxFrame.Parent = TextboxTitle
+				TextboxFrame.Parent = Textbox
 				TextboxFrame.BackgroundColor3 = Color3.fromRGB(48, 51, 57)
 				TextboxFrame.ClipsDescendants = true
-				TextboxFrame.Position = UDim2.new(0, 0, 1.06638527, 0)
+				TextboxFrame.Position = UDim2.new(0, 2, 0, 31)
 				TextboxFrame.Selectable = true
 				TextboxFrame.Size = UDim2.new(0, mainW, 0, 32)
 
@@ -6071,7 +6218,7 @@ CloseBtn.MouseButton1Click:Connect(
 				TextBox.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
 				TextBox.BackgroundTransparency = 1.000
 				TextBox.Position = UDim2.new(0, 7, 0, 0)
-				TextBox.Size = UDim2.new(0, mainW - 14, 0, 32)
+				TextBox.Size = UDim2.new(1, -14, 0, 32)
 				TextBox.Font = Enum.Font.Gotham
 				TextBox.PlaceholderColor3 = Color3.fromRGB(91, 95, 101)
 				TextBox.PlaceholderText = placetext
