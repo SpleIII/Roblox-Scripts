@@ -601,6 +601,56 @@ Discord.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
 		{ "Zoom - Disabled", "Зум - Выключен" },
 		{ "Zoom: Active", "Зум: Активен" },
 		{ "Zoom: Paused", "Зум: На паузе" },
+		--// Кастомные серверы и пользовательские скрипты.
+		{ "Scripts", "Скрипты" },
+		{ "Server scripts", "Скрипты сервера" },
+		{ "Toggle: runs while enabled. Button: runs once.", "Тумблер — пока включён, кнопка — один раз." },
+		{ "Infinite loops must call task.wait(), otherwise the script cannot be stopped.", "В бесконечных циклах обязательно вызывайте task.wait(), иначе скрипт не остановить." },
+		{ "Add element", "Добавить элемент" },
+		{ "Edit elements", "Редактор элементов" },
+		{ "No elements yet — add the first one.", "Элементов пока нет — добавь первый." },
+		{ "New server", "Новый сервер" },
+		{ "Server name", "Название сервера" },
+		{ "e.g. Auto-farm", "Например: Автофарм" },
+		{ "Create", "Создать" },
+		{ "Cancel", "Отмена" },
+		{ "Save", "Сохранить" },
+		{ "Delete", "Удалить" },
+		{ "Delete server", "Удалить сервер" },
+		{ "Rename", "Переименовать" },
+		{ "Rename server", "Переименовать сервер" },
+		{ "Built-in server", "Встроенный сервер" },
+		{ "Cannot be changed or deleted", "Нельзя изменить или удалить" },
+		{ "Delete server?", "Удалить сервер?" },
+		{ "All elements and scripts of this server will be deleted.", "Все элементы и скрипты этого сервера будут удалены." },
+		{ "New element", "Новый элемент" },
+		{ "Edit element", "Изменить элемент" },
+		{ "Type:", "Тип:" },
+		{ "Button", "Кнопка" },
+		{ "Toggle", "Тумблер" },
+		{ "Element name", "Название элемента" },
+		{ "Code templates (click to insert):", "Шаблоны кода (нажми, чтобы вставить):" },
+		{ "Write Lua code or insert a template above", "Напиши код или вставь шаблон кнопкой выше" },
+		{ "Done", "Готово" },
+		{ "Enter server name", "Введите название сервера" },
+		{ "Server name is too long", "Слишком длинное название сервера" },
+		{ "Server with this name already exists", "Сервер с таким названием уже есть" },
+		{ "Enter element name", "Введите название элемента" },
+		{ "Element name is too long", "Слишком длинное название элемента" },
+		{ "Element with this name already exists", "Элемент с таким названием уже есть" },
+		{ "Enter script code", "Введите код скрипта" },
+		{ "Empty script", "Пустой скрипт" },
+		{ "Compilation failed", "Ошибка компиляции" },
+		{ "Script error", "Ошибка скрипта" },
+		{ "Scripts unavailable", "Скрипты недоступны" },
+		{ "This executor does not support loadstring, Lua scripts cannot run.", "Экзекутор не поддерживает loadstring — запустить Lua-скрипт нельзя." },
+		{ "File saving is unavailable: servers will reset after restart.", "Сохранение файлов недоступно — серверы сбросятся после перезапуска." },
+		{ "Auto-farm (loop)", "Автофарм (цикл)" },
+		{ "Auto-farm with delay", "Автофарм с задержкой" },
+		{ "One-shot action", "Кнопка — разово" },
+		{ "UI notification", "Уведомление UI" },
+		{ "Open UI channel", "Открыть канал UI" },
+		{ "Stop and cleanup", "Остановка и очистка" },
 	}
 
 	--// Переводы на украинский и польский (ключ — английская строка из LANGUAGE_PAIRS).
@@ -5635,7 +5685,7 @@ CloseBtn.MouseButton1Click:Connect(
 		end
 	end
 
-	local function showServerTooltip(serverButton, title)
+	local function showServerTooltip(serverButton, title, noTranslate)
 		if not serverTooltip or not serverTooltip.Parent then
 			local tip = Instance.new("Frame")
 			tip.Name = "SpleIIIServerTooltip"
@@ -5687,9 +5737,12 @@ CloseBtn.MouseButton1Click:Connect(
 
 			serverTooltip = tip
 			serverTooltipLabel = label
+			pcall(function()
+				label:SetAttribute("SpleIII_NoLang", true)
+			end)
 		end
 
-		local titleText = translateText(tostring(title or ""))
+		local titleText = noTranslate and tostring(title or "") or translateText(tostring(title or ""))
 		local textSize = TextService:GetTextSize(
 			titleText,
 			14,
@@ -5729,8 +5782,1516 @@ CloseBtn.MouseButton1Click:Connect(
 
 	local ServerHold = {}
 	local serverVisualUpdaters = setmetatable({}, { __mode = "k" })
-	function ServerHold:Server(text, img)
-		local displayText = translateText(text)
+	local CustomServers = {}
+	CustomServers.stopSentinel = {}
+	CustomServers.windowServers = {}
+	CustomServers.serverList = {}
+	CustomServers.customEntries = {}
+	CustomServers.runs = {}
+	CustomServers.channelContents = {}
+	CustomServers.placeKey = tostring(game.PlaceId or 0)
+	CustomServers.modal = nil
+	CustomServers.menu = nil
+	CustomServers.selectedEntry = nil
+
+	CustomServers.notify = function(title, text)
+		pcall(function()
+			if DiscordLib and DiscordLib.Notification then
+				local header = tostring(title or "Scripts")
+				local body = tostring(text or "")
+				--// Стандартное уведомление показывает в заголовке ник игрока,
+				--// поэтому заголовок дублируем в начале текста сообщения.
+				if header ~= "" then
+					body = body ~= "" and (header .. ": " .. body) or header
+				end
+				DiscordLib:Notification(header, body, "OK")
+			end
+		end)
+	end
+
+	CustomServers.trim = function(value)
+		value = tostring(value or "")
+		local result = string.match(value, "^%s*(.-)%s*$")
+		return result or ""
+	end
+
+	CustomServers.generateId = function(prefix)
+		prefix = prefix or "id"
+		local ok, guid = pcall(function()
+			return HttpService:GenerateGUID(false)
+		end)
+		if ok and type(guid) == "string" and guid ~= "" then
+			return prefix .. "_" .. string.gsub(guid, "%-", "")
+		end
+		return prefix .. "_" .. tostring(os.time()) .. "_" .. tostring(math.random(100000, 999999)) .. "_" .. tostring(math.floor(os.clock() * 1000) % 1000000)
+	end
+
+	--// Конфигурация кастомных серверов хранится в общем DiscordConfig
+	--// под ключом customServers и отдельно для каждого PlaceId.
+	CustomServers.ensureConfig = function()
+		if type(DiscordConfig.customServers) ~= "table" then
+			DiscordConfig.customServers = {}
+		end
+		local places = DiscordConfig.customServers
+		local key = CustomServers.placeKey
+		if type(places[key]) ~= "table" then
+			places[key] = {}
+		end
+		local list = places[key]
+		local seenIds = {}
+		local seenNames = {}
+		local serverIndex = 1
+		while serverIndex <= #list do
+			local raw = list[serverIndex]
+			local valid = false
+			if type(raw) == "table" then
+				if type(raw.id) ~= "string" or raw.id == "" then
+					raw.id = CustomServers.generateId("server")
+				end
+				local name = CustomServers.trim(raw.name)
+				raw.name = name
+				if name ~= "" and #name <= 64 then
+					local lowerName = string.lower(name)
+					if not seenIds[raw.id] and not seenNames[lowerName] then
+						if type(raw.items) ~= "table" then
+							raw.items = {}
+						end
+						local seenItemIds = {}
+						local seenItemNames = {}
+						local itemIndex = 1
+						while itemIndex <= #raw.items do
+							local rawItem = raw.items[itemIndex]
+							local itemValid = false
+							if type(rawItem) == "table" then
+								if type(rawItem.id) ~= "string" or rawItem.id == "" then
+									rawItem.id = CustomServers.generateId("item")
+								end
+								local itemName = CustomServers.trim(rawItem.name)
+								rawItem.name = itemName
+								if type(rawItem.script) ~= "string" then
+									rawItem.script = ""
+								end
+								rawItem.type = rawItem.type == "button" and "button" or "toggle"
+								if itemName ~= "" and #itemName <= 64 then
+									local itemLower = string.lower(itemName)
+									if not seenItemIds[rawItem.id] and not seenItemNames[itemLower] then
+										seenItemIds[rawItem.id] = true
+										seenItemNames[itemLower] = true
+										itemValid = true
+									end
+								end
+							end
+							if itemValid then
+								itemIndex = itemIndex + 1
+							else
+								table.remove(raw.items, itemIndex)
+							end
+						end
+						seenIds[raw.id] = true
+						seenNames[lowerName] = true
+						valid = true
+					end
+				end
+			end
+			if valid then
+				serverIndex = serverIndex + 1
+			else
+				table.remove(list, serverIndex)
+			end
+		end
+		return list
+	end
+
+	CustomServers.findServer = function(serverId)
+		local list = CustomServers.ensureConfig()
+		for _, server in ipairs(list) do
+			if server.id == serverId then
+				return server
+			end
+		end
+		return nil
+	end
+
+	CustomServers.findItem = function(server, itemId)
+		if not server or not server.items then
+			return nil
+		end
+		for _, item in ipairs(server.items) do
+			if item.id == itemId then
+				return item
+			end
+		end
+		return nil
+	end
+
+	CustomServers.nameExists = function(name, excludeId)
+		local lower = string.lower(name)
+		local translated = string.lower(translateText(name) or name)
+		for _, server in ipairs(CustomServers.ensureConfig()) do
+			local other = string.lower(server.name or "")
+			if server.id ~= excludeId and (other == lower or other == translated) then
+				return true
+			end
+		end
+		for _, entry in ipairs(CustomServers.serverList) do
+			if entry.builtin and entry.name and entry.name ~= "" then
+				local raw = string.lower(entry.name)
+				local loc = string.lower(translateText(entry.name) or entry.name)
+				if raw == lower or raw == translated or loc == lower or loc == translated then
+					return true
+				end
+			end
+		end
+		return false
+	end
+
+	CustomServers.updateRail = function()
+		pcall(function()
+			local height = math.max(0, math.ceil(ServersHoldLayout.AbsoluteContentSize.Y) + 6)
+			ServersHold.CanvasSize = UDim2.new(0, 0, 0, height)
+		end)
+	end
+
+	CustomServers.registerServer = function(button, entry)
+		CustomServers.windowServers[button] = entry
+		CustomServers.serverList[#CustomServers.serverList + 1] = entry
+		if entry.custom and entry.id then
+			CustomServers.customEntries[entry.id] = entry
+		end
+		if entry.initiallySelected then
+			CustomServers.selectedEntry = entry
+		elseif CustomServers.selectedEntry == nil then
+			CustomServers.selectedEntry = entry
+		end
+		CustomServers.updateRail()
+	end
+
+	CustomServers.unregisterServer = function(entry)
+		if not entry then
+			return
+		end
+		if entry.button then
+			CustomServers.windowServers[entry.button] = nil
+		end
+		for index, item in ipairs(CustomServers.serverList) do
+			if item == entry then
+				table.remove(CustomServers.serverList, index)
+				break
+			end
+		end
+		if entry.custom and entry.id then
+			CustomServers.customEntries[entry.id] = nil
+		end
+		if CustomServers.selectedEntry == entry then
+			CustomServers.selectedEntry = nil
+		end
+	end
+
+	CustomServers.selectEntry = function(entry)
+		if not entry or not entry.button or not entry.button.Parent then
+			return
+		end
+		hideServerTooltip()
+		if entry.frame and entry.frame.Parent then
+			for _, frame in ipairs(ServersHolder:GetChildren()) do
+				if frame.Name == "ServerFrame" then
+					frame.Visible = false
+				end
+			end
+			entry.frame.Visible = true
+		end
+		currentservertoggled = entry.button.Name
+		for _, child in ipairs(ServersHold:GetChildren()) do
+			if child.ClassName == "TextButton" then
+				local updater = serverVisualUpdaters[child]
+				if updater then
+					updater(child == entry.button)
+				end
+			end
+		end
+		CustomServers.selectedEntry = entry
+	end
+
+	CustomServers.selectFallback = function()
+		for _, entry in ipairs(CustomServers.serverList) do
+			if entry.builtin then
+				CustomServers.selectEntry(entry)
+				return
+			end
+		end
+		local first = CustomServers.serverList[1]
+		if first then
+			CustomServers.selectEntry(first)
+		end
+	end
+
+	CustomServers.openServer = function(name)
+		if type(name) ~= "string" then
+			return false
+		end
+		local lower = string.lower(name)
+		local translated = string.lower(translateText(name) or name)
+		for _, entry in ipairs(CustomServers.serverList) do
+			local raw = string.lower(entry.name or "")
+			local loc = string.lower(translateText(entry.name or "") or entry.name or "")
+			if entry.name == name or raw == lower or raw == translated or loc == lower or loc == translated then
+				CustomServers.selectEntry(entry)
+				return true
+			end
+		end
+		return false
+	end
+
+	CustomServers.openChannel = function(channelName, serverName)
+		if type(channelName) ~= "string" then
+			return false
+		end
+		local channelLower = string.lower(channelName)
+		local channelTranslated = string.lower(translateText(channelName) or channelName)
+		local serverLower = type(serverName) == "string" and string.lower(serverName) or nil
+		local serverTranslated = type(serverName) == "string" and string.lower(translateText(serverName) or serverName) or nil
+		for _, entry in ipairs(CustomServers.serverList) do
+			local serverMatch = true
+			if type(serverName) == "string" then
+				local entryRaw = string.lower(entry.name or "")
+				local entryLoc = string.lower(translateText(entry.name or "") or entry.name or "")
+				serverMatch = entry.name == serverName
+					or entryRaw == serverLower
+					or entryRaw == serverTranslated
+					or entryLoc == serverLower
+					or entryLoc == serverTranslated
+			end
+			if serverMatch and entry.channels then
+				for channelKey, channelEntry in pairs(entry.channels) do
+					local keyLower = string.lower(channelKey)
+					local keyTranslated = string.lower(translateText(channelKey) or channelKey)
+					if channelKey == channelName
+						or keyLower == channelLower
+						or keyLower == channelTranslated
+						or keyTranslated == channelLower
+						or keyTranslated == channelTranslated then
+						CustomServers.selectEntry(entry)
+						if channelEntry.select then
+							pcall(channelEntry.select)
+						end
+						return true
+					end
+				end
+			end
+		end
+		return false
+	end
+
+	--// Запуск пользовательских скриптов. Ожидания внутри скрипта
+	--// обёрнуты проверкой активности, чтобы выключение тумблера
+	--// останавливало цикл без правки самого скрипта.
+	CustomServers.setToggleVisual = function(serverId, item, state)
+		local content = CustomServers.channelContents[serverId]
+		if content and content._toggleSetters and content._toggleSetters[item.name] then
+			pcall(content._toggleSetters[item.name], state and true or false)
+		end
+	end
+
+	CustomServers.stopRun = function(itemId)
+		local run = CustomServers.runs[itemId]
+		if not run or run.finished then
+			return
+		end
+		run.stopping = true
+		run.active = false
+		if CustomServers.runs[itemId] == run then
+			CustomServers.runs[itemId] = nil
+		end
+		local callbacks = run.stopCallbacks
+		run.stopCallbacks = {}
+		for _, callback in ipairs(callbacks or {}) do
+			pcall(callback)
+		end
+	end
+
+	CustomServers.stopServerRuns = function(serverId)
+		local ids = {}
+		for itemId, run in pairs(CustomServers.runs) do
+			if run.serverId == serverId then
+				ids[#ids + 1] = itemId
+			end
+		end
+		for _, itemId in ipairs(ids) do
+			CustomServers.stopRun(itemId)
+		end
+	end
+
+	CustomServers.finishRun = function(serverId, item, run, ok, err)
+		if run.finished then
+			return
+		end
+		run.finished = true
+		run.active = false
+		if CustomServers.runs[item.id] == run then
+			CustomServers.runs[item.id] = nil
+		end
+		if run.stopping then
+			return
+		end
+		if not ok and err ~= CustomServers.stopSentinel then
+			CustomServers.notify(translateText("Script error"), "«" .. tostring(item.name) .. "»: " .. tostring(err))
+		end
+		if run.kind == "toggle" then
+			CustomServers.setToggleVisual(serverId, item, false)
+		end
+		local callbacks = run.stopCallbacks
+		run.stopCallbacks = {}
+		for _, callback in ipairs(callbacks or {}) do
+			pcall(callback)
+		end
+	end
+
+	CustomServers.startRun = function(serverId, item, kind)
+		CustomServers.stopRun(item.id)
+		local source = type(item.script) == "string" and item.script or ""
+		if CustomServers.trim(source) == "" then
+			CustomServers.notify(translateText("Script error"), "«" .. tostring(item.name) .. "»: " .. translateText("Empty script"))
+			if kind == "toggle" then
+				CustomServers.setToggleVisual(serverId, item, false)
+			end
+			return false
+		end
+		local loader = nil
+		pcall(function()
+			loader = loadstring
+		end)
+		if type(loader) ~= "function" then
+			CustomServers.notify(translateText("Scripts unavailable"), translateText("This executor does not support loadstring, Lua scripts cannot run."))
+			if kind == "toggle" then
+				CustomServers.setToggleVisual(serverId, item, false)
+			end
+			return false
+		end
+
+		local run = {
+			active = true,
+			itemId = item.id,
+			serverId = serverId,
+			kind = kind,
+			stopCallbacks = {},
+			startedAt = os.clock(),
+		}
+		CustomServers.runs[item.id] = run
+
+		local stopSentinel = CustomServers.stopSentinel
+		local baseTask = task
+		local baseWait = baseTask.wait
+
+		local function cancelWait(seconds)
+			if not run.active then
+				error(stopSentinel, 0)
+			end
+			local duration = tonumber(seconds)
+			if duration == nil or duration < 0 then
+				duration = 0
+			end
+			if duration <= 0 then
+				local elapsed = baseWait()
+				if not run.active then
+					error(stopSentinel, 0)
+				end
+				return elapsed or 0
+			end
+			local started = os.clock()
+			while true do
+				if not run.active then
+					error(stopSentinel, 0)
+				end
+				local elapsed = os.clock() - started
+				local remaining = duration - elapsed
+				if remaining <= 0 then
+					break
+				end
+				baseWait(math.min(0.1, remaining))
+			end
+			if not run.active then
+				error(stopSentinel, 0)
+			end
+			return duration
+		end
+
+		local function guardThread(fn, ...)
+			if not run.active then
+				return
+			end
+			local args = table.pack(...)
+			local ok, err = pcall(fn, table.unpack(args, 1, args.n))
+			if not ok and err ~= stopSentinel and run.active then
+				CustomServers.notify(translateText("Script error"), "«" .. tostring(item.name) .. "»: " .. tostring(err))
+			end
+		end
+
+		local taskProxy = setmetatable({
+			wait = cancelWait,
+			spawn = function(fn, ...)
+				if type(fn) ~= "function" then
+					return baseTask.spawn(fn, ...)
+				end
+				return baseTask.spawn(guardThread, fn, ...)
+			end,
+			defer = function(fn, ...)
+				if type(fn) ~= "function" then
+					return baseTask.defer(fn, ...)
+				end
+				return baseTask.defer(guardThread, fn, ...)
+			end,
+			delay = function(seconds, fn, ...)
+				if type(fn) ~= "function" then
+					return baseTask.delay(seconds, fn, ...)
+				end
+				return baseTask.delay(seconds, guardThread, fn, ...)
+			end,
+		}, { __index = baseTask })
+
+		local spawnProxy = function(fn, ...)
+			if type(fn) ~= "function" then
+				return baseTask.spawn(fn, ...)
+			end
+			return baseTask.spawn(guardThread, fn, ...)
+		end
+		local delayProxy = function(seconds, fn, ...)
+			if type(fn) ~= "function" then
+				return baseTask.delay(seconds, fn, ...)
+			end
+			return baseTask.delay(seconds, guardThread, fn, ...)
+		end
+
+		local api = {}
+		api.notify = function(title, text)
+			CustomServers.notify(title or "Script", text or "")
+		end
+		api.isActive = function()
+			return run.active
+		end
+		api.onStop = function(callback)
+			if type(callback) ~= "function" then
+				return
+			end
+			if run.active then
+				run.stopCallbacks[#run.stopCallbacks + 1] = callback
+			else
+				pcall(callback)
+			end
+		end
+		api.openServer = function(name)
+			return CustomServers.openServer(name)
+		end
+		api.openChannel = function(channelName, serverName)
+			return CustomServers.openChannel(channelName, serverName)
+		end
+
+		local wrapperPrefix = "local SpleIII,task,wait,sleep,spawn,delay=...;"
+		local okCompile, compiled, compileErr = pcall(loader, wrapperPrefix .. source, "=SpleIII_CustomScript")
+		if not okCompile then
+			compileErr = compiled
+			compiled = nil
+		end
+		if type(compiled) ~= "function" then
+			run.active = false
+			run.finished = true
+			CustomServers.runs[item.id] = nil
+			CustomServers.notify(translateText("Script error"), "«" .. tostring(item.name) .. "»: " .. tostring(compileErr or translateText("Compilation failed")))
+			if kind == "toggle" then
+				CustomServers.setToggleVisual(serverId, item, false)
+			end
+			return false
+		end
+
+		run.thread = baseTask.spawn(function()
+			local ok, err = pcall(compiled, api, taskProxy, cancelWait, cancelWait, spawnProxy, delayProxy)
+			CustomServers.finishRun(serverId, item, run, ok, err)
+		end)
+		return true
+	end
+
+	CustomServers.onToggle = function(serverId, item, state)
+		if state then
+			CustomServers.startRun(serverId, item, "toggle")
+		else
+			CustomServers.stopRun(item.id)
+		end
+	end
+
+	CustomServers.onButton = function(serverId, item)
+		local current = CustomServers.runs[item.id]
+		if current and current.active then
+			return
+		end
+		CustomServers.startRun(serverId, item, "button")
+	end
+
+	CustomServers.closeModal = function()
+		if CustomServers.modal then
+			CustomServers.modal.close()
+		end
+	end
+
+	CustomServers.closeServerMenu = function()
+		if CustomServers.menu then
+			local menu = CustomServers.menu
+			CustomServers.menu = nil
+			pcall(function()
+				if menu.overlay then
+					menu.overlay:Destroy()
+				end
+				if menu.frame then
+					menu.frame:Destroy()
+				end
+			end)
+		end
+	end
+
+	CustomServers.createModal = function(title, width, height)
+		CustomServers.closeServerMenu()
+		CustomServers.closeModal()
+		local viewport = workspace.CurrentCamera and workspace.CurrentCamera.ViewportSize or Vector2.new(1280, 720)
+		local overlay = Instance.new("Frame")
+		overlay.Name = "SpleIIICustomModalOverlay"
+		overlay.Parent = Discord
+		overlay.BackgroundColor3 = Color3.fromRGB(0, 0, 0)
+		overlay.BackgroundTransparency = 0.5
+		overlay.BorderSizePixel = 0
+		overlay.Position = UDim2.new(0, 0, 0, 0)
+		overlay.Size = UDim2.new(1, 0, 1, 0)
+		overlay.Active = true
+		overlay.ZIndex = 50000
+		pcall(function()
+			overlay:SetAttribute("SpleIII_NoTheme", true)
+		end)
+
+		local dialog = Instance.new("Frame")
+		dialog.Name = "Dialog"
+		dialog.Parent = overlay
+		dialog.AnchorPoint = Vector2.new(0.5, 0.5)
+		dialog.Position = UDim2.new(0.5, 0, 0.5, 0)
+		dialog.Size = UDim2.new(0, width, 0, height)
+		dialog.BackgroundColor3 = Color3.fromRGB(47, 49, 54)
+		dialog.BorderSizePixel = 0
+		dialog.ZIndex = 50001
+		setThemedColor(dialog, "BackgroundColor3", Color3.fromRGB(47, 49, 54))
+		local dialogCorner = Instance.new("UICorner")
+		dialogCorner.CornerRadius = UDim.new(0, 12)
+		dialogCorner.Parent = dialog
+
+		local scale = math.min(1, (viewport.X - 24) / width, (viewport.Y - 24) / height)
+		if scale < 1 then
+			local uiScale = Instance.new("UIScale")
+			uiScale.Scale = math.max(0.35, scale)
+			uiScale.Parent = dialog
+		end
+
+		local titleLabel = Instance.new("TextLabel")
+		titleLabel.Name = "Title"
+		titleLabel.Parent = dialog
+		titleLabel.BackgroundTransparency = 1
+		titleLabel.Position = UDim2.new(0, 16, 0, 10)
+		titleLabel.Size = UDim2.new(1, -58, 0, 26)
+		titleLabel.Font = Enum.Font.GothamSemibold
+		titleLabel.Text = title
+		titleLabel.TextColor3 = Color3.fromRGB(255, 255, 255)
+		titleLabel.TextSize = 16
+		titleLabel.TextXAlignment = Enum.TextXAlignment.Left
+		setThemedColor(titleLabel, "TextColor3", Color3.fromRGB(255, 255, 255))
+
+		local closeBtn = CustomServers.makeButton(dialog, "×", "ghost")
+		closeBtn.Position = UDim2.new(1, -40, 0, 8)
+		closeBtn.Size = UDim2.new(0, 28, 0, 28)
+		closeBtn.TextSize = 18
+
+		local modal = {
+			overlay = overlay,
+			dialog = dialog,
+			titleLabel = titleLabel,
+			width = width,
+			height = height,
+		}
+		modal.close = function()
+			if CustomServers.modal == modal then
+				CustomServers.modal = nil
+			end
+			pcall(function()
+				overlay:Destroy()
+			end)
+		end
+		modal.setError = function(text)
+			if modal.errorLabel and modal.errorLabel.Parent then
+				modal.errorLabel.Text = text or ""
+			end
+		end
+		closeBtn.MouseButton1Click:Connect(function()
+			modal.close()
+		end)
+		CustomServers.modal = modal
+		return modal
+	end
+
+	CustomServers.makeButton = function(parent, text, kind)
+		local btn = Instance.new("TextButton")
+		btn.Parent = parent
+		btn.AutoButtonColor = false
+		btn.BorderSizePixel = 0
+		btn.Font = Enum.Font.Gotham
+		btn.Text = text
+		btn.TextSize = 14
+		btn.TextColor3 = Color3.fromRGB(255, 255, 255)
+		btn.BackgroundColor3 = Color3.fromRGB(54, 57, 63)
+		local corner = Instance.new("UICorner")
+		corner.CornerRadius = UDim.new(0, 8)
+		corner.Parent = btn
+		local palettes = {
+			primary = { Color3.fromRGB(114, 137, 228), Color3.fromRGB(103, 123, 196) },
+			secondary = { Color3.fromRGB(54, 57, 63), Color3.fromRGB(64, 68, 73) },
+			danger = { Color3.fromRGB(240, 71, 71), Color3.fromRGB(210, 58, 58) },
+			ghost = { Color3.fromRGB(47, 49, 54), Color3.fromRGB(57, 60, 67) },
+		}
+		local palette = palettes[kind] or palettes.secondary
+		setThemedColor(btn, "BackgroundColor3", palette[1])
+		setThemedColor(btn, "TextColor3", Color3.fromRGB(255, 255, 255))
+		btn.MouseEnter:Connect(function()
+			setThemedColor(btn, "BackgroundColor3", palette[2])
+		end)
+		btn.MouseLeave:Connect(function()
+			setThemedColor(btn, "BackgroundColor3", palette[1])
+		end)
+		return btn
+	end
+
+	CustomServers.makeInput = function(parent, x, y, width, height, placeholder, multiline)
+		local outer = Instance.new("Frame")
+		outer.Name = "InputFrame"
+		outer.Parent = parent
+		outer.Position = UDim2.new(0, x, 0, y)
+		outer.Size = UDim2.new(0, width, 0, height)
+		outer.BackgroundColor3 = Color3.fromRGB(37, 40, 43)
+		outer.BorderSizePixel = 0
+		setThemedColor(outer, "BackgroundColor3", Color3.fromRGB(37, 40, 43))
+		local corner = Instance.new("UICorner")
+		corner.CornerRadius = UDim.new(0, 8)
+		corner.Parent = outer
+		local box = Instance.new("TextBox")
+		box.Name = "Input"
+		box.Parent = outer
+		box.BackgroundTransparency = 1
+		box.BorderSizePixel = 0
+		box.ClearTextOnFocus = false
+		box.Font = multiline and Enum.Font.Code or Enum.Font.Gotham
+		box.PlaceholderColor3 = Color3.fromRGB(114, 118, 125)
+		box.PlaceholderText = translateText(placeholder or "")
+		box.Text = ""
+		box.TextColor3 = Color3.fromRGB(255, 255, 255)
+		box.TextSize = multiline and 13 or 14
+		box.TextXAlignment = Enum.TextXAlignment.Left
+		box.TextYAlignment = multiline and Enum.TextYAlignment.Top or Enum.TextYAlignment.Center
+		if multiline then
+			pcall(function()
+				box.MultiLine = true
+			end)
+			pcall(function()
+				box.TextWrapped = true
+			end)
+			box.Position = UDim2.new(0, 10, 0, 8)
+			box.Size = UDim2.new(1, -20, 1, -16)
+		else
+			box.Position = UDim2.new(0, 10, 0, 0)
+			box.Size = UDim2.new(1, -20, 1, 0)
+		end
+		pcall(function()
+			box:SetAttribute("SpleIII_NoLang", true)
+		end)
+		setThemedColor(box, "TextColor3", Color3.fromRGB(255, 255, 255))
+		box.Focused:Connect(function()
+			setThemedColor(outer, "BackgroundColor3", Color3.fromRGB(48, 51, 57))
+		end)
+		box.FocusLost:Connect(function()
+			setThemedColor(outer, "BackgroundColor3", Color3.fromRGB(37, 40, 43))
+		end)
+		return box, outer
+	end
+
+	CustomServers.addTextLabel = function(parent, x, y, width, height, text, size, alignment)
+		local label = Instance.new("TextLabel")
+		label.Parent = parent
+		label.BackgroundTransparency = 1
+		label.Position = UDim2.new(0, x, 0, y)
+		label.Size = UDim2.new(0, width, 0, height)
+		label.Font = Enum.Font.Gotham
+		label.Text = text or ""
+		label.TextColor3 = Color3.fromRGB(255, 255, 255)
+		label.TextSize = size or 14
+		label.TextXAlignment = alignment or Enum.TextXAlignment.Left
+		label.TextYAlignment = Enum.TextYAlignment.Center
+		setThemedColor(label, "TextColor3", Color3.fromRGB(255, 255, 255))
+		return label
+	end
+
+	CustomServers.openConfirmModal = function(title, message, confirmText, onConfirm)
+		local modal = CustomServers.createModal(title, 440, 210)
+		local messageLabel = Instance.new("TextLabel")
+		messageLabel.Parent = modal.dialog
+		messageLabel.BackgroundTransparency = 1
+		messageLabel.Position = UDim2.new(0, 16, 0, 52)
+		messageLabel.Size = UDim2.new(1, -32, 0, 56)
+		messageLabel.Font = Enum.Font.Gotham
+		messageLabel.Text = message
+		messageLabel.TextColor3 = Color3.fromRGB(184, 186, 189)
+		messageLabel.TextSize = 14
+		messageLabel.TextWrapped = true
+		messageLabel.TextXAlignment = Enum.TextXAlignment.Left
+		messageLabel.TextYAlignment = Enum.TextYAlignment.Top
+		setThemedColor(messageLabel, "TextColor3", Color3.fromRGB(184, 186, 189))
+		local cancelBtn = CustomServers.makeButton(modal.dialog, "Cancel", "secondary")
+		cancelBtn.Position = UDim2.new(1, -16 - 130 - 10 - 120, 0, 160)
+		cancelBtn.Size = UDim2.new(0, 120, 0, 34)
+		cancelBtn.MouseButton1Click:Connect(function()
+			modal.close()
+		end)
+		local confirmBtn = CustomServers.makeButton(modal.dialog, confirmText or "Delete", "danger")
+		confirmBtn.Position = UDim2.new(1, -16 - 130, 0, 160)
+		confirmBtn.Size = UDim2.new(0, 130, 0, 34)
+		confirmBtn.MouseButton1Click:Connect(function()
+			modal.close()
+			if onConfirm then
+				onConfirm()
+			end
+		end)
+		return modal
+	end
+
+	CustomServers.openCreateServerModal = function()
+		local modal = CustomServers.createModal("New server", 440, 228)
+		CustomServers.addTextLabel(modal.dialog, 16, 50, 408, 20, "Server name", 13)
+		local nameBox = CustomServers.makeInput(modal.dialog, 16, 76, 408, 38, "e.g. Auto-farm", false)
+		local errorLabel = Instance.new("TextLabel")
+		errorLabel.Parent = modal.dialog
+		errorLabel.BackgroundTransparency = 1
+		errorLabel.Position = UDim2.new(0, 16, 0, 120)
+		errorLabel.Size = UDim2.new(1, -32, 0, 20)
+		errorLabel.Font = Enum.Font.Gotham
+		errorLabel.Text = ""
+		errorLabel.TextColor3 = Color3.fromRGB(240, 71, 71)
+		errorLabel.TextSize = 13
+		errorLabel.TextXAlignment = Enum.TextXAlignment.Left
+		setThemedColor(errorLabel, "TextColor3", Color3.fromRGB(240, 71, 71))
+		modal.errorLabel = errorLabel
+		if type(writefile) ~= "function" then
+			local warnLabel = CustomServers.addTextLabel(modal.dialog, 16, 142, 408, 18, "File saving is unavailable: servers will reset after restart.", 12)
+			warnLabel.TextColor3 = Color3.fromRGB(184, 186, 189)
+			setThemedColor(warnLabel, "TextColor3", Color3.fromRGB(184, 186, 189))
+		end
+		local cancelBtn = CustomServers.makeButton(modal.dialog, "Cancel", "secondary")
+		cancelBtn.Position = UDim2.new(1, -16 - 110 - 10 - 140, 0, 178)
+		cancelBtn.Size = UDim2.new(0, 110, 0, 34)
+		cancelBtn.MouseButton1Click:Connect(function()
+			modal.close()
+		end)
+		local createBtn = CustomServers.makeButton(modal.dialog, "Create", "primary")
+		createBtn.Position = UDim2.new(1, -16 - 140, 0, 178)
+		createBtn.Size = UDim2.new(0, 140, 0, 34)
+		local function submit()
+			local name = CustomServers.trim(nameBox.Text)
+			if name == "" then
+				modal.setError("Enter server name")
+				return
+			end
+			if #name > 48 then
+				modal.setError("Server name is too long")
+				return
+			end
+			if CustomServers.nameExists(name, nil) then
+				modal.setError("Server with this name already exists")
+				return
+			end
+			local list = CustomServers.ensureConfig()
+			local cfg = {
+				id = CustomServers.generateId("server"),
+				name = name,
+				items = {},
+			}
+			list[#list + 1] = cfg
+			saveConfig()
+			modal.close()
+			local ok, err = pcall(CustomServers.buildCustomServer, cfg, #list)
+			if not ok then
+				CustomServers.notify(translateText("Script error"), tostring(err))
+				return
+			end
+			local entry = CustomServers.customEntries[cfg.id]
+			if entry then
+				CustomServers.selectEntry(entry)
+			end
+			CustomServers.updateRail()
+		end
+		createBtn.MouseButton1Click:Connect(submit)
+		nameBox.FocusLost:Connect(function(enterPressed)
+			if enterPressed then
+				submit()
+			end
+		end)
+		return modal
+	end
+
+	CustomServers.openRenameServerModal = function(serverId)
+		local cfg = CustomServers.findServer(serverId)
+		if not cfg then
+			return
+		end
+		local modal = CustomServers.createModal("Rename server", 440, 228)
+		CustomServers.addTextLabel(modal.dialog, 16, 50, 408, 20, "Server name", 13)
+		local nameBox = CustomServers.makeInput(modal.dialog, 16, 76, 408, 38, "Server name", false)
+		nameBox.Text = cfg.name
+		local errorLabel = Instance.new("TextLabel")
+		errorLabel.Parent = modal.dialog
+		errorLabel.BackgroundTransparency = 1
+		errorLabel.Position = UDim2.new(0, 16, 0, 120)
+		errorLabel.Size = UDim2.new(1, -32, 0, 20)
+		errorLabel.Font = Enum.Font.Gotham
+		errorLabel.Text = ""
+		errorLabel.TextColor3 = Color3.fromRGB(240, 71, 71)
+		errorLabel.TextSize = 13
+		errorLabel.TextXAlignment = Enum.TextXAlignment.Left
+		setThemedColor(errorLabel, "TextColor3", Color3.fromRGB(240, 71, 71))
+		modal.errorLabel = errorLabel
+		local cancelBtn = CustomServers.makeButton(modal.dialog, "Cancel", "secondary")
+		cancelBtn.Position = UDim2.new(1, -16 - 110 - 10 - 140, 0, 178)
+		cancelBtn.Size = UDim2.new(0, 110, 0, 34)
+		cancelBtn.MouseButton1Click:Connect(function()
+			modal.close()
+		end)
+		local saveBtn = CustomServers.makeButton(modal.dialog, "Save", "primary")
+		saveBtn.Position = UDim2.new(1, -16 - 140, 0, 178)
+		saveBtn.Size = UDim2.new(0, 140, 0, 34)
+		local function submit()
+			local name = CustomServers.trim(nameBox.Text)
+			if name == "" then
+				modal.setError("Enter server name")
+				return
+			end
+			if #name > 48 then
+				modal.setError("Server name is too long")
+				return
+			end
+			if CustomServers.nameExists(name, serverId) then
+				modal.setError("Server with this name already exists")
+				return
+			end
+			cfg.name = name
+			saveConfig()
+			modal.close()
+			CustomServers.rebuildCustomServer(serverId)
+		end
+		saveBtn.MouseButton1Click:Connect(submit)
+		nameBox.FocusLost:Connect(function(enterPressed)
+			if enterPressed then
+				submit()
+			end
+		end)
+		return modal
+	end
+
+	CustomServers.deleteServer = function(serverId)
+		local cfg = CustomServers.findServer(serverId)
+		if not cfg then
+			return
+		end
+		CustomServers.stopServerRuns(serverId)
+		local list = CustomServers.ensureConfig()
+		for index, item in ipairs(list) do
+			if item.id == serverId then
+				table.remove(list, index)
+				break
+			end
+		end
+		saveConfig()
+		local entry = CustomServers.customEntries[serverId]
+		if entry then
+			CustomServers.stopServerRuns(serverId)
+			CustomServers.channelContents[serverId] = nil
+			CustomServers.unregisterServer(entry)
+			if entry.button then
+				entry.button:Destroy()
+			end
+			if entry.frame then
+				entry.frame:Destroy()
+			end
+		end
+		if CustomServers.selectedEntry == nil then
+			CustomServers.selectFallback()
+		end
+		CustomServers.updateRail()
+	end
+
+	CustomServers.openServerMenu = function(entry)
+		if not entry or not entry.button or not entry.button.Parent then
+			return
+		end
+		hideServerTooltip()
+		CustomServers.closeModal()
+		CustomServers.closeServerMenu()
+		local viewport = workspace.CurrentCamera and workspace.CurrentCamera.ViewportSize or Vector2.new(1280, 720)
+		local overlay = Instance.new("TextButton")
+		overlay.Name = "SpleIIIServerMenuCatcher"
+		overlay.Parent = Discord
+		overlay.BackgroundTransparency = 1
+		overlay.Text = ""
+		overlay.AutoButtonColor = false
+		overlay.Size = UDim2.new(1, 0, 1, 0)
+		overlay.Position = UDim2.new(0, 0, 0, 0)
+		overlay.ZIndex = 49990
+		overlay.Active = true
+		pcall(function()
+			overlay:SetAttribute("SpleIII_NoTheme", true)
+		end)
+
+		local menuWidth = 196
+		local custom = entry.custom and entry.id ~= nil
+		local menuHeight = custom and 82 or 68
+		local menu = Instance.new("Frame")
+		menu.Name = "SpleIIIServerMenu"
+		menu.Parent = Discord
+		menu.BackgroundColor3 = Color3.fromRGB(32, 34, 37)
+		menu.BorderSizePixel = 0
+		menu.ZIndex = 49991
+		menu.Size = UDim2.new(0, menuWidth, 0, menuHeight)
+		setThemedColor(menu, "BackgroundColor3", Color3.fromRGB(32, 34, 37))
+		local menuCorner = Instance.new("UICorner")
+		menuCorner.CornerRadius = UDim.new(0, 8)
+		menuCorner.Parent = menu
+
+		local serverButton = entry.button
+		local absPos = serverButton.AbsolutePosition
+		local absSize = serverButton.AbsoluteSize
+		local posX = absPos.X + absSize.X + 8
+		local posY = absPos.Y
+		if posX + menuWidth > viewport.X - 4 then
+			posX = math.max(4, absPos.X - menuWidth - 8)
+		end
+		posY = math.clamp(posY, 4, math.max(4, viewport.Y - menuHeight - 4))
+		menu.Position = UDim2.new(0, posX, 0, posY)
+
+		overlay.MouseButton1Click:Connect(function()
+			CustomServers.closeServerMenu()
+		end)
+		pcall(function()
+			overlay.MouseButton2Click:Connect(function()
+				CustomServers.closeServerMenu()
+			end)
+		end)
+
+		if custom then
+			local renameBtn = CustomServers.makeButton(menu, "Rename", "ghost")
+			renameBtn.Position = UDim2.new(0, 6, 0, 6)
+			renameBtn.Size = UDim2.new(1, -12, 0, 32)
+			renameBtn.TextXAlignment = Enum.TextXAlignment.Left
+			renameBtn.MouseButton1Click:Connect(function()
+				CustomServers.closeServerMenu()
+				CustomServers.openRenameServerModal(entry.id)
+			end)
+			local deleteBtn = CustomServers.makeButton(menu, "Delete server", "ghost")
+			deleteBtn.Position = UDim2.new(0, 6, 0, 42)
+			deleteBtn.Size = UDim2.new(1, -12, 0, 32)
+			deleteBtn.TextColor3 = Color3.fromRGB(240, 71, 71)
+			deleteBtn.TextXAlignment = Enum.TextXAlignment.Left
+			setThemedColor(deleteBtn, "TextColor3", Color3.fromRGB(240, 71, 71))
+			deleteBtn.MouseButton1Click:Connect(function()
+				CustomServers.closeServerMenu()
+				CustomServers.openConfirmModal(
+					"Delete server?",
+					"All elements and scripts of this server will be deleted.",
+					"Delete",
+					function()
+						CustomServers.deleteServer(entry.id)
+					end
+				)
+			end)
+		else
+			local titleLabel = CustomServers.addTextLabel(menu, 12, 8, menuWidth - 24, 20, "Built-in server", 13)
+			titleLabel.Font = Enum.Font.GothamSemibold
+			local hintLabel = CustomServers.addTextLabel(menu, 12, 30, menuWidth - 24, 28, "Cannot be changed or deleted", 11)
+			hintLabel.TextColor3 = Color3.fromRGB(114, 118, 125)
+			hintLabel.TextWrapped = true
+			setThemedColor(hintLabel, "TextColor3", Color3.fromRGB(114, 118, 125))
+		end
+
+		CustomServers.menu = {
+			overlay = overlay,
+			frame = menu,
+		}
+	end
+
+	CustomServers.snippets = {
+		{
+			label = "Auto-farm (loop)",
+			text = [=[-- Тумблер сам остановит скрипт при выключении.
+local event = game.ReplicatedStorage.Events.AddSpeed
+
+while true do
+	event:FireServer()
+	task.wait()
+end]=],
+		},
+		{
+			label = "Auto-farm with delay",
+			text = [=[-- Повторяй действие каждые 0.5 секунды, пока тумблер включён.
+local event = game.ReplicatedStorage.Events.AddSpeed
+
+while true do
+	event:FireServer()
+	task.wait(0.5)
+end]=],
+		},
+		{
+			label = "One-shot action",
+			text = [=[-- Для кнопки: код выполнится один раз по нажатию.
+local event = game.ReplicatedStorage.Events.AddSpeed
+event:FireServer()]=],
+		},
+		{
+			label = "UI notification",
+			text = [=[-- Показать уведомление интерфейса.
+SpleIII.notify("Готово", "Скрипт выполнил действие")]=],
+		},
+		{
+			label = "Open UI channel",
+			text = [=[-- Открыть вкладку (канал) по названию. Второй аргумент — имя сервера.
+SpleIII.openChannel("WallHack")]=],
+		},
+		{
+			label = "Stop and cleanup",
+			text = [=[-- Код очистки выполнится при выключении тумблера.
+local connection = game:GetService("RunService").Heartbeat:Connect(function()
+	-- действие каждый кадр
+end)
+
+SpleIII.onStop(function()
+	connection:Disconnect()
+	print("Скрипт остановлен")
+end)
+
+while SpleIII.isActive() do
+	task.wait()
+end]=],
+		},
+	}
+
+	CustomServers.openItemEditor = function(serverId, itemId, returnToEditor)
+		local cfg = CustomServers.findServer(serverId)
+		if not cfg then
+			return
+		end
+		local existing = itemId and CustomServers.findItem(cfg, itemId) or nil
+		local modal = CustomServers.createModal(existing and "Edit element" or "New element", 600, 400)
+
+		local selectedType = existing and existing.type or "toggle"
+		local typeLabel = CustomServers.addTextLabel(modal.dialog, 16, 44, 44, 28, "Type:", 14)
+		local buttonTypeBtn = CustomServers.makeButton(modal.dialog, "Button", "secondary")
+		buttonTypeBtn.Position = UDim2.new(0, 62, 0, 44)
+		buttonTypeBtn.Size = UDim2.new(0, 100, 0, 28)
+		buttonTypeBtn.TextSize = 13
+		local toggleTypeBtn = CustomServers.makeButton(modal.dialog, "Toggle", "secondary")
+		toggleTypeBtn.Position = UDim2.new(0, 170, 0, 44)
+		toggleTypeBtn.Size = UDim2.new(0, 100, 0, 28)
+		toggleTypeBtn.TextSize = 13
+
+		local function refreshTypeButtons()
+			if selectedType == "button" then
+				setThemedColor(buttonTypeBtn, "BackgroundColor3", Color3.fromRGB(114, 137, 228))
+				setThemedColor(toggleTypeBtn, "BackgroundColor3", Color3.fromRGB(54, 57, 63))
+			else
+				setThemedColor(buttonTypeBtn, "BackgroundColor3", Color3.fromRGB(54, 57, 63))
+				setThemedColor(toggleTypeBtn, "BackgroundColor3", Color3.fromRGB(114, 137, 228))
+			end
+		end
+		refreshTypeButtons()
+		buttonTypeBtn.MouseButton1Click:Connect(function()
+			selectedType = "button"
+			refreshTypeButtons()
+		end)
+		toggleTypeBtn.MouseButton1Click:Connect(function()
+			selectedType = "toggle"
+			refreshTypeButtons()
+		end)
+
+		local nameBox = CustomServers.makeInput(modal.dialog, 16, 78, 568, 34, "Element name", false)
+		nameBox.Text = existing and existing.name or ""
+
+		CustomServers.addTextLabel(modal.dialog, 16, 118, 568, 18, "Code templates (click to insert):", 12)
+		local scriptBox = CustomServers.makeInput(modal.dialog, 16, 202, 568, 124, "Write Lua code or insert a template above", true)
+		scriptBox.Text = existing and existing.script or ""
+		local function insertSnippet(snippetText)
+			local current = scriptBox.Text or ""
+			local cursor = #current + 1
+			pcall(function()
+				local pos = scriptBox.CursorPosition
+				if type(pos) == "number" then
+					cursor = pos
+				end
+			end)
+			if cursor < 1 then
+				cursor = 1
+			end
+			if cursor > #current + 1 then
+				cursor = #current + 1
+			end
+			local before = string.sub(current, 1, cursor - 1)
+			local after = string.sub(current, cursor)
+			local prefix = ""
+			if before ~= "" and not string.match(before, "\n$") then
+				prefix = "\n"
+			end
+			local suffix = ""
+			if after ~= "" and not string.match(after, "^\n") then
+				suffix = "\n"
+			end
+			local newText = before .. prefix .. snippetText .. suffix .. after
+			scriptBox.Text = newText
+			pcall(function()
+				scriptBox.CursorPosition = #before + #prefix + #snippetText + #suffix + 1
+			end)
+		end
+		local snippetButtons = {}
+		for index, snippet in ipairs(CustomServers.snippets) do
+			local rowIndex = math.floor((index - 1) / 3)
+			local columnIndex = (index - 1) % 3
+			local snippetBtn = CustomServers.makeButton(modal.dialog, snippet.label, "secondary")
+			snippetBtn.Position = UDim2.new(0, 16 + columnIndex * 193, 0, 140 + rowIndex * 30)
+			snippetBtn.Size = UDim2.new(0, 185, 0, 26)
+			snippetBtn.TextSize = 12
+			snippetBtn.MouseButton1Click:Connect(function()
+				insertSnippet(snippet.text)
+			end)
+			snippetButtons[#snippetButtons + 1] = snippetBtn
+		end
+
+		local errorLabel = Instance.new("TextLabel")
+		errorLabel.Parent = modal.dialog
+		errorLabel.BackgroundTransparency = 1
+		errorLabel.Position = UDim2.new(0, 16, 0, 332)
+		errorLabel.Size = UDim2.new(1, -32, 0, 18)
+		errorLabel.Font = Enum.Font.Gotham
+		errorLabel.Text = ""
+		errorLabel.TextColor3 = Color3.fromRGB(240, 71, 71)
+		errorLabel.TextSize = 13
+		errorLabel.TextXAlignment = Enum.TextXAlignment.Left
+		setThemedColor(errorLabel, "TextColor3", Color3.fromRGB(240, 71, 71))
+		modal.errorLabel = errorLabel
+
+		local cancelBtn = CustomServers.makeButton(modal.dialog, "Cancel", "secondary")
+		cancelBtn.Position = UDim2.new(1, -16 - 100 - 10 - 130, 0, 354)
+		cancelBtn.Size = UDim2.new(0, 100, 0, 34)
+		cancelBtn.MouseButton1Click:Connect(function()
+			modal.close()
+			if returnToEditor then
+				CustomServers.openServerEditor(serverId)
+			end
+		end)
+		local saveBtn = CustomServers.makeButton(modal.dialog, "Save", "primary")
+		saveBtn.Position = UDim2.new(1, -16 - 130, 0, 354)
+		saveBtn.Size = UDim2.new(0, 130, 0, 34)
+		local function submit()
+			local name = CustomServers.trim(nameBox.Text)
+			if name == "" then
+				modal.setError("Enter element name")
+				return
+			end
+			if #name > 48 then
+				modal.setError("Element name is too long")
+				return
+			end
+			for _, other in ipairs(cfg.items) do
+				if other.id ~= itemId and string.lower(other.name) == string.lower(name) then
+					modal.setError("Element with this name already exists")
+					return
+				end
+			end
+			local scriptText = scriptBox.Text or ""
+			if CustomServers.trim(scriptText) == "" then
+				modal.setError("Enter script code")
+				return
+			end
+			if existing then
+				existing.type = selectedType
+				existing.name = name
+				existing.script = scriptText
+			else
+				cfg.items[#cfg.items + 1] = {
+					id = CustomServers.generateId("item"),
+					type = selectedType,
+					name = name,
+					script = scriptText,
+				}
+			end
+			saveConfig()
+			modal.close()
+			CustomServers.rebuildCustomServer(serverId)
+			if returnToEditor then
+				CustomServers.openServerEditor(serverId)
+			end
+		end
+		saveBtn.MouseButton1Click:Connect(submit)
+		return modal
+	end
+
+	CustomServers.openServerEditor = function(serverId)
+		local cfg = CustomServers.findServer(serverId)
+		if not cfg then
+			return
+		end
+		local modal = CustomServers.createModal(translateText("Edit elements") .. ": " .. cfg.name, 560, 400)
+		local addBtn = CustomServers.makeButton(modal.dialog, "Add element", "primary")
+		addBtn.Position = UDim2.new(0, 16, 0, 48)
+		addBtn.Size = UDim2.new(0, 200, 0, 32)
+		addBtn.TextSize = 13
+		addBtn.MouseButton1Click:Connect(function()
+			CustomServers.openItemEditor(serverId, nil, true)
+		end)
+
+		local list = Instance.new("ScrollingFrame")
+		list.Name = "ElementsList"
+		list.Parent = modal.dialog
+		list.Position = UDim2.new(0, 16, 0, 88)
+		list.Size = UDim2.new(0, 528, 0, 242)
+		list.BackgroundTransparency = 1
+		list.BorderSizePixel = 0
+		list.CanvasSize = UDim2.new(0, 0, 0, 0)
+		list.ScrollBarThickness = 4
+		list.ScrollBarImageColor3 = Color3.fromRGB(114, 118, 125)
+		local listLayout = Instance.new("UIListLayout")
+		listLayout.Parent = list
+		listLayout.SortOrder = Enum.SortOrder.LayoutOrder
+		listLayout.Padding = UDim.new(0, 6)
+		local function refreshListCanvas()
+			list.CanvasSize = UDim2.new(0, 0, 0, math.max(0, math.ceil(listLayout.AbsoluteContentSize.Y) + 4))
+		end
+		listLayout:GetPropertyChangedSignal("AbsoluteContentSize"):Connect(refreshListCanvas)
+
+		if #cfg.items == 0 then
+			local emptyLabel = CustomServers.addTextLabel(list, 8, 8, 500, 30, "No elements yet — add the first one.", 13)
+			emptyLabel.TextColor3 = Color3.fromRGB(184, 186, 189)
+			setThemedColor(emptyLabel, "TextColor3", Color3.fromRGB(184, 186, 189))
+		else
+			for _, item in ipairs(cfg.items) do
+				local row = Instance.new("Frame")
+				row.Name = "ElementRow"
+				row.Parent = list
+				row.BackgroundColor3 = Color3.fromRGB(37, 40, 43)
+				row.BorderSizePixel = 0
+				row.Size = UDim2.new(1, -8, 0, 42)
+				setThemedColor(row, "BackgroundColor3", Color3.fromRGB(37, 40, 43))
+				local rowCorner = Instance.new("UICorner")
+				rowCorner.CornerRadius = UDim.new(0, 6)
+				rowCorner.Parent = row
+				local nameLabel = Instance.new("TextLabel")
+				pcall(function()
+					nameLabel:SetAttribute("SpleIII_NoLang", true)
+				end)
+				nameLabel.Parent = row
+				nameLabel.BackgroundTransparency = 1
+				nameLabel.Position = UDim2.new(0, 10, 0, 0)
+				nameLabel.Size = UDim2.new(0, 220, 1, 0)
+				nameLabel.Font = Enum.Font.Gotham
+				nameLabel.Text = item.name
+				nameLabel.TextColor3 = Color3.fromRGB(255, 255, 255)
+				nameLabel.TextSize = 13
+				nameLabel.TextXAlignment = Enum.TextXAlignment.Left
+				nameLabel.TextTruncate = Enum.TextTruncate.AtEnd
+				setThemedColor(nameLabel, "TextColor3", Color3.fromRGB(255, 255, 255))
+				local typeText = item.type == "button" and "Button" or "Toggle"
+				local typeLabel = CustomServers.addTextLabel(row, 236, 0, 80, 42, typeText, 12)
+				typeLabel.TextColor3 = Color3.fromRGB(114, 118, 125)
+				setThemedColor(typeLabel, "TextColor3", Color3.fromRGB(114, 118, 125))
+				local editBtn = CustomServers.makeButton(row, "Edit", "secondary")
+				editBtn.Position = UDim2.new(1, -172, 0, 7)
+				editBtn.Size = UDim2.new(0, 76, 0, 28)
+				editBtn.TextSize = 12
+				editBtn.MouseButton1Click:Connect(function()
+					CustomServers.openItemEditor(serverId, item.id, true)
+				end)
+				local deleteBtn = CustomServers.makeButton(row, "Delete", "danger")
+				deleteBtn.Position = UDim2.new(1, -88, 0, 7)
+				deleteBtn.Size = UDim2.new(0, 78, 0, 28)
+				deleteBtn.TextSize = 12
+				deleteBtn.MouseButton1Click:Connect(function()
+					for index, candidate in ipairs(cfg.items) do
+						if candidate.id == item.id then
+							table.remove(cfg.items, index)
+							break
+						end
+					end
+					CustomServers.stopRun(item.id)
+					saveConfig()
+					CustomServers.rebuildCustomServer(serverId)
+					CustomServers.openServerEditor(serverId)
+				end)
+			end
+		end
+		refreshListCanvas()
+
+		local doneBtn = CustomServers.makeButton(modal.dialog, "Done", "primary")
+		doneBtn.Position = UDim2.new(1, -16 - 120, 0, 350)
+		doneBtn.Size = UDim2.new(0, 120, 0, 34)
+		doneBtn.MouseButton1Click:Connect(function()
+			modal.close()
+		end)
+		return modal
+	end
+
+	CustomServers.buildCustomServer = function(serverCfg, orderIndex)
+		local channelHold = ServerHold:Server(serverCfg.name, "", {
+			custom = true,
+			id = serverCfg.id,
+			order = orderIndex,
+		})
+		if not channelHold then
+			return
+		end
+		local entry = CustomServers.customEntries[serverCfg.id]
+		if not entry then
+			return
+		end
+		entry.cfg = serverCfg
+		local channel = channelHold:Channel("Scripts")
+		CustomServers.channelContents[serverCfg.id] = channel
+		local panel = channel:Panel("Server scripts")
+		panel:Label("Toggle: runs while enabled. Button: runs once.")
+		panel:Label("Infinite loops must call task.wait(), otherwise the script cannot be stopped.")
+		panel:Button("Add element", function()
+			CustomServers.openItemEditor(serverCfg.id, nil, false)
+		end)
+		panel:Button("Edit elements", function()
+			CustomServers.openServerEditor(serverCfg.id)
+		end)
+		local items = serverCfg.items or {}
+		if #items == 0 then
+			panel:Label("No elements yet — add the first one.")
+		else
+			channel:Seperator()
+			for _, item in ipairs(items) do
+				if item.type == "toggle" then
+					channel:Toggle(item.name, false, function(state)
+						CustomServers.onToggle(serverCfg.id, item, state)
+					end, true)
+				else
+					channel:Button(item.name, function()
+						CustomServers.onButton(serverCfg.id, item)
+					end, true)
+				end
+			end
+		end
+	end
+
+	CustomServers.rebuildCustomServer = function(serverId)
+		local cfg = CustomServers.findServer(serverId)
+		if not cfg then
+			return
+		end
+		local oldEntry = CustomServers.customEntries[serverId]
+		local wasSelected = oldEntry ~= nil and CustomServers.selectedEntry == oldEntry
+		CustomServers.stopServerRuns(serverId)
+		CustomServers.channelContents[serverId] = nil
+		if oldEntry then
+			CustomServers.unregisterServer(oldEntry)
+			if oldEntry.button then
+				oldEntry.button:Destroy()
+			end
+			if oldEntry.frame then
+				oldEntry.frame:Destroy()
+			end
+		end
+		local list = CustomServers.ensureConfig()
+		local orderIndex = 1
+		for index, server in ipairs(list) do
+			if server.id == serverId then
+				orderIndex = index
+				break
+			end
+		end
+		local ok, err = pcall(CustomServers.buildCustomServer, cfg, orderIndex)
+		if not ok then
+			CustomServers.notify(translateText("Script error"), tostring(err))
+		end
+		local newEntry = CustomServers.customEntries[serverId]
+		if wasSelected and newEntry then
+			CustomServers.selectEntry(newEntry)
+		elseif CustomServers.selectedEntry == nil then
+			CustomServers.selectFallback()
+		end
+		CustomServers.updateRail()
+	end
+
+	CustomServers.loadAll = function()
+		local list = CustomServers.ensureConfig()
+		for index, cfg in ipairs(list) do
+			local ok, err = pcall(CustomServers.buildCustomServer, cfg, index)
+			if not ok then
+				warn("[SpleIII] Failed to restore custom server: " .. tostring(err))
+			end
+		end
+		CustomServers.updateRail()
+		if CustomServers.selectedEntry == nil then
+			CustomServers.selectFallback()
+		end
+	end
+
+	CustomServers.init = function()
+		local plusBtn = Instance.new("TextButton")
+		plusBtn.Name = "AddServerButton"
+		plusBtn.Parent = ServersHold
+		plusBtn.LayoutOrder = 2000000000
+		plusBtn.Position = UDim2.new(0.125, 0, 0, 0)
+		plusBtn.Size = UDim2.new(0, 47, 0, 47)
+		plusBtn.BackgroundColor3 = Color3.fromRGB(52, 55, 60)
+		plusBtn.BorderSizePixel = 0
+		plusBtn.AutoButtonColor = false
+		plusBtn.Font = Enum.Font.GothamSemibold
+		plusBtn.Text = "+"
+		plusBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
+		plusBtn.TextSize = 24
+		setThemedColor(plusBtn, "BackgroundColor3", Color3.fromRGB(52, 55, 60))
+		setThemedColor(plusBtn, "TextColor3", Color3.fromRGB(255, 255, 255))
+		local corner = Instance.new("UICorner")
+		corner.CornerRadius = UDim.new(0, 14)
+		corner.Parent = plusBtn
+		plusBtn.MouseEnter:Connect(function()
+			setThemedColor(plusBtn, "BackgroundColor3", Color3.fromRGB(57, 60, 67))
+			showServerTooltip(plusBtn, "New server")
+		end)
+		plusBtn.MouseLeave:Connect(function()
+			setThemedColor(plusBtn, "BackgroundColor3", Color3.fromRGB(52, 55, 60))
+			hideServerTooltip()
+		end)
+		plusBtn.MouseButton1Click:Connect(function()
+			hideServerTooltip()
+			CustomServers.openCreateServerModal()
+		end)
+		ServersHoldLayout:GetPropertyChangedSignal("AbsoluteContentSize"):Connect(function()
+			CustomServers.updateRail()
+		end)
+		pcall(function()
+			Discord.Destroying:Connect(function()
+				for itemId in pairs(CustomServers.runs) do
+					CustomServers.stopRun(itemId)
+				end
+			end)
+		end)
+		task.defer(function()
+			CustomServers.loadAll()
+		end)
+	end
+	function ServerHold:Server(text, img, opts)
+		opts = opts or {}
+		local serverEntry = {
+			name = text,
+			custom = opts.custom and true or false,
+			builtin = not opts.custom,
+			id = opts.id,
+			channels = {},
+		}
+		local displayText = serverEntry.custom and tostring(text) or translateText(text)
 		local fc = false
 		local currentchanneltoggled = ""
 		local Server = Instance.new("TextButton")
@@ -5740,7 +7301,15 @@ CloseBtn.MouseButton1Click:Connect(
 		local ServerWhiteFrameCorner = Instance.new("UICorner")
 
 		Server.Name = text .. "Server"
+		if serverEntry.custom then
+			pcall(function()
+				Server:SetAttribute("SpleIII_NoLang", true)
+			end)
+		end
 		Server.Parent = ServersHold
+		if serverEntry.custom then
+			Server.LayoutOrder = 1000000 + (tonumber(opts.order) or 0)
+		end
 		Server.BackgroundColor3 = Color3.fromRGB(31, 33, 36)
 		Server.Position = UDim2.new(0.125, 0, 0, 0)
 		Server.Size = UDim2.new(0, 47, 0, 47)
@@ -5892,6 +7461,8 @@ CloseBtn.MouseButton1Click:Connect(
 		ServerFrame.Position = UDim2.new(0.105726875, 0, 0, 32)
 		ServerFrame.Size = UDim2.new(0, 609, 0, 364)
 		ServerFrame.Visible = false
+		serverEntry.button = Server
+		serverEntry.frame = ServerFrame
 
 		ServerFrame1.Name = "ServerFrame1"
 		ServerFrame1.Parent = ServerFrame
@@ -5917,6 +7488,11 @@ CloseBtn.MouseButton1Click:Connect(
 
 		ServerTitle.Name = "ServerTitle"
 		ServerTitle.Parent = ServerTitleFrame
+		if serverEntry.custom then
+			pcall(function()
+				ServerTitle:SetAttribute("SpleIII_NoLang", true)
+			end)
+		end
 		ServerTitle.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
 		ServerTitle.BackgroundTransparency = 1.000
 		ServerTitle.BorderSizePixel = 0
@@ -6071,7 +7647,7 @@ CloseBtn.MouseButton1Click:Connect(
 		Server.MouseEnter:Connect(function()
 			serverHovered = true
 			updateServerVisuals(true)
-			showServerTooltip(Server, text)
+			showServerTooltip(Server, text, serverEntry.custom)
 		end)
 
 		Server.MouseLeave:Connect(function()
@@ -6080,26 +7656,12 @@ CloseBtn.MouseButton1Click:Connect(
 			hideServerTooltip()
 		end)
 
-		Server.MouseButton1Click:Connect(
-			function()
-				currentservertoggled = Server.Name
-				hideServerTooltip()
-				for i, v in next, ServersHolder:GetChildren() do
-					if v.Name == "ServerFrame" then
-						v.Visible = false
-					end
-				end
-				ServerFrame.Visible = true
-				for i, v in next, ServersHold:GetChildren() do
-					if v.ClassName == "TextButton" then
-						local updater = serverVisualUpdaters[v]
-						if updater then
-							updater(v == Server)
-						end
-					end
-				end
-			end
-		)
+		Server.MouseButton1Click:Connect(function()
+			CustomServers.selectEntry(serverEntry)
+		end)
+		Server.MouseButton2Click:Connect(function()
+			CustomServers.openServerMenu(serverEntry)
+		end)
 
 		if img == "" then
 			-- Берём первый UTF-8 символ целиком: string.sub(text, 1, 1) режет кириллицу
@@ -6127,13 +7689,16 @@ CloseBtn.MouseButton1Click:Connect(
 			Server.Name = text .. "Server"
 			currentservertoggled = Server.Name
 			fs = true
+			serverEntry.initiallySelected = true
 		end
 		local ChannelHold = {}
+		serverEntry.channelHold = ChannelHold
 		function ChannelHold:Channel(text)
 			local ChannelBtn = Instance.new("TextButton")
 			local ChannelBtnCorner = Instance.new("UICorner")
 			local ChannelBtnHashtag = Instance.new("TextLabel")
 			local ChannelBtnTitle = Instance.new("TextLabel")
+			local channelEntry = { name = text }
 
 			ChannelBtn.Name = text .. "ChannelBtn"
 			ChannelBtn.Parent = ServerChannelHolder
@@ -6336,13 +7901,13 @@ CloseBtn.MouseButton1Click:Connect(
 				end
 			end)
 			
-			ChannelBtn.MouseButton1Click:Connect(function()
+			local function selectThisChannel()
 				for i, v in next, ChannelContentFrame:GetChildren() do
 					if v.Name == "ChannelHolder" then
 						v.Visible = false
 					end
-					ChannelHolder.Visible = true
 				end
+				ChannelHolder.Visible = true
 				for i, v in next, ServerChannelHolder:GetChildren() do
 					if v.ClassName == "TextButton" then
 						setThemedColor(v, "BackgroundColor3", Color3.fromRGB(47, 49, 54))
@@ -6354,6 +7919,10 @@ CloseBtn.MouseButton1Click:Connect(
 				setThemedColor(ChannelBtn, "BackgroundColor3", Color3.fromRGB(57,60,67))
 				setThemedColor(ChannelBtnTitle, "TextColor3", Color3.fromRGB(255,255,255))
 				currentchanneltoggled = ChannelBtn.Name
+			end
+			channelEntry.select = selectThisChannel
+			ChannelBtn.MouseButton1Click:Connect(function()
+				selectThisChannel()
 			end)
 			
 			if fc == false then
@@ -6365,9 +7934,14 @@ CloseBtn.MouseButton1Click:Connect(
 				ChannelHolder.Visible = true
 			end
 			local ChannelContent = {}
-			function ChannelContent:Button(text,callback)
+			function ChannelContent:Button(text,callback,noTranslate)
 				local Button = Instance.new("TextButton")
 				local ButtonCorner = Instance.new("UICorner")
+				if noTranslate then
+					pcall(function()
+						Button:SetAttribute("SpleIII_NoLang", true)
+					end)
+				end
 
 				Button.Name = "Button"
 				Button.Parent = TargetHolder
@@ -6410,7 +7984,7 @@ CloseBtn.MouseButton1Click:Connect(
 				end)
 				refreshChannelCanvas()
 			end
-			function ChannelContent:Toggle(text,default,callback)
+			function ChannelContent:Toggle(text,default,callback,noTranslate)
 				local toggled = default and true or false
 				local Toggle = Instance.new("TextButton")
 				local ToggleCorner = Instance.new("UICorner")
@@ -6420,6 +7994,11 @@ CloseBtn.MouseButton1Click:Connect(
 				local ToggleFrameCircle = Instance.new("Frame")
 				local ToggleFrameCircleCorner = Instance.new("UICorner")
 				local Icon = Instance.new("ImageLabel")
+				if noTranslate then
+					pcall(function()
+						Toggle:SetAttribute("SpleIII_NoLang", true)
+					end)
+				end
 
 				Toggle.Name = "Toggle"
 				Toggle.Parent = TargetHolder
@@ -8005,11 +9584,17 @@ CloseBtn.MouseButton1Click:Connect(
 				return Proxy
 			end
 
+			channelEntry.button = ChannelBtn
+			channelEntry.content = ChannelContent
+			serverEntry.channels[text] = channelEntry
 			return ChannelContent
 		end
 		
+		serverEntry.channelHold = ChannelHold
+		CustomServers.registerServer(Server, serverEntry)
 		return ChannelHold
 	end
+	CustomServers.init()
 	return ServerHold
 end
 return DiscordLib
