@@ -97,32 +97,92 @@ Discord.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
 	--// Темы интерфейса и сохранение настроек между запусками.
 	local CONFIG_FILE = "SpleIII-Config.json"
 
-	local function loadConfig()
-		local cfg = {}
-		pcall(function()
-			if type(isfile) == "function" and isfile(CONFIG_FILE) and type(readfile) == "function" then
-				local content = readfile(CONFIG_FILE)
-				if content and content ~= "" then
-					local ok, decoded = pcall(HttpService.JSONDecode, HttpService, content)
-					if ok and type(decoded) == "table" then
-						for k, v in pairs(decoded) do
-							cfg[k] = v
+	--// Объединяем customServers из файла и из памяти (getgenv), чтобы
+	--// не потерять серверы ни при отсутствии записи в файл, ни при
+	--// устаревшем снимке в памяти. При совпадении id побеждает источник,
+	--// который передан вторым (более свежий).
+	local function mergeCustomServersConfig(target, source)
+		for placeKey, sourceList in pairs(source) do
+			if type(sourceList) == "table" then
+				local targetList = target[placeKey]
+				if type(targetList) ~= "table" then
+					targetList = {}
+					target[placeKey] = targetList
+				end
+				local indexById = {}
+				for index, server in ipairs(targetList) do
+					if type(server) == "table" and type(server.id) == "string" then
+						indexById[server.id] = index
+					end
+				end
+				for _, server in ipairs(sourceList) do
+					if type(server) == "table" then
+						local existing = type(server.id) == "string" and indexById[server.id] or nil
+						if existing then
+							targetList[existing] = server
+						else
+							targetList[#targetList + 1] = server
+							if type(server.id) == "string" then
+								indexById[server.id] = #targetList
+							end
 						end
 					end
 				end
 			end
-		end)
+		end
+	end
+
+	local function mergeConfigTable(target, source)
+		for k, v in pairs(source) do
+			if k == "customServers" and type(v) == "table" then
+				if type(target.customServers) ~= "table" then
+					target.customServers = {}
+				end
+				mergeCustomServersConfig(target.customServers, v)
+			else
+				target[k] = v
+			end
+		end
+	end
+
+	local function loadConfig()
+		local cfg = {}
+		local fileLoaded = false
+		local fileError = nil
+		--// Не полагаемся на isfile(): в части экзекьюторов (в т.ч. Xeno)
+		--// её может не быть, хотя readfile/writefile работают. Просто
+		--// пробуем прочитать файл; отсутствие файла — штатная ситуация.
+		if type(readfile) == "function" then
+			local okRead, content = pcall(readfile, CONFIG_FILE)
+			if not okRead then
+				fileError = tostring(content)
+			elseif type(content) == "string" and content ~= "" then
+				--// Убираем BOM, если файл был сохранён с ним.
+				content = string.gsub(content, "^\239\187\191", "")
+				local okDecode, decoded = pcall(function()
+					return HttpService:JSONDecode(content)
+				end)
+				if okDecode and type(decoded) == "table" then
+					for k, v in pairs(decoded) do
+						cfg[k] = v
+					end
+					fileLoaded = true
+				else
+					fileError = "JSONDecode failed"
+				end
+			end
+		else
+			fileError = "readfile unavailable"
+		end
 		pcall(function()
 			if type(getgenv) == "function" then
 				local env = getgenv()
 				if type(env.SpleIII_Config) == "table" then
-					for k, v in pairs(env.SpleIII_Config) do
-						cfg[k] = v
-					end
+					mergeConfigTable(cfg, env.SpleIII_Config)
 				end
 			end
 		end)
-		return cfg
+		return cfg, fileLoaded, fileError
 	end
 
 	local DiscordConfig = loadConfig()
@@ -7514,15 +7574,28 @@ end]=],
 	end
 
 	CustomServers.loadAll = function()
-		local list = CustomServers.ensureConfig()
+		local okList, list = pcall(CustomServers.ensureConfig)
+		if not okList then
+			warn("[SpleIII] Failed to read custom servers: " .. tostring(list))
+			return
+		end
+		local firstCustom = nil
 		for index, cfg in ipairs(list) do
 			local ok, err = pcall(CustomServers.buildCustomServer, cfg, index)
-			if not ok then
+			if ok then
+				local entry = CustomServers.customEntries[cfg.id]
+				if entry and not firstCustom then
+					firstCustom = entry
+				end
+			else
 				warn("[SpleIII] Failed to restore custom server: " .. tostring(err))
+				CustomServers.notify(translateText("Script error"), tostring(cfg.name or "?") .. ": " .. tostring(err))
 			end
 		end
 		CustomServers.updateRail()
-		if CustomServers.selectedEntry == nil then
+		if firstCustom then
+			CustomServers.selectEntry(firstCustom)
+		elseif CustomServers.selectedEntry == nil then
 			CustomServers.selectFallback()
 		end
 	end
