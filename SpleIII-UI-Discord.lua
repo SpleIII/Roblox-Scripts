@@ -929,13 +929,954 @@ Discord.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
 			["Zoom: Active"] = "Zoom: Aktywny",
 			["Zoom: Paused"] = "Zoom: Wstrzymany",
 		},
+		fr = {
+			["Dark"] = "Sombre",
+			["Light"] = "Clair",
+			["Midnight"] = "Minuit",
+			["Emerald"] = "Émeraude",
+			["Amethyst"] = "Améthyste",
+			["Crimson"] = "Cramoisi",
+			["My Account"] = "Mon compte",
+			["Appearance"] = "Apparence",
+			["Language"] = "Langue",
+			["SETTINGS"] = "PARAMÈTRES",
+			["MY ACCOUNT"] = "MON COMPTE",
+			["APPEARANCE"] = "APPARENCE",
+			["LANGUAGE"] = "LANGUE",
+			["Interface theme. Your choice is saved automatically."] = "Thème de l'interface. Votre choix est enregistré automatiquement.",
+			["Edit"] = "Modifier",
+			["Change"] = "Changer",
+			["Close"] = "Fermer",
+			["Reset"] = "Réinitialiser",
+			["Change your avatar"] = "Changer votre avatar",
+			["Enter your new profile in a Roblox decal link."] = "Entrez votre nouveau profil via un lien de décalcomanie Roblox.",
+			["Change your username"] = "Changer votre nom d'utilisateur",
+			["Enter your new username."] = "Entrez votre nouveau nom d'utilisateur.",
+			["USERNAME"] = "NOM D'UTILISATEUR",
+			["CHAGNE    AVATAR"] = "CHANGER    AVATAR",
+			["LMB"] = "Clic G",
+			["RMB"] = "Clic D",
+			["MMB"] = "Clic M",
+			["Functions"] = "Fonctions",
+			["Shooters"] = "Tireurs",
+			["Clicker"] = "Clicker",
+			["World"] = "Monde",
+			["Misc"] = "Divers",
+			["Settings"] = "Paramètres",
+			["Links"] = "Liens",
+			["SCREAMER"] = "SCREAMER",
+			["Simple functions"] = "Fonctions simples",
+			["Chams"] = "Chams",
+			["Checks"] = "Vérifications",
+			["Aim settings"] = "Paramètres de visée",
+			["Zoom"] = "Zoom",
+			["Teleport to players"] = "Téléportation vers les joueurs",
+			["DO NOT PRESS"] = "NE PAS APPUYER",
+			["Theme is saved between launches"] = "Le thème est enregistré entre les lancements",
+			["Theme"] = "Thème",
+			["Hide UI"] = "Masquer l'interface",
+			["Rejoin"] = "Rejoindre",
+			["Cheats"] = "Triches",
+			["OK"] = "OK",
+			["Fly"] = "Vol",
+			["Fly - Enabled"] = "Vol - Activé",
+			["Fly - Disabled"] = "Vol - Désactivé",
+			["Fly key"] = "Touche vol",
+			["Noclip"] = "Noclip",
+			["Noclip - Enabled"] = "Noclip - Activé",
+			["Noclip - Disabled"] = "Noclip - Désactivé",
+			["Noclip key"] = "Touche Noclip",
+			["Freecam"] = "Caméra libre",
+			["Freecam - Enabled"] = "Caméra libre - Activée",
+			["Freecam - Disabled"] = "Caméra libre - Désactivée",
+			["Freecam key"] = "Touche caméra libre",
+			["Character settings"] = "Paramètres du personnage",
+			["Walk speed"] = "Vitesse de marche",
+			["Reset speed"] = "Réinitialiser la vitesse",
+			["Jump power"] = "Force de saut",
+			["Reset jump"] = "Réinitialiser le saut",
+			["Gravity"] = "Gravité",
+			["Reset gravity"] = "Réinitialiser la gravité",
+			["WallHack"] = "WallHack",
+			["WallHack - Enabled"] = "WallHack - Activé",
+			["WallHack - Disabled"] = "WallHack - Désactivé",
+			["Box"] = "Boîte",
+			["Nickname"] = "Pseudo",
+			["Health"] = "Santé",
+			["Tracer"] = "Traceur",
+			["Distance"] = "Distance",
+			["Ignore bots"] = "Ignorer les bots",
+			["Team check"] = "Vérification d'équipe",
+			["Wall check"] = "Vérification des murs",
+			["Skeleton"] = "Squelette",
+			["Bypass #2: ESP objects"] = "Contournement n°2 : objets ESP",
+			["Visible"] = "Visible",
+			["Visible color"] = "Couleur visible",
+			["Invisible"] = "Invisible",
+			["Invisible color"] = "Couleur invisible",
+			["Chams transparency"] = "Transparence des chams",
+			["Aimbot"] = "Aimbot",
+			["Silent Aim - Enabled (weapon/bodycam)"] = "Silent Aim - Activé (arme/bodycam)",
+			["Silent Aim - Enabled"] = "Silent Aim - Activé",
+			["Silent Aim is not supported by this executor"] = "Silent Aim n'est pas pris en charge par cet exécuteur",
+			["Silent Aim - Disabled"] = "Silent Aim - Désactivé",
+			["Keep target"] = "Garder la cible",
+			["Aimbot mode (Toggle/Hold)"] = "Mode Aimbot (Toggle/Hold)",
+			["Aimbot mode: Toggle"] = "Mode Aimbot : Toggle",
+			["Aimbot mode: Hold"] = "Mode Aimbot : Hold",
+			["Aimbot key"] = "Touche Aimbot",
+			["Aimbot: Active"] = "Aimbot : Actif",
+			["Aimbot: Paused"] = "Aimbot : En pause",
+			["Smoothing (0 — sharp, 100 — smooth)"] = "Lissage (0 — net, 100 — fluide)",
+			["Max distance (0 = unlimited)"] = "Distance max (0 = illimitée)",
+			["Target priority"] = "Priorité de la cible",
+			["Priority: FOV"] = "Priorité : FOV",
+			["Priority: Distance"] = "Priorité : Distance",
+			["Priority: Health"] = "Priorité : Santé",
+			["Aim mode"] = "Mode de visée",
+			["Auto"] = "Auto",
+			["Mouse (camera)"] = "Souris (caméra)",
+			["Cursor"] = "Curseur",
+			["Weapon (bodycam)"] = "Arme (bodycam)",
+			["Weapon bodycam not found, auto mode enabled"] = "Arme bodycam introuvable, mode auto activé",
+			["Aim: Auto"] = "Visée : Auto",
+			["Aim: Mouse (camera)"] = "Visée : Souris (caméra)",
+			["Aim: Cursor"] = "Visée : Curseur",
+			["Aim: CFrame (bodycam)"] = "Visée : CFrame (bodycam)",
+			["Aim: Weapon (bodycam)"] = "Visée : Arme (bodycam)",
+			["Enable"] = "Activer",
+			["Mode (Toggle/Hold)"] = "Mode (Toggle/Hold)",
+			["Trigger key"] = "Touche de déclenchement",
+			["Shoot at bots/NPC"] = "Tirer sur les bots/PNJ",
+			["Capture radius (px)"] = "Rayon de capture (px)",
+			["Delay between shots (ms)"] = "Délai entre les tirs (ms)",
+			["Auto clicker"] = "Auto-cliqueur",
+			["Speed (sec)"] = "Vitesse (sec)",
+			["Clicker key"] = "Touche du cliqueur",
+			["Change time"] = "Changer l'heure",
+			["Time of day"] = "Heure de la journée",
+			["Reset time"] = "Réinitialiser l'heure",
+			["Enable zoom"] = "Activer le zoom",
+			["Select player"] = "Sélectionner un joueur",
+			["Refresh list"] = "Actualiser la liste",
+			["Teleport to player"] = "Se téléporter vers le joueur",
+			["Discord Server"] = "Serveur Discord",
+			["Discord Studio"] = "Studio Discord",
+			["Telegram"] = "Telegram",
+			["Hotkeys"] = "Raccourcis",
+			["HOTKEYS"] = "RACCOURCIS",
+			["Hide UI shortcut"] = "Raccourci pour masquer l'UI",
+			["Click the key below and press a new key to change the hide UI shortcut."] = "Cliquez sur la touche ci-dessous et appuyez sur une nouvelle touche pour modifier le raccourci de masquage de l'interface.",
+			["Press key"] = "Appuyez sur une touche",
+			["Choose a language"] = "Choisir une langue",
+			["Choose the language you want Discord to display in."] = "Choisissez la langue dans laquelle Discord doit s'afficher.",
+			["Aimbot - Enabled"] = "Aimbot - Activé",
+			["Aimbot - Disabled"] = "Aimbot - Désactivé",
+			["TriggerBot - Enabled"] = "TriggerBot - Activé",
+			["TriggerBot - Disabled"] = "TriggerBot - Désactivé",
+			["TriggerBot: Active"] = "TriggerBot : Actif",
+			["TriggerBot: Paused"] = "TriggerBot : En pause",
+			["Auto clicker - Enabled"] = "Auto-cliqueur - Activé",
+			["Auto clicker - Disabled"] = "Auto-cliqueur - Désactivé",
+			["Clicker: Active"] = "Cliqueur : Actif",
+			["Clicker: Paused"] = "Cliqueur : En pause",
+			["Chams - Enabled"] = "Chams - Activés",
+			["Chams - Disabled"] = "Chams - Désactivés",
+			["Time - Enabled"] = "Heure - Activée",
+			["Time - Disabled"] = "Heure - Désactivée",
+			["Zoom key"] = "Touche zoom",
+			["Zoom strength (FOV)"] = "Force du zoom (FOV)",
+			["Zoom - Enabled"] = "Zoom - Activé",
+			["Zoom - Disabled"] = "Zoom - Désactivé",
+			["Zoom: Active"] = "Zoom : Actif",
+			["Zoom: Paused"] = "Zoom : En pause",
+		},
+		de = {
+			["Dark"] = "Dunkel",
+			["Light"] = "Hell",
+			["Midnight"] = "Mitternacht",
+			["Emerald"] = "Smaragd",
+			["Amethyst"] = "Amethyst",
+			["Crimson"] = "Karmesinrot",
+			["My Account"] = "Mein Konto",
+			["Appearance"] = "Erscheinungsbild",
+			["Language"] = "Sprache",
+			["SETTINGS"] = "EINSTELLUNGEN",
+			["MY ACCOUNT"] = "MEIN KONTO",
+			["APPEARANCE"] = "ERSCHEINUNGSBILD",
+			["LANGUAGE"] = "SPRACHE",
+			["Interface theme. Your choice is saved automatically."] = "Oberflächendesign. Ihre Auswahl wird automatisch gespeichert.",
+			["Edit"] = "Bearbeiten",
+			["Change"] = "Ändern",
+			["Close"] = "Schließen",
+			["Reset"] = "Zurücksetzen",
+			["Change your avatar"] = "Avatar ändern",
+			["Enter your new profile in a Roblox decal link."] = "Gib dein neues Profil als Roblox-Decal-Link ein.",
+			["Change your username"] = "Benutzername ändern",
+			["Enter your new username."] = "Gib deinen neuen Benutzernamen ein.",
+			["USERNAME"] = "BENUTZERNAME",
+			["CHAGNE    AVATAR"] = "AVATAR    ÄNDERN",
+			["LMB"] = "LMT",
+			["RMB"] = "RMT",
+			["MMB"] = "MMT",
+			["Functions"] = "Funktionen",
+			["Shooters"] = "Shooter",
+			["Clicker"] = "Klicker",
+			["World"] = "Welt",
+			["Misc"] = "Sonstiges",
+			["Settings"] = "Einstellungen",
+			["Links"] = "Links",
+			["SCREAMER"] = "SCREAMER",
+			["Simple functions"] = "Einfache Funktionen",
+			["Chams"] = "Chams",
+			["Checks"] = "Prüfungen",
+			["Aim settings"] = "Ziel-Einstellungen",
+			["Zoom"] = "Zoom",
+			["Teleport to players"] = "Teleport zu Spielern",
+			["DO NOT PRESS"] = "NICHT DRÜCKEN",
+			["Theme is saved between launches"] = "Das Design wird zwischen Sitzungen gespeichert",
+			["Theme"] = "Design",
+			["Hide UI"] = "UI ausblenden",
+			["Rejoin"] = "Erneut beitreten",
+			["Cheats"] = "Cheats",
+			["OK"] = "OK",
+			["Fly"] = "Fliegen",
+			["Fly - Enabled"] = "Fliegen - Aktiviert",
+			["Fly - Disabled"] = "Fliegen - Deaktiviert",
+			["Fly key"] = "Fliegen-Taste",
+			["Noclip"] = "Noclip",
+			["Noclip - Enabled"] = "Noclip - Aktiviert",
+			["Noclip - Disabled"] = "Noclip - Deaktiviert",
+			["Noclip key"] = "Noclip-Taste",
+			["Freecam"] = "Freie Kamera",
+			["Freecam - Enabled"] = "Freie Kamera - Aktiviert",
+			["Freecam - Disabled"] = "Freie Kamera - Deaktiviert",
+			["Freecam key"] = "Taste freie Kamera",
+			["Character settings"] = "Charaktereinstellungen",
+			["Walk speed"] = "Laufgeschwindigkeit",
+			["Reset speed"] = "Geschwindigkeit zurücksetzen",
+			["Jump power"] = "Sprungkraft",
+			["Reset jump"] = "Sprung zurücksetzen",
+			["Gravity"] = "Schwerkraft",
+			["Reset gravity"] = "Schwerkraft zurücksetzen",
+			["WallHack"] = "WallHack",
+			["WallHack - Enabled"] = "WallHack - Aktiviert",
+			["WallHack - Disabled"] = "WallHack - Deaktiviert",
+			["Box"] = "Box",
+			["Nickname"] = "Spitzname",
+			["Health"] = "Gesundheit",
+			["Tracer"] = "Leuchtspur",
+			["Distance"] = "Entfernung",
+			["Ignore bots"] = "Bots ignorieren",
+			["Team check"] = "Team-Prüfung",
+			["Wall check"] = "Wand-Prüfung",
+			["Skeleton"] = "Skelett",
+			["Bypass #2: ESP objects"] = "Umgehung #2: ESP-Objekte",
+			["Visible"] = "Sichtbar",
+			["Visible color"] = "Sichtbare Farbe",
+			["Invisible"] = "Unsichtbar",
+			["Invisible color"] = "Unsichtbare Farbe",
+			["Chams transparency"] = "Chams-Transparenz",
+			["Aimbot"] = "Aimbot",
+			["Silent Aim - Enabled (weapon/bodycam)"] = "Silent Aim - Aktiviert (Waffe/Bodycam)",
+			["Silent Aim - Enabled"] = "Silent Aim - Aktiviert",
+			["Silent Aim is not supported by this executor"] = "Silent Aim wird von diesem Executor nicht unterstützt",
+			["Silent Aim - Disabled"] = "Silent Aim - Deaktiviert",
+			["Keep target"] = "Ziel behalten",
+			["Aimbot mode (Toggle/Hold)"] = "Aimbot-Modus (Toggle/Hold)",
+			["Aimbot mode: Toggle"] = "Aimbot-Modus: Toggle",
+			["Aimbot mode: Hold"] = "Aimbot-Modus: Hold",
+			["Aimbot key"] = "Aimbot-Taste",
+			["Aimbot: Active"] = "Aimbot: Aktiv",
+			["Aimbot: Paused"] = "Aimbot: Pausiert",
+			["Smoothing (0 — sharp, 100 — smooth)"] = "Glättung (0 — scharf, 100 — weich)",
+			["Max distance (0 = unlimited)"] = "Max. Entfernung (0 = unbegrenzt)",
+			["Target priority"] = "Zielpriorität",
+			["Priority: FOV"] = "Priorität: FOV",
+			["Priority: Distance"] = "Priorität: Entfernung",
+			["Priority: Health"] = "Priorität: Gesundheit",
+			["Aim mode"] = "Zielmodus",
+			["Auto"] = "Auto",
+			["Mouse (camera)"] = "Maus (Kamera)",
+			["Cursor"] = "Cursor",
+			["Weapon (bodycam)"] = "Waffe (Bodycam)",
+			["Weapon bodycam not found, auto mode enabled"] = "Waffe Bodycam nicht gefunden, Auto-Modus aktiviert",
+			["Aim: Auto"] = "Zielen: Auto",
+			["Aim: Mouse (camera)"] = "Zielen: Maus (Kamera)",
+			["Aim: Cursor"] = "Zielen: Cursor",
+			["Aim: CFrame (bodycam)"] = "Zielen: CFrame (Bodycam)",
+			["Aim: Weapon (bodycam)"] = "Zielen: Waffe (Bodycam)",
+			["Enable"] = "Aktivieren",
+			["Mode (Toggle/Hold)"] = "Modus (Toggle/Hold)",
+			["Trigger key"] = "Auslösetaste",
+			["Shoot at bots/NPC"] = "Auf Bots/NPC schießen",
+			["Capture radius (px)"] = "Erfassungsradius (px)",
+			["Delay between shots (ms)"] = "Verzögerung zwischen Schüssen (ms)",
+			["Auto clicker"] = "Auto-Klicker",
+			["Speed (sec)"] = "Geschwindigkeit (Sek.)",
+			["Clicker key"] = "Klicker-Taste",
+			["Change time"] = "Zeit ändern",
+			["Time of day"] = "Tageszeit",
+			["Reset time"] = "Zeit zurücksetzen",
+			["Enable zoom"] = "Zoom aktivieren",
+			["Select player"] = "Spieler auswählen",
+			["Refresh list"] = "Liste aktualisieren",
+			["Teleport to player"] = "Zum Spieler teleportieren",
+			["Discord Server"] = "Discord-Server",
+			["Discord Studio"] = "Discord-Studio",
+			["Telegram"] = "Telegram",
+			["Hotkeys"] = "Hotkeys",
+			["HOTKEYS"] = "HOTKEYS",
+			["Hide UI shortcut"] = "Tastenkürzel zum Ausblenden der UI",
+			["Click the key below and press a new key to change the hide UI shortcut."] = "Klicken Sie unten auf die Taste und drücken Sie eine neue Taste, um das Tastenkürzel zum Ausblenden der UI zu ändern.",
+			["Press key"] = "Taste drücken",
+			["Choose a language"] = "Sprache auswählen",
+			["Choose the language you want Discord to display in."] = "Wähle die Sprache, in der Discord angezeigt werden soll.",
+			["Aimbot - Enabled"] = "Aimbot - Aktiviert",
+			["Aimbot - Disabled"] = "Aimbot - Deaktiviert",
+			["TriggerBot - Enabled"] = "TriggerBot - Aktiviert",
+			["TriggerBot - Disabled"] = "TriggerBot - Deaktiviert",
+			["TriggerBot: Active"] = "TriggerBot: Aktiv",
+			["TriggerBot: Paused"] = "TriggerBot: Pausiert",
+			["Auto clicker - Enabled"] = "Auto-Klicker - Aktiviert",
+			["Auto clicker - Disabled"] = "Auto-Klicker - Deaktiviert",
+			["Clicker: Active"] = "Klicker: Aktiv",
+			["Clicker: Paused"] = "Klicker: Pausiert",
+			["Chams - Enabled"] = "Chams - Aktiviert",
+			["Chams - Disabled"] = "Chams - Deaktiviert",
+			["Time - Enabled"] = "Zeit - Aktiviert",
+			["Time - Disabled"] = "Zeit - Deaktiviert",
+			["Zoom key"] = "Zoom-Taste",
+			["Zoom strength (FOV)"] = "Zoomstärke (FOV)",
+			["Zoom - Enabled"] = "Zoom - Aktiviert",
+			["Zoom - Disabled"] = "Zoom - Deaktiviert",
+			["Zoom: Active"] = "Zoom: Aktiv",
+			["Zoom: Paused"] = "Zoom: Pausiert",
+		},
+		it = {
+			["Dark"] = "Scuro",
+			["Light"] = "Chiaro",
+			["Midnight"] = "Mezzanotte",
+			["Emerald"] = "Smeraldo",
+			["Amethyst"] = "Ametista",
+			["Crimson"] = "Cremisi",
+			["My Account"] = "Il mio account",
+			["Appearance"] = "Aspetto",
+			["Language"] = "Lingua",
+			["SETTINGS"] = "IMPOSTAZIONI",
+			["MY ACCOUNT"] = "IL MIO ACCOUNT",
+			["APPEARANCE"] = "ASPETTO",
+			["LANGUAGE"] = "LINGUA",
+			["Interface theme. Your choice is saved automatically."] = "Tema dell'interfaccia. La tua scelta viene salvata automaticamente.",
+			["Edit"] = "Modifica",
+			["Change"] = "Cambia",
+			["Close"] = "Chiudi",
+			["Reset"] = "Reimposta",
+			["Change your avatar"] = "Cambia il tuo avatar",
+			["Enter your new profile in a Roblox decal link."] = "Inserisci il tuo nuovo profilo tramite un link decal di Roblox.",
+			["Change your username"] = "Cambia il tuo nome utente",
+			["Enter your new username."] = "Inserisci il tuo nuovo nome utente.",
+			["USERNAME"] = "NOME UTENTE",
+			["CHAGNE    AVATAR"] = "CAMBIA    AVATAR",
+			["LMB"] = "Clic S",
+			["RMB"] = "Clic D",
+			["MMB"] = "Clic C",
+			["Functions"] = "Funzioni",
+			["Shooters"] = "Sparatorie",
+			["Clicker"] = "Clicker",
+			["World"] = "Mondo",
+			["Misc"] = "Varie",
+			["Settings"] = "Impostazioni",
+			["Links"] = "Link",
+			["SCREAMER"] = "SCREAMER",
+			["Simple functions"] = "Funzioni semplici",
+			["Chams"] = "Chams",
+			["Checks"] = "Controlli",
+			["Aim settings"] = "Impostazioni mira",
+			["Zoom"] = "Zoom",
+			["Teleport to players"] = "Teletrasporto ai giocatori",
+			["DO NOT PRESS"] = "NON PREMERE",
+			["Theme is saved between launches"] = "Il tema viene salvato tra un avvio e l'altro",
+			["Theme"] = "Tema",
+			["Hide UI"] = "Nascondi UI",
+			["Rejoin"] = "Ricongiungi",
+			["Cheats"] = "Cheat",
+			["OK"] = "OK",
+			["Fly"] = "Volo",
+			["Fly - Enabled"] = "Volo - Attivo",
+			["Fly - Disabled"] = "Volo - Disattivato",
+			["Fly key"] = "Tasto volo",
+			["Noclip"] = "Noclip",
+			["Noclip - Enabled"] = "Noclip - Attivo",
+			["Noclip - Disabled"] = "Noclip - Disattivato",
+			["Noclip key"] = "Tasto Noclip",
+			["Freecam"] = "Telecamera libera",
+			["Freecam - Enabled"] = "Telecamera libera - Attiva",
+			["Freecam - Disabled"] = "Telecamera libera - Disattivata",
+			["Freecam key"] = "Tasto telecamera libera",
+			["Character settings"] = "Impostazioni personaggio",
+			["Walk speed"] = "Velocità di camminata",
+			["Reset speed"] = "Reimposta velocità",
+			["Jump power"] = "Potenza salto",
+			["Reset jump"] = "Reimposta salto",
+			["Gravity"] = "Gravità",
+			["Reset gravity"] = "Reimposta gravità",
+			["WallHack"] = "WallHack",
+			["WallHack - Enabled"] = "WallHack - Attivo",
+			["WallHack - Disabled"] = "WallHack - Disattivato",
+			["Box"] = "Riquadro",
+			["Nickname"] = "Nome",
+			["Health"] = "Salute",
+			["Tracer"] = "Tracciante",
+			["Distance"] = "Distanza",
+			["Ignore bots"] = "Ignora bot",
+			["Team check"] = "Controllo squadra",
+			["Wall check"] = "Controllo muri",
+			["Skeleton"] = "Scheletro",
+			["Bypass #2: ESP objects"] = "Bypass #2: oggetti ESP",
+			["Visible"] = "Visibile",
+			["Visible color"] = "Colore visibile",
+			["Invisible"] = "Invisibile",
+			["Invisible color"] = "Colore invisibile",
+			["Chams transparency"] = "Trasparenza chams",
+			["Aimbot"] = "Aimbot",
+			["Silent Aim - Enabled (weapon/bodycam)"] = "Silent Aim - Attivo (arma/bodycam)",
+			["Silent Aim - Enabled"] = "Silent Aim - Attivo",
+			["Silent Aim is not supported by this executor"] = "Silent Aim non è supportato da questo executor",
+			["Silent Aim - Disabled"] = "Silent Aim - Disattivato",
+			["Keep target"] = "Mantieni bersaglio",
+			["Aimbot mode (Toggle/Hold)"] = "Modalità Aimbot (Toggle/Hold)",
+			["Aimbot mode: Toggle"] = "Modalità Aimbot: Toggle",
+			["Aimbot mode: Hold"] = "Modalità Aimbot: Hold",
+			["Aimbot key"] = "Tasto Aimbot",
+			["Aimbot: Active"] = "Aimbot: Attivo",
+			["Aimbot: Paused"] = "Aimbot: In pausa",
+			["Smoothing (0 — sharp, 100 — smooth)"] = "Smorzamento (0 — netto, 100 — fluido)",
+			["Max distance (0 = unlimited)"] = "Distanza max (0 = illimitata)",
+			["Target priority"] = "Priorità bersaglio",
+			["Priority: FOV"] = "Priorità: FOV",
+			["Priority: Distance"] = "Priorità: Distanza",
+			["Priority: Health"] = "Priorità: Salute",
+			["Aim mode"] = "Modalità mira",
+			["Auto"] = "Auto",
+			["Mouse (camera)"] = "Mouse (fotocamera)",
+			["Cursor"] = "Cursore",
+			["Weapon (bodycam)"] = "Arma (bodycam)",
+			["Weapon bodycam not found, auto mode enabled"] = "Arma bodycam non trovata, modalità auto attivata",
+			["Aim: Auto"] = "Mira: Auto",
+			["Aim: Mouse (camera)"] = "Mira: Mouse (fotocamera)",
+			["Aim: Cursor"] = "Mira: Cursore",
+			["Aim: CFrame (bodycam)"] = "Mira: CFrame (bodycam)",
+			["Aim: Weapon (bodycam)"] = "Mira: Arma (bodycam)",
+			["Enable"] = "Attiva",
+			["Mode (Toggle/Hold)"] = "Modalità (Toggle/Hold)",
+			["Trigger key"] = "Tasto grilletto",
+			["Shoot at bots/NPC"] = "Spara a bot/NPC",
+			["Capture radius (px)"] = "Raggio di cattura (px)",
+			["Delay between shots (ms)"] = "Ritardo tra i colpi (ms)",
+			["Auto clicker"] = "Auto clic",
+			["Speed (sec)"] = "Velocità (sec)",
+			["Clicker key"] = "Tasto click",
+			["Change time"] = "Cambia ora",
+			["Time of day"] = "Ora del giorno",
+			["Reset time"] = "Reimposta ora",
+			["Enable zoom"] = "Attiva zoom",
+			["Select player"] = "Seleziona giocatore",
+			["Refresh list"] = "Aggiorna elenco",
+			["Teleport to player"] = "Teletrasporto al giocatore",
+			["Discord Server"] = "Server Discord",
+			["Discord Studio"] = "Studio Discord",
+			["Telegram"] = "Telegram",
+			["Hotkeys"] = "Scorciatoie",
+			["HOTKEYS"] = "SCORCIATOIE",
+			["Hide UI shortcut"] = "Scorciatoia per nascondere l'UI",
+			["Click the key below and press a new key to change the hide UI shortcut."] = "Fai clic sul tasto qui sotto e premi un nuovo tasto per cambiare la scorciatoia per nascondere l'UI.",
+			["Press key"] = "Premi un tasto",
+			["Choose a language"] = "Scegli una lingua",
+			["Choose the language you want Discord to display in."] = "Scegli la lingua in cui visualizzare Discord.",
+			["Aimbot - Enabled"] = "Aimbot - Attivo",
+			["Aimbot - Disabled"] = "Aimbot - Disattivato",
+			["TriggerBot - Enabled"] = "TriggerBot - Attivo",
+			["TriggerBot - Disabled"] = "TriggerBot - Disattivato",
+			["TriggerBot: Active"] = "TriggerBot: Attivo",
+			["TriggerBot: Paused"] = "TriggerBot: In pausa",
+			["Auto clicker - Enabled"] = "Auto clic - Attivo",
+			["Auto clicker - Disabled"] = "Auto clic - Disattivato",
+			["Clicker: Active"] = "Click: Attivo",
+			["Clicker: Paused"] = "Click: In pausa",
+			["Chams - Enabled"] = "Chams - Attivo",
+			["Chams - Disabled"] = "Chams - Disattivato",
+			["Time - Enabled"] = "Ora - Attiva",
+			["Time - Disabled"] = "Ora - Disattivata",
+			["Zoom key"] = "Tasto zoom",
+			["Zoom strength (FOV)"] = "Forza zoom (FOV)",
+			["Zoom - Enabled"] = "Zoom - Attivo",
+			["Zoom - Disabled"] = "Zoom - Disattivato",
+			["Zoom: Active"] = "Zoom: Attivo",
+			["Zoom: Paused"] = "Zoom: In pausa",
+		},
+		tr = {
+			["Dark"] = "Koyu",
+			["Light"] = "Açık",
+			["Midnight"] = "Gece Yarısı",
+			["Emerald"] = "Zümrüt",
+			["Amethyst"] = "Ametist",
+			["Crimson"] = "Kızıl",
+			["My Account"] = "Hesabım",
+			["Appearance"] = "Görünüm",
+			["Language"] = "Dil",
+			["SETTINGS"] = "AYARLAR",
+			["MY ACCOUNT"] = "HESABIM",
+			["APPEARANCE"] = "GÖRÜNÜM",
+			["LANGUAGE"] = "DİL",
+			["Interface theme. Your choice is saved automatically."] = "Arayüz teması. Seçiminiz otomatik olarak kaydedilir.",
+			["Edit"] = "Düzenle",
+			["Change"] = "Değiştir",
+			["Close"] = "Kapat",
+			["Reset"] = "Sıfırla",
+			["Change your avatar"] = "Avatarını değiştir",
+			["Enter your new profile in a Roblox decal link."] = "Yeni profilinizi bir Roblox decal bağlantısı olarak girin.",
+			["Change your username"] = "Kullanıcı adını değiştir",
+			["Enter your new username."] = "Yeni kullanıcı adınızı girin.",
+			["USERNAME"] = "KULLANICI ADI",
+			["CHAGNE    AVATAR"] = "AVATARI    DEĞİŞTİR",
+			["LMB"] = "Sol Tık",
+			["RMB"] = "Sağ Tık",
+			["MMB"] = "Orta Tık",
+			["Functions"] = "İşlevler",
+			["Shooters"] = "Nişancılar",
+			["Clicker"] = "Tıklayıcı",
+			["World"] = "Dünya",
+			["Misc"] = "Çeşitli",
+			["Settings"] = "Ayarlar",
+			["Links"] = "Bağlantılar",
+			["SCREAMER"] = "SCREAMER",
+			["Simple functions"] = "Basit işlevler",
+			["Chams"] = "Chams",
+			["Checks"] = "Denetimler",
+			["Aim settings"] = "Nişan ayarları",
+			["Zoom"] = "Yakınlaştırma",
+			["Teleport to players"] = "Oyunculara ışınlan",
+			["DO NOT PRESS"] = "BASMA",
+			["Theme is saved between launches"] = "Tema başlatmalar arasında kaydedilir",
+			["Theme"] = "Tema",
+			["Hide UI"] = "Arayüzü gizle",
+			["Rejoin"] = "Yeniden katıl",
+			["Cheats"] = "Hileler",
+			["OK"] = "Tamam",
+			["Fly"] = "Uç",
+			["Fly - Enabled"] = "Uç - Etkin",
+			["Fly - Disabled"] = "Uç - Devre dışı",
+			["Fly key"] = "Uç tuşu",
+			["Noclip"] = "Noclip",
+			["Noclip - Enabled"] = "Noclip - Etkin",
+			["Noclip - Disabled"] = "Noclip - Devre dışı",
+			["Noclip key"] = "Noclip tuşu",
+			["Freecam"] = "Serbest kamera",
+			["Freecam - Enabled"] = "Serbest kamera - Etkin",
+			["Freecam - Disabled"] = "Serbest kamera - Devre dışı",
+			["Freecam key"] = "Serbest kamera tuşu",
+			["Character settings"] = "Karakter ayarları",
+			["Walk speed"] = "Yürüme hızı",
+			["Reset speed"] = "Hızı sıfırla",
+			["Jump power"] = "Zıplama gücü",
+			["Reset jump"] = "Zıplamayı sıfırla",
+			["Gravity"] = "Yer çekimi",
+			["Reset gravity"] = "Yer çekimini sıfırla",
+			["WallHack"] = "WallHack",
+			["WallHack - Enabled"] = "WallHack - Etkin",
+			["WallHack - Disabled"] = "WallHack - Devre dışı",
+			["Box"] = "Kutu",
+			["Nickname"] = "Takma ad",
+			["Health"] = "Sağlık",
+			["Tracer"] = "İzleyici",
+			["Distance"] = "Mesafe",
+			["Ignore bots"] = "Botları yoksay",
+			["Team check"] = "Takım kontrolü",
+			["Wall check"] = "Duvar kontrolü",
+			["Skeleton"] = "İskelet",
+			["Bypass #2: ESP objects"] = "Atlatma #2: ESP nesneleri",
+			["Visible"] = "Görünür",
+			["Visible color"] = "Görünür renk",
+			["Invisible"] = "Görünmez",
+			["Invisible color"] = "Görünmez renk",
+			["Chams transparency"] = "Chams saydamlığı",
+			["Aimbot"] = "Aimbot",
+			["Silent Aim - Enabled (weapon/bodycam)"] = "Silent Aim - Etkin (silah/bodycam)",
+			["Silent Aim - Enabled"] = "Silent Aim - Etkin",
+			["Silent Aim is not supported by this executor"] = "Silent Aim bu yürütücü tarafından desteklenmiyor",
+			["Silent Aim - Disabled"] = "Silent Aim - Devre dışı",
+			["Keep target"] = "Hedefi koru",
+			["Aimbot mode (Toggle/Hold)"] = "Aimbot modu (Toggle/Hold)",
+			["Aimbot mode: Toggle"] = "Aimbot modu: Toggle",
+			["Aimbot mode: Hold"] = "Aimbot modu: Hold",
+			["Aimbot key"] = "Aimbot tuşu",
+			["Aimbot: Active"] = "Aimbot: Etkin",
+			["Aimbot: Paused"] = "Aimbot: Duraklatıldı",
+			["Smoothing (0 — sharp, 100 — smooth)"] = "Yumuşatma (0 — keskin, 100 — yumuşak)",
+			["Max distance (0 = unlimited)"] = "Maks. mesafe (0 = sınırsız)",
+			["Target priority"] = "Hedef önceliği",
+			["Priority: FOV"] = "Öncelik: FOV",
+			["Priority: Distance"] = "Öncelik: Mesafe",
+			["Priority: Health"] = "Öncelik: Sağlık",
+			["Aim mode"] = "Nişan modu",
+			["Auto"] = "Otomatik",
+			["Mouse (camera)"] = "Fare (kamera)",
+			["Cursor"] = "İmleç",
+			["Weapon (bodycam)"] = "Silah (bodycam)",
+			["Weapon bodycam not found, auto mode enabled"] = "Silah bodycam bulunamadı, otomatik mod etkinleştirildi",
+			["Aim: Auto"] = "Nişan: Otomatik",
+			["Aim: Mouse (camera)"] = "Nişan: Fare (kamera)",
+			["Aim: Cursor"] = "Nişan: İmleç",
+			["Aim: CFrame (bodycam)"] = "Nişan: CFrame (bodycam)",
+			["Aim: Weapon (bodycam)"] = "Nişan: Silah (bodycam)",
+			["Enable"] = "Etkinleştir",
+			["Mode (Toggle/Hold)"] = "Mod (Toggle/Hold)",
+			["Trigger key"] = "Tetik tuşu",
+			["Shoot at bots/NPC"] = "Botlara/NPC'lere ateş et",
+			["Capture radius (px)"] = "Yakalama yarıçapı (px)",
+			["Delay between shots (ms)"] = "Atışlar arası gecikme (ms)",
+			["Auto clicker"] = "Otomatik tıklayıcı",
+			["Speed (sec)"] = "Hız (sn)",
+			["Clicker key"] = "Tıklayıcı tuşu",
+			["Change time"] = "Saati değiştir",
+			["Time of day"] = "Günün saati",
+			["Reset time"] = "Saati sıfırla",
+			["Enable zoom"] = "Yakınlaştırmayı etkinleştir",
+			["Select player"] = "Oyuncu seç",
+			["Refresh list"] = "Listeyi yenile",
+			["Teleport to player"] = "Oyuncuya ışınlan",
+			["Discord Server"] = "Discord Sunucusu",
+			["Discord Studio"] = "Discord Studio",
+			["Telegram"] = "Telegram",
+			["Hotkeys"] = "Kısayollar",
+			["HOTKEYS"] = "KISAYOLLAR",
+			["Hide UI shortcut"] = "Arayüzü gizleme kısayolu",
+			["Click the key below and press a new key to change the hide UI shortcut."] = "Arayüz gizleme kısayolunu değiştirmek için aşağıdaki tuşa tıklayın ve yeni bir tuşa basın.",
+			["Press key"] = "Tuşa bas",
+			["Choose a language"] = "Bir dil seçin",
+			["Choose the language you want Discord to display in."] = "Discord'un görüntüleneceği dili seçin.",
+			["Aimbot - Enabled"] = "Aimbot - Etkin",
+			["Aimbot - Disabled"] = "Aimbot - Devre dışı",
+			["TriggerBot - Enabled"] = "TriggerBot - Etkin",
+			["TriggerBot - Disabled"] = "TriggerBot - Devre dışı",
+			["TriggerBot: Active"] = "TriggerBot: Etkin",
+			["TriggerBot: Paused"] = "TriggerBot: Duraklatıldı",
+			["Auto clicker - Enabled"] = "Otomatik tıklayıcı - Etkin",
+			["Auto clicker - Disabled"] = "Otomatik tıklayıcı - Devre dışı",
+			["Clicker: Active"] = "Tıklayıcı: Etkin",
+			["Clicker: Paused"] = "Tıklayıcı: Duraklatıldı",
+			["Chams - Enabled"] = "Chams - Etkin",
+			["Chams - Disabled"] = "Chams - Devre dışı",
+			["Time - Enabled"] = "Saat - Etkin",
+			["Time - Disabled"] = "Saat - Devre dışı",
+			["Zoom key"] = "Yakınlaştırma tuşu",
+			["Zoom strength (FOV)"] = "Yakınlaştırma gücü (FOV)",
+			["Zoom - Enabled"] = "Yakınlaştırma - Etkin",
+			["Zoom - Disabled"] = "Yakınlaştırma - Devre dışı",
+			["Zoom: Active"] = "Yakınlaştırma: Etkin",
+			["Zoom: Paused"] = "Yakınlaştırma: Duraklatıldı",
+		},
+		es = {
+			["Dark"] = "Oscuro",
+			["Light"] = "Claro",
+			["Midnight"] = "Medianoche",
+			["Emerald"] = "Esmeralda",
+			["Amethyst"] = "Amatista",
+			["Crimson"] = "Carmesí",
+			["My Account"] = "Mi cuenta",
+			["Appearance"] = "Apariencia",
+			["Language"] = "Idioma",
+			["SETTINGS"] = "AJUSTES",
+			["MY ACCOUNT"] = "MI CUENTA",
+			["APPEARANCE"] = "APARIENCIA",
+			["LANGUAGE"] = "IDIOMA",
+			["Interface theme. Your choice is saved automatically."] = "Tema de la interfaz. Tu elección se guarda automáticamente.",
+			["Edit"] = "Editar",
+			["Change"] = "Cambiar",
+			["Close"] = "Cerrar",
+			["Reset"] = "Restablecer",
+			["Change your avatar"] = "Cambia tu avatar",
+			["Enter your new profile in a Roblox decal link."] = "Introduce tu nuevo perfil mediante un enlace de calcomanía de Roblox.",
+			["Change your username"] = "Cambia tu nombre de usuario",
+			["Enter your new username."] = "Introduce tu nuevo nombre de usuario.",
+			["USERNAME"] = "NOMBRE DE USUARIO",
+			["CHAGNE    AVATAR"] = "CAMBIAR    AVATAR",
+			["LMB"] = "Clic Izq",
+			["RMB"] = "Clic Der",
+			["MMB"] = "Clic Med",
+			["Functions"] = "Funciones",
+			["Shooters"] = "Disparos",
+			["Clicker"] = "Clicker",
+			["World"] = "Mundo",
+			["Misc"] = "Varios",
+			["Settings"] = "Ajustes",
+			["Links"] = "Enlaces",
+			["SCREAMER"] = "SCREAMER",
+			["Simple functions"] = "Funciones simples",
+			["Chams"] = "Chams",
+			["Checks"] = "Comprobaciones",
+			["Aim settings"] = "Ajustes de puntería",
+			["Zoom"] = "Zoom",
+			["Teleport to players"] = "Teletransporte a jugadores",
+			["DO NOT PRESS"] = "NO PULSAR",
+			["Theme is saved between launches"] = "El tema se guarda entre inicio e inicio",
+			["Theme"] = "Tema",
+			["Hide UI"] = "Ocultar IU",
+			["Rejoin"] = "Volver a unirse",
+			["Cheats"] = "Trucos",
+			["OK"] = "Aceptar",
+			["Fly"] = "Volar",
+			["Fly - Enabled"] = "Volar - Activado",
+			["Fly - Disabled"] = "Volar - Desactivado",
+			["Fly key"] = "Tecla de volar",
+			["Noclip"] = "Noclip",
+			["Noclip - Enabled"] = "Noclip - Activado",
+			["Noclip - Disabled"] = "Noclip - Desactivado",
+			["Noclip key"] = "Tecla de Noclip",
+			["Freecam"] = "Cámara libre",
+			["Freecam - Enabled"] = "Cámara libre - Activada",
+			["Freecam - Disabled"] = "Cámara libre - Desactivada",
+			["Freecam key"] = "Tecla de cámara libre",
+			["Character settings"] = "Ajustes de personaje",
+			["Walk speed"] = "Velocidad de caminar",
+			["Reset speed"] = "Restablecer velocidad",
+			["Jump power"] = "Potencia de salto",
+			["Reset jump"] = "Restablecer salto",
+			["Gravity"] = "Gravedad",
+			["Reset gravity"] = "Restablecer gravedad",
+			["WallHack"] = "WallHack",
+			["WallHack - Enabled"] = "WallHack - Activado",
+			["WallHack - Disabled"] = "WallHack - Desactivado",
+			["Box"] = "Caja",
+			["Nickname"] = "Apodo",
+			["Health"] = "Salud",
+			["Tracer"] = "Trazador",
+			["Distance"] = "Distancia",
+			["Ignore bots"] = "Ignorar bots",
+			["Team check"] = "Comprobación de equipo",
+			["Wall check"] = "Comprobación de paredes",
+			["Skeleton"] = "Esqueleto",
+			["Bypass #2: ESP objects"] = "Omisión n.º 2: objetos ESP",
+			["Visible"] = "Visible",
+			["Visible color"] = "Color visible",
+			["Invisible"] = "Invisible",
+			["Invisible color"] = "Color invisible",
+			["Chams transparency"] = "Transparencia de chams",
+			["Aimbot"] = "Aimbot",
+			["Silent Aim - Enabled (weapon/bodycam)"] = "Silent Aim - Activado (arma/bodycam)",
+			["Silent Aim - Enabled"] = "Silent Aim - Activado",
+			["Silent Aim is not supported by this executor"] = "Silent Aim no es compatible con este ejecutor",
+			["Silent Aim - Disabled"] = "Silent Aim - Desactivado",
+			["Keep target"] = "Mantener objetivo",
+			["Aimbot mode (Toggle/Hold)"] = "Modo Aimbot (Toggle/Hold)",
+			["Aimbot mode: Toggle"] = "Modo Aimbot: Toggle",
+			["Aimbot mode: Hold"] = "Modo Aimbot: Hold",
+			["Aimbot key"] = "Tecla de Aimbot",
+			["Aimbot: Active"] = "Aimbot: Activado",
+			["Aimbot: Paused"] = "Aimbot: En pausa",
+			["Smoothing (0 — sharp, 100 — smooth)"] = "Suavizado (0 — nítido, 100 — suave)",
+			["Max distance (0 = unlimited)"] = "Distancia máx. (0 = ilimitada)",
+			["Target priority"] = "Prioridad de objetivo",
+			["Priority: FOV"] = "Prioridad: FOV",
+			["Priority: Distance"] = "Prioridad: Distancia",
+			["Priority: Health"] = "Prioridad: Salud",
+			["Aim mode"] = "Modo de puntería",
+			["Auto"] = "Automático",
+			["Mouse (camera)"] = "Ratón (cámara)",
+			["Cursor"] = "Cursor",
+			["Weapon (bodycam)"] = "Arma (bodycam)",
+			["Weapon bodycam not found, auto mode enabled"] = "Arma bodycam no encontrada, modo automático activado",
+			["Aim: Auto"] = "Puntería: Automático",
+			["Aim: Mouse (camera)"] = "Puntería: Ratón (cámara)",
+			["Aim: Cursor"] = "Puntería: Cursor",
+			["Aim: CFrame (bodycam)"] = "Puntería: CFrame (bodycam)",
+			["Aim: Weapon (bodycam)"] = "Puntería: Arma (bodycam)",
+			["Enable"] = "Activar",
+			["Mode (Toggle/Hold)"] = "Modo (Toggle/Hold)",
+			["Trigger key"] = "Tecla de disparo",
+			["Shoot at bots/NPC"] = "Disparar a bots/PNJ",
+			["Capture radius (px)"] = "Radio de captura (px)",
+			["Delay between shots (ms)"] = "Retraso entre disparos (ms)",
+			["Auto clicker"] = "Auto clic",
+			["Speed (sec)"] = "Velocidad (s)",
+			["Clicker key"] = "Tecla de clic",
+			["Change time"] = "Cambiar hora",
+			["Time of day"] = "Hora del día",
+			["Reset time"] = "Restablecer hora",
+			["Enable zoom"] = "Activar zoom",
+			["Select player"] = "Seleccionar jugador",
+			["Refresh list"] = "Actualizar lista",
+			["Teleport to player"] = "Teletransportarse al jugador",
+			["Discord Server"] = "Servidor de Discord",
+			["Discord Studio"] = "Discord Studio",
+			["Telegram"] = "Telegram",
+			["Hotkeys"] = "Atajos",
+			["HOTKEYS"] = "ATAJOS",
+			["Hide UI shortcut"] = "Atajo para ocultar la IU",
+			["Click the key below and press a new key to change the hide UI shortcut."] = "Haz clic en la tecla de abajo y pulsa una nueva tecla para cambiar el atajo de ocultar la IU.",
+			["Press key"] = "Pulsa una tecla",
+			["Choose a language"] = "Elige un idioma",
+			["Choose the language you want Discord to display in."] = "Elige el idioma en el que se mostrará Discord.",
+			["Aimbot - Enabled"] = "Aimbot - Activado",
+			["Aimbot - Disabled"] = "Aimbot - Desactivado",
+			["TriggerBot - Enabled"] = "TriggerBot - Activado",
+			["TriggerBot - Disabled"] = "TriggerBot - Desactivado",
+			["TriggerBot: Active"] = "TriggerBot: Activado",
+			["TriggerBot: Paused"] = "TriggerBot: En pausa",
+			["Auto clicker - Enabled"] = "Auto clic - Activado",
+			["Auto clicker - Disabled"] = "Auto clic - Desactivado",
+			["Clicker: Active"] = "Clic: Activado",
+			["Clicker: Paused"] = "Clic: En pausa",
+			["Chams - Enabled"] = "Chams - Activado",
+			["Chams - Disabled"] = "Chams - Desactivado",
+			["Time - Enabled"] = "Hora - Activada",
+			["Time - Disabled"] = "Hora - Desactivada",
+			["Zoom key"] = "Tecla de zoom",
+			["Zoom strength (FOV)"] = "Intensidad del zoom (FOV)",
+			["Zoom - Enabled"] = "Zoom - Activado",
+			["Zoom - Disabled"] = "Zoom - Desactivado",
+			["Zoom: Active"] = "Zoom: Activado",
+			["Zoom: Paused"] = "Zoom: En pausa",
+		},
 	}
 
 	local LANGUAGES = {
-		{ id = "en", native = "English, US", names = { en = "English, US", ru = "Английский, США", uk = "Англійська, США", pl = "Angielski, USA" } },
-		{ id = "ru", native = "Русский", names = { en = "Russian", ru = "Русский", uk = "Російська", pl = "Rosyjski" } },
-		{ id = "uk", native = "Українська", names = { en = "Ukrainian", ru = "Украинский", uk = "Українська", pl = "Ukraiński" } },
-		{ id = "pl", native = "Polski", names = { en = "Polish", ru = "Польский", uk = "Польська", pl = "Polski" } },
+		{
+			id = "en",
+			native = "English, US",
+			names = {
+				en = "English, US",
+				ru = "Английский, США",
+				uk = "Англійська, США",
+				pl = "Angielski, USA",
+				fr = "Anglais, États-Unis",
+				de = "Englisch, USA",
+				it = "Inglese, USA",
+				tr = "İngilizce, ABD",
+				es = "Inglés, EE. UU.",
+			},
+		},
+		{
+			id = "ru",
+			native = "Русский",
+			names = {
+				en = "Russian",
+				ru = "Русский",
+				uk = "Російська",
+				pl = "Rosyjski",
+				fr = "Russe",
+				de = "Russisch",
+				it = "Russo",
+				tr = "Rusça",
+				es = "Ruso",
+			},
+		},
+		{
+			id = "uk",
+			native = "Українська",
+			names = {
+				en = "Ukrainian",
+				ru = "Украинский",
+				uk = "Українська",
+				pl = "Ukraiński",
+				fr = "Ukrainien",
+				de = "Ukrainisch",
+				it = "Ucraino",
+				tr = "Ukraynaca",
+				es = "Ucraniano",
+			},
+		},
+		{
+			id = "pl",
+			native = "Polski",
+			names = {
+				en = "Polish",
+				ru = "Польский",
+				uk = "Польська",
+				pl = "Polski",
+				fr = "Polonais",
+				de = "Polnisch",
+				it = "Polacco",
+				tr = "Lehçe",
+				es = "Polaco",
+			},
+		},
+		{
+			id = "fr",
+			native = "Français",
+			names = {
+				en = "French",
+				ru = "Французский",
+				uk = "Французька",
+				pl = "Francuski",
+				fr = "Français",
+				de = "Französisch",
+				it = "Francese",
+				tr = "Fransızca",
+				es = "Francés",
+			},
+		},
+		{
+			id = "de",
+			native = "Deutsch",
+			names = {
+				en = "German",
+				ru = "Немецкий",
+				uk = "Німецька",
+				pl = "Niemiecki",
+				fr = "Allemand",
+				de = "Deutsch",
+				it = "Tedesco",
+				tr = "Almanca",
+				es = "Alemán",
+			},
+		},
+		{
+			id = "it",
+			native = "Italiano",
+			names = {
+				en = "Italian",
+				ru = "Итальянский",
+				uk = "Італійська",
+				pl = "Włoski",
+				fr = "Italien",
+				de = "Italienisch",
+				it = "Italiano",
+				tr = "İtalyanca",
+				es = "Italiano",
+			},
+		},
+		{
+			id = "tr",
+			native = "Türkçe",
+			names = {
+				en = "Turkish",
+				ru = "Турецкий",
+				uk = "Турецька",
+				pl = "Turecki",
+				fr = "Turc",
+				de = "Türkisch",
+				it = "Turco",
+				tr = "Türkçe",
+				es = "Turco",
+			},
+		},
+		{
+			id = "es",
+			native = "Español",
+			names = {
+				en = "Spanish",
+				ru = "Испанский",
+				uk = "Іспанська",
+				pl = "Hiszpański",
+				fr = "Espagnol",
+				de = "Spanisch",
+				it = "Spagnolo",
+				tr = "İspanyolca",
+				es = "Español",
+			},
+		},
 	}
 
 	local function resolveLanguageId(value)
@@ -953,6 +1894,11 @@ Discord.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
 		if lowered == "russian" or lowered == "ru-ru" then return "ru" end
 		if lowered == "ukrainian" or lowered == "uk-ua" then return "uk" end
 		if lowered == "polish" or lowered == "pl-pl" then return "pl" end
+		if lowered == "french" or lowered == "fr-fr" then return "fr" end
+		if lowered == "german" or lowered == "de-de" then return "de" end
+		if lowered == "italian" or lowered == "it-it" then return "it" end
+		if lowered == "turkish" or lowered == "tr-tr" then return "tr" end
+		if lowered == "spanish" or lowered == "es-es" then return "es" end
 		return nil
 	end
 
@@ -976,12 +1922,27 @@ Discord.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
 
 	local UK_TEXT = LANGUAGE_TRANSLATIONS.uk or {}
 	local PL_TEXT = LANGUAGE_TRANSLATIONS.pl or {}
+	local FR_TEXT = LANGUAGE_TRANSLATIONS.fr or {}
+	local DE_TEXT = LANGUAGE_TRANSLATIONS.de or {}
+	local IT_TEXT = LANGUAGE_TRANSLATIONS.it or {}
+	local TR_TEXT = LANGUAGE_TRANSLATIONS.tr or {}
+	local ES_TEXT = LANGUAGE_TRANSLATIONS.es or {}
+	local TEXT_BY_LANGUAGE = {
+		ru = RU_TEXT,
+		uk = UK_TEXT,
+		pl = PL_TEXT,
+		fr = FR_TEXT,
+		de = DE_TEXT,
+		it = IT_TEXT,
+		tr = TR_TEXT,
+		es = ES_TEXT,
+	}
 	local TEXT_TO_KEY = {}
 	for _, pair in ipairs(LANGUAGE_PAIRS) do
 		TEXT_TO_KEY[pair[1]] = pair[1]
 		TEXT_TO_KEY[pair[2]] = pair[1]
 	end
-	for _, map in ipairs({ UK_TEXT, PL_TEXT }) do
+	for _, map in ipairs({ UK_TEXT, PL_TEXT, FR_TEXT, DE_TEXT, IT_TEXT, TR_TEXT, ES_TEXT }) do
 		for key, value in pairs(map) do
 			if TEXT_TO_KEY[value] == nil then
 				TEXT_TO_KEY[value] = key
@@ -992,12 +1953,9 @@ Discord.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
 	local function translateText(text)
 		if type(text) ~= "string" or text == "" then return text end
 		local key = TEXT_TO_KEY[text] or text
-		if LanguageState.id == "ru" then
-			return RU_TEXT[key] or key
-		elseif LanguageState.id == "uk" then
-			return UK_TEXT[key] or key
-		elseif LanguageState.id == "pl" then
-			return PL_TEXT[key] or key
+		local map = TEXT_BY_LANGUAGE[LanguageState.id]
+		if map then
+			return map[key] or key
 		end
 		return key
 	end
@@ -2985,11 +3943,150 @@ CloseBtn.MouseButton1Click:Connect(
 		plRed.Position = UDim2.new(0, 0, 0.5, 0)
 		plRed.Size = UDim2.new(1, 0, 0.5, 0)
 
+		local fr = Instance.new("Frame")
+		fr.Name = "FR"
+		fr.Parent = holder
+		fr.BackgroundColor3 = Color3.fromRGB(0, 85, 164)
+		fr.BorderSizePixel = 0
+		fr.Size = UDim2.new(1, 0, 1, 0)
+		fr.ClipsDescendants = true
+		local frCorner = Instance.new("UICorner")
+		frCorner.CornerRadius = UDim.new(0, 2)
+		frCorner.Parent = fr
+		local frWhite = Instance.new("Frame")
+		frWhite.Name = "White"
+		frWhite.Parent = fr
+		frWhite.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
+		frWhite.BorderSizePixel = 0
+		frWhite.Position = UDim2.new(1 / 3, 0, 0, 0)
+		frWhite.Size = UDim2.new(1 / 3, 0, 1, 0)
+		local frRed = Instance.new("Frame")
+		frRed.Name = "Red"
+		frRed.Parent = fr
+		frRed.BackgroundColor3 = Color3.fromRGB(239, 65, 53)
+		frRed.BorderSizePixel = 0
+		frRed.Position = UDim2.new(2 / 3, 0, 0, 0)
+		frRed.Size = UDim2.new(1 / 3, 0, 1, 0)
+
+		local de = Instance.new("Frame")
+		de.Name = "DE"
+		de.Parent = holder
+		de.BackgroundColor3 = Color3.fromRGB(20, 20, 20)
+		de.BorderSizePixel = 0
+		de.Size = UDim2.new(1, 0, 1, 0)
+		de.ClipsDescendants = true
+		local deCorner = Instance.new("UICorner")
+		deCorner.CornerRadius = UDim.new(0, 2)
+		deCorner.Parent = de
+		local deRed = Instance.new("Frame")
+		deRed.Name = "Red"
+		deRed.Parent = de
+		deRed.BackgroundColor3 = Color3.fromRGB(221, 0, 0)
+		deRed.BorderSizePixel = 0
+		deRed.Position = UDim2.new(0, 0, 1 / 3, 0)
+		deRed.Size = UDim2.new(1, 0, 1 / 3, 0)
+		local deGold = Instance.new("Frame")
+		deGold.Name = "Gold"
+		deGold.Parent = de
+		deGold.BackgroundColor3 = Color3.fromRGB(255, 206, 0)
+		deGold.BorderSizePixel = 0
+		deGold.Position = UDim2.new(0, 0, 2 / 3, 0)
+		deGold.Size = UDim2.new(1, 0, 1 / 3, 0)
+
+		local it = Instance.new("Frame")
+		it.Name = "IT"
+		it.Parent = holder
+		it.BackgroundColor3 = Color3.fromRGB(0, 146, 70)
+		it.BorderSizePixel = 0
+		it.Size = UDim2.new(1, 0, 1, 0)
+		it.ClipsDescendants = true
+		local itCorner = Instance.new("UICorner")
+		itCorner.CornerRadius = UDim.new(0, 2)
+		itCorner.Parent = it
+		local itWhite = Instance.new("Frame")
+		itWhite.Name = "White"
+		itWhite.Parent = it
+		itWhite.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
+		itWhite.BorderSizePixel = 0
+		itWhite.Position = UDim2.new(1 / 3, 0, 0, 0)
+		itWhite.Size = UDim2.new(1 / 3, 0, 1, 0)
+		local itRed = Instance.new("Frame")
+		itRed.Name = "Red"
+		itRed.Parent = it
+		itRed.BackgroundColor3 = Color3.fromRGB(206, 43, 55)
+		itRed.BorderSizePixel = 0
+		itRed.Position = UDim2.new(2 / 3, 0, 0, 0)
+		itRed.Size = UDim2.new(1 / 3, 0, 1, 0)
+
+		local tr = Instance.new("Frame")
+		tr.Name = "TR"
+		tr.Parent = holder
+		tr.BackgroundColor3 = Color3.fromRGB(227, 10, 23)
+		tr.BorderSizePixel = 0
+		tr.Size = UDim2.new(1, 0, 1, 0)
+		tr.ClipsDescendants = true
+		local trCorner = Instance.new("UICorner")
+		trCorner.CornerRadius = UDim.new(0, 2)
+		trCorner.Parent = tr
+		local trMoon = Instance.new("Frame")
+		trMoon.Name = "Moon"
+		trMoon.Parent = tr
+		trMoon.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
+		trMoon.BorderSizePixel = 0
+		trMoon.Position = UDim2.new(0, 3, 0.5, -3)
+		trMoon.Size = UDim2.new(0, 6, 0, 6)
+		local trMoonCorner = Instance.new("UICorner")
+		trMoonCorner.CornerRadius = UDim.new(1, 0)
+		trMoonCorner.Parent = trMoon
+		local trCut = Instance.new("Frame")
+		trCut.Name = "Cut"
+		trCut.Parent = trMoon
+		trCut.BackgroundColor3 = Color3.fromRGB(227, 10, 23)
+		trCut.BorderSizePixel = 0
+		trCut.Position = UDim2.new(0, 1.5, 0, 0.7)
+		trCut.Size = UDim2.new(0, 4.6, 0, 4.6)
+		local trCutCorner = Instance.new("UICorner")
+		trCutCorner.CornerRadius = UDim.new(1, 0)
+		trCutCorner.Parent = trCut
+		local trStar = Instance.new("Frame")
+		trStar.Name = "Star"
+		trStar.Parent = tr
+		trStar.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
+		trStar.BorderSizePixel = 0
+		trStar.Position = UDim2.new(0, 9, 0.5, -0.9)
+		trStar.Size = UDim2.new(0, 1.8, 0, 1.8)
+		local trStarCorner = Instance.new("UICorner")
+		trStarCorner.CornerRadius = UDim.new(1, 0)
+		trStarCorner.Parent = trStar
+
+		local es = Instance.new("Frame")
+		es.Name = "ES"
+		es.Parent = holder
+		es.BackgroundColor3 = Color3.fromRGB(170, 21, 27)
+		es.BorderSizePixel = 0
+		es.Size = UDim2.new(1, 0, 1, 0)
+		es.ClipsDescendants = true
+		local esCorner = Instance.new("UICorner")
+		esCorner.CornerRadius = UDim.new(0, 2)
+		esCorner.Parent = es
+		local esYellow = Instance.new("Frame")
+		esYellow.Name = "Yellow"
+		esYellow.Parent = es
+		esYellow.BackgroundColor3 = Color3.fromRGB(241, 191, 0)
+		esYellow.BorderSizePixel = 0
+		esYellow.Position = UDim2.new(0, 0, 0.25, 0)
+		esYellow.Size = UDim2.new(1, 0, 0.5, 0)
+
 		us.Visible = false
 		ru.Visible = false
 		uk.Visible = false
 		pl.Visible = false
-		return { holder = holder, US = us, RU = ru, UK = uk, PL = pl }
+		fr.Visible = false
+		de.Visible = false
+		it.Visible = false
+		tr.Visible = false
+		es.Visible = false
+		return { holder = holder, US = us, RU = ru, UK = uk, PL = pl, FR = fr, DE = de, IT = it, TR = tr, ES = es }
 	end
 
 	MyAccountBtn.Name = "MyAccountBtn"
@@ -3381,6 +4478,26 @@ CloseBtn.MouseButton1Click:Connect(
 			title = "Wybierz język",
 			desc = "Wybierz język, w którym ma być wyświetlany Discord.",
 		},
+		fr = {
+			title = "Choisir une langue",
+			desc = "Choisissez la langue dans laquelle Discord doit s'afficher.",
+		},
+		de = {
+			title = "Sprache auswählen",
+			desc = "Wähle die Sprache, in der Discord angezeigt werden soll.",
+		},
+		it = {
+			title = "Scegli una lingua",
+			desc = "Scegli la lingua in cui visualizzare Discord.",
+		},
+		tr = {
+			title = "Bir dil seçin",
+			desc = "Discord'un görüntüleneceği dili seçin.",
+		},
+		es = {
+			title = "Elige un idioma",
+			desc = "Elige el idioma en el que se mostrará Discord.",
+		},
 	}
 
 	local LanguagePanel = Instance.new("Frame")
@@ -3394,7 +4511,7 @@ CloseBtn.MouseButton1Click:Connect(
 	local LanguageSelectNative = Instance.new("TextLabel")
 	local LanguageSelectTranslated = Instance.new("TextLabel")
 	local LanguageSelectArrow = Instance.new("ImageLabel")
-	local LanguageOptions = Instance.new("Frame")
+	local LanguageOptions = Instance.new("ScrollingFrame")
 	local LanguageOptionsLayout = Instance.new("UIListLayout")
 
 	LanguagePanel.Name = "LanguagePanel"
@@ -3502,6 +4619,11 @@ CloseBtn.MouseButton1Click:Connect(
 	LanguageOptions.Active = true
 	LanguageOptions.ZIndex = 25
 	LanguageOptions.ClipsDescendants = true
+	LanguageOptions.CanvasSize = UDim2.new(0, 0, 0, 0)
+	LanguageOptions.AutomaticCanvasSize = Enum.AutomaticSize.Y
+	LanguageOptions.ScrollBarThickness = 4
+	LanguageOptions.ScrollBarImageColor3 = Color3.fromRGB(88, 92, 99)
+	LanguageOptions.ScrollBarImageTransparency = 0.3
 
 	local LanguageOptionsCorner = Instance.new("UICorner")
 	LanguageOptionsCorner.CornerRadius = UDim.new(0, 8)
@@ -3547,10 +4669,10 @@ CloseBtn.MouseButton1Click:Connect(
 
 		local flag = buildLanguageFlag(row, "Flag", UDim2.new(0, 10, 0, 12))
 		flag.holder.ZIndex = 27
-		flag.US.Visible = lang.id == "en"
-		flag.RU.Visible = lang.id == "ru"
-		flag.UK.Visible = lang.id == "uk"
-		flag.PL.Visible = lang.id == "pl"
+		local rowFlags = { US = "en", RU = "ru", UK = "uk", PL = "pl", FR = "fr", DE = "de", IT = "it", TR = "tr", ES = "es" }
+		for key, id in pairs(rowFlags) do
+			flag[key].Visible = lang.id == id
+		end
 
 		local native = Instance.new("TextLabel")
 		native.Name = "NativeName"
@@ -3611,10 +4733,10 @@ CloseBtn.MouseButton1Click:Connect(
 		local selected = getLanguage(LanguageState.id) or LANGUAGES[1]
 		LanguageSelectNative.Text = selected.native
 		LanguageSelectTranslated.Text = selected.names[LanguageState.id] or selected.native
-		languageSelectFlag.US.Visible = selected.id == "en"
-		languageSelectFlag.RU.Visible = selected.id == "ru"
-		languageSelectFlag.UK.Visible = selected.id == "uk"
-		languageSelectFlag.PL.Visible = selected.id == "pl"
+		local selectFlags = { US = "en", RU = "ru", UK = "uk", PL = "pl", FR = "fr", DE = "de", IT = "it", TR = "tr", ES = "es" }
+		for key, id in pairs(selectFlags) do
+			languageSelectFlag[key].Visible = selected.id == id
+		end
 
 		for _, info in ipairs(languageRows) do
 			local isSelected = info.lang.id == LanguageState.id
