@@ -629,8 +629,8 @@ Discord.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
 		{ "Button", "Кнопка" },
 		{ "Toggle", "Тумблер" },
 		{ "Element name", "Название элемента" },
-		{ "Code templates (click to insert):", "Шаблоны кода (нажми, чтобы вставить):" },
-		{ "Write Lua code or insert a template above", "Напиши код или вставь шаблон кнопкой выше" },
+		{ "Code pieces (click to insert):", "Готовые части кода (нажми, чтобы вставить):" },
+		{ "Write Lua code or insert a code piece above", "Напиши код или вставь часть кода кнопкой выше" },
 		{ "Done", "Готово" },
 		{ "Enter server name", "Введите название сервера" },
 		{ "Server name is too long", "Слишком длинное название сервера" },
@@ -645,12 +645,16 @@ Discord.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
 		{ "Scripts unavailable", "Скрипты недоступны" },
 		{ "This executor does not support loadstring, Lua scripts cannot run.", "Экзекутор не поддерживает loadstring — запустить Lua-скрипт нельзя." },
 		{ "File saving is unavailable: servers will reset after restart.", "Сохранение файлов недоступно — серверы сбросятся после перезапуска." },
-		{ "Auto-farm (loop)", "Автофарм (цикл)" },
-		{ "Auto-farm with delay", "Автофарм с задержкой" },
-		{ "One-shot action", "Кнопка — разово" },
+		{ "Toggle: loop", "Тумблер: цикл" },
+		{ "Toggle: delay", "Тумблер: задержка" },
+		{ "Bind: key", "Бинд: клавиша" },
+		{ "Bind: mouse", "Бинд: мышь" },
+		{ "Button: one-shot", "Кнопка: разово" },
 		{ "UI notification", "Уведомление UI" },
 		{ "Open UI channel", "Открыть канал UI" },
-		{ "Stop and cleanup", "Остановка и очистка" },
+		{ "Cleanup on stop", "Очистка при остановке" },
+		{ "Choose module", "Выбор модуля" },
+		{ "Select a module type — base code will be inserted.", "Выбери тип модуля — базовый код подставится автоматически." },
 	}
 
 	--// Переводы на украинский и польский (ключ — английская строка из LANGUAGE_PAIRS).
@@ -5872,6 +5876,9 @@ CloseBtn.MouseButton1Click:Connect(
 									rawItem.script = ""
 								end
 								rawItem.type = rawItem.type == "button" and "button" or "toggle"
+								if type(rawItem.template) ~= "string" or rawItem.template == "" then
+									rawItem.template = rawItem.type == "button" and "button" or "toggle_loop"
+								end
 								if itemName ~= "" and #itemName <= 64 then
 									local itemLower = string.lower(itemName)
 									if not seenItemIds[rawItem.id] and not seenItemNames[itemLower] then
@@ -6823,53 +6830,103 @@ CloseBtn.MouseButton1Click:Connect(
 		}
 	end
 
-	CustomServers.snippets = {
+	CustomServers.presets = {
 		{
-			label = "Auto-farm (loop)",
-			text = [=[-- Тумблер сам остановит скрипт при выключении.
-local event = game.ReplicatedStorage.Events.AddSpeed
-
-while true do
-	event:FireServer()
+			id = "toggle_loop",
+			label = "Toggle: loop",
+			type = "toggle",
+			script = [=[-- Код переключателя: работает, пока тумблер включён.
+while SpleIII.isActive() do
+	-- действие каждый тик
 	task.wait()
 end]=],
 		},
 		{
-			label = "Auto-farm with delay",
-			text = [=[-- Повторяй действие каждые 0.5 секунды, пока тумблер включён.
-local event = game.ReplicatedStorage.Events.AddSpeed
-
-while true do
-	event:FireServer()
+			id = "toggle_delay",
+			label = "Toggle: delay",
+			type = "toggle",
+			script = [=[-- Код переключателя с задержкой: действие раз в 0.5 сек.
+while SpleIII.isActive() do
+	-- действие
 	task.wait(0.5)
 end]=],
 		},
 		{
-			label = "One-shot action",
-			text = [=[-- Для кнопки: код выполнится один раз по нажатию.
-local event = game.ReplicatedStorage.Events.AddSpeed
-event:FireServer()]=],
+			id = "bind_key",
+			label = "Bind: key",
+			type = "toggle",
+			script = [=[-- Бинд на клавишу: замени KeyCode.E на нужную клавишу.
+local UserInputService = game:GetService("UserInputService")
+local keybind = Enum.KeyCode.E
+local connection = UserInputService.InputBegan:Connect(function(input, processed)
+	if processed or input.KeyCode ~= keybind then
+		return
+	end
+	-- действие при нажатии клавиши
+end)
+
+SpleIII.onStop(function()
+	connection:Disconnect()
+end)
+
+while SpleIII.isActive() do
+	task.wait()
+end]=],
 		},
 		{
+			id = "bind_mouse",
+			label = "Bind: mouse",
+			type = "toggle",
+			script = [=[-- Бинд на кнопку мыши: MouseButton1 — ЛКМ, MouseButton2 — ПКМ.
+local UserInputService = game:GetService("UserInputService")
+local mouseButton = Enum.UserInputType.MouseButton2
+local connection = UserInputService.InputBegan:Connect(function(input, processed)
+	if processed or input.UserInputType ~= mouseButton then
+		return
+	end
+	-- действие при нажатии кнопки мыши
+end)
+
+SpleIII.onStop(function()
+	connection:Disconnect()
+end)
+
+while SpleIII.isActive() do
+	task.wait()
+end]=],
+		},
+		{
+			id = "button",
+			label = "Button: one-shot",
+			type = "button",
+			script = [=[-- Код кнопки: выполняется один раз по нажатию.
+print("Кнопка нажата")]=],
+		},
+		{
+			id = "notify",
 			label = "UI notification",
-			text = [=[-- Показать уведомление интерфейса.
-SpleIII.notify("Готово", "Скрипт выполнил действие")]=],
+			type = "button",
+			script = [=[-- Показать уведомление интерфейса.
+SpleIII.notify("Готово", "Действие выполнено")]=],
 		},
 		{
+			id = "open_channel",
 			label = "Open UI channel",
-			text = [=[-- Открыть вкладку (канал) по названию. Второй аргумент — имя сервера.
+			type = "button",
+			script = [=[-- Открыть вкладку UI по названию. Второй аргумент — имя сервера (необязательно).
 SpleIII.openChannel("WallHack")]=],
 		},
 		{
-			label = "Stop and cleanup",
-			text = [=[-- Код очистки выполнится при выключении тумблера.
+			id = "cleanup",
+			label = "Cleanup on stop",
+			type = "toggle",
+			script = [=[-- Очистка при выключении тумблера или остановке скрипта.
 local connection = game:GetService("RunService").Heartbeat:Connect(function()
 	-- действие каждый кадр
 end)
 
 SpleIII.onStop(function()
 	connection:Disconnect()
-	print("Скрипт остановлен")
 end)
 
 while SpleIII.isActive() do
@@ -6878,15 +6935,125 @@ end]=],
 		},
 	}
 
-	CustomServers.openItemEditor = function(serverId, itemId, returnToEditor)
+	CustomServers.findPreset = function(presetId)
+		for _, preset in ipairs(CustomServers.presets) do
+			if preset.id == presetId then
+				return preset
+			end
+		end
+		return nil
+	end
+
+	CustomServers.defaultTemplateForType = function(moduleType)
+		return moduleType == "button" and "button" or "toggle_loop"
+	end
+
+	CustomServers.openChooseModuleModal = function(serverId, returnToEditor)
+		local cfg = CustomServers.findServer(serverId)
+		if not cfg then
+			return
+		end
+		local modal = CustomServers.createModal("Choose module", 520, 440)
+		local hint = CustomServers.addTextLabel(modal.dialog, 16, 46, 488, 20, "Select a module type — base code will be inserted.", 12)
+		hint.TextColor3 = Color3.fromRGB(184, 186, 189)
+		setThemedColor(hint, "TextColor3", Color3.fromRGB(184, 186, 189))
+
+		local list = Instance.new("ScrollingFrame")
+		list.Name = "ModuleList"
+		list.Parent = modal.dialog
+		list.Position = UDim2.new(0, 16, 0, 76)
+		list.Size = UDim2.new(0, 488, 0, 292)
+		list.BackgroundTransparency = 1
+		list.BorderSizePixel = 0
+		list.CanvasSize = UDim2.new(0, 0, 0, 0)
+		list.ScrollBarThickness = 4
+		list.ScrollBarImageColor3 = Color3.fromRGB(114, 118, 125)
+		local listLayout = Instance.new("UIListLayout")
+		listLayout.Parent = list
+		listLayout.SortOrder = Enum.SortOrder.LayoutOrder
+		listLayout.Padding = UDim.new(0, 6)
+		local function refreshListCanvas()
+			list.CanvasSize = UDim2.new(0, 0, 0, math.max(0, math.ceil(listLayout.AbsoluteContentSize.Y) + 4))
+		end
+		listLayout:GetPropertyChangedSignal("AbsoluteContentSize"):Connect(refreshListCanvas)
+
+		for index, preset in ipairs(CustomServers.presets) do
+			local row = Instance.new("TextButton")
+			row.Name = "ModuleOption"
+			row.Parent = list
+			row.LayoutOrder = index
+			row.AutoButtonColor = false
+			row.BorderSizePixel = 0
+			row.Text = ""
+			row.Size = UDim2.new(1, -8, 0, 42)
+			row.BackgroundColor3 = Color3.fromRGB(37, 40, 43)
+			setThemedColor(row, "BackgroundColor3", Color3.fromRGB(37, 40, 43))
+			local rowCorner = Instance.new("UICorner")
+			rowCorner.CornerRadius = UDim.new(0, 6)
+			rowCorner.Parent = row
+
+			local label = Instance.new("TextLabel")
+			label.Parent = row
+			label.BackgroundTransparency = 1
+			label.Position = UDim2.new(0, 12, 0, 0)
+			label.Size = UDim2.new(1, -130, 1, 0)
+			label.Font = Enum.Font.Gotham
+			label.Text = preset.label
+			label.TextColor3 = Color3.fromRGB(255, 255, 255)
+			label.TextSize = 13
+			label.TextXAlignment = Enum.TextXAlignment.Left
+			setThemedColor(label, "TextColor3", Color3.fromRGB(255, 255, 255))
+
+			local typeLabel = Instance.new("TextLabel")
+			typeLabel.Parent = row
+			typeLabel.BackgroundTransparency = 1
+			typeLabel.Position = UDim2.new(1, -110, 0, 0)
+			typeLabel.Size = UDim2.new(0, 98, 1, 0)
+			typeLabel.Font = Enum.Font.Gotham
+			typeLabel.Text = preset.type == "button" and "Button" or "Toggle"
+			typeLabel.TextColor3 = Color3.fromRGB(114, 118, 125)
+			typeLabel.TextSize = 12
+			typeLabel.TextXAlignment = Enum.TextXAlignment.Right
+			setThemedColor(typeLabel, "TextColor3", Color3.fromRGB(114, 118, 125))
+
+			row.MouseEnter:Connect(function()
+				setThemedColor(row, "BackgroundColor3", Color3.fromRGB(48, 51, 57))
+			end)
+			row.MouseLeave:Connect(function()
+				setThemedColor(row, "BackgroundColor3", Color3.fromRGB(37, 40, 43))
+			end)
+			row.MouseButton1Click:Connect(function()
+				modal.close()
+				CustomServers.openItemEditor(serverId, nil, returnToEditor, preset)
+			end)
+		end
+		refreshListCanvas()
+		task.defer(refreshListCanvas)
+
+		local cancelBtn = CustomServers.makeButton(modal.dialog, "Cancel", "secondary")
+		cancelBtn.Position = UDim2.new(1, -16 - 120, 0, 382)
+		cancelBtn.Size = UDim2.new(0, 120, 0, 34)
+		cancelBtn.MouseButton1Click:Connect(function()
+			modal.close()
+			if returnToEditor then
+				CustomServers.openServerEditor(serverId)
+			end
+		end)
+		return modal
+	end
+
+	CustomServers.openItemEditor = function(serverId, itemId, returnToEditor, preset)
 		local cfg = CustomServers.findServer(serverId)
 		if not cfg then
 			return
 		end
 		local existing = itemId and CustomServers.findItem(cfg, itemId) or nil
-		local modal = CustomServers.createModal(existing and "Edit element" or "New element", 600, 400)
+		local modal = CustomServers.createModal(existing and "Edit element" or "New element", 600, 432)
 
-		local selectedType = existing and existing.type or "toggle"
+		local selectedType = existing and existing.type or (preset and preset.type) or "toggle"
+		local activeTemplate = existing and (existing.template or CustomServers.defaultTemplateForType(existing.type))
+			or (preset and preset.id)
+			or CustomServers.defaultTemplateForType(selectedType)
 		local typeLabel = CustomServers.addTextLabel(modal.dialog, 16, 44, 44, 28, "Type:", 14)
 		local buttonTypeBtn = CustomServers.makeButton(modal.dialog, "Button", "secondary")
 		buttonTypeBtn.Position = UDim2.new(0, 62, 0, 44)
@@ -6906,22 +7073,33 @@ end]=],
 				setThemedColor(toggleTypeBtn, "BackgroundColor3", Color3.fromRGB(114, 137, 228))
 			end
 		end
+		local function changeType(moduleType)
+			selectedType = moduleType
+			local currentPreset = CustomServers.findPreset(activeTemplate)
+			if not currentPreset or currentPreset.type ~= selectedType then
+				activeTemplate = CustomServers.defaultTemplateForType(selectedType)
+			end
+			refreshTypeButtons()
+		end
 		refreshTypeButtons()
 		buttonTypeBtn.MouseButton1Click:Connect(function()
-			selectedType = "button"
-			refreshTypeButtons()
+			changeType("button")
 		end)
 		toggleTypeBtn.MouseButton1Click:Connect(function()
-			selectedType = "toggle"
-			refreshTypeButtons()
+			changeType("toggle")
 		end)
 
 		local nameBox = CustomServers.makeInput(modal.dialog, 16, 78, 568, 34, "Element name", false)
 		nameBox.Text = existing and existing.name or ""
 
-		CustomServers.addTextLabel(modal.dialog, 16, 118, 568, 18, "Code templates (click to insert):", 12)
-		local scriptBox = CustomServers.makeInput(modal.dialog, 16, 202, 568, 124, "Write Lua code or insert a template above", true)
-		scriptBox.Text = existing and existing.script or ""
+		CustomServers.addTextLabel(modal.dialog, 16, 118, 568, 18, "Code pieces (click to insert):", 12)
+		local scriptBox = CustomServers.makeInput(modal.dialog, 16, 232, 568, 118, "Write Lua code or insert a code piece above", true)
+		scriptBox.Text = existing and existing.script or (preset and preset.script) or ""
+		local function baseScriptText()
+			local template = CustomServers.findPreset(activeTemplate)
+				or CustomServers.findPreset(CustomServers.defaultTemplateForType(selectedType))
+			return template and template.script or ""
+		end
 		local function insertSnippet(snippetText)
 			local current = scriptBox.Text or ""
 			local cursor = #current + 1
@@ -6954,15 +7132,15 @@ end]=],
 			end)
 		end
 		local snippetButtons = {}
-		for index, snippet in ipairs(CustomServers.snippets) do
+		for index, codePiece in ipairs(CustomServers.presets) do
 			local rowIndex = math.floor((index - 1) / 3)
 			local columnIndex = (index - 1) % 3
-			local snippetBtn = CustomServers.makeButton(modal.dialog, snippet.label, "secondary")
+			local snippetBtn = CustomServers.makeButton(modal.dialog, codePiece.label, "secondary")
 			snippetBtn.Position = UDim2.new(0, 16 + columnIndex * 193, 0, 140 + rowIndex * 30)
 			snippetBtn.Size = UDim2.new(0, 185, 0, 26)
 			snippetBtn.TextSize = 12
 			snippetBtn.MouseButton1Click:Connect(function()
-				insertSnippet(snippet.text)
+				insertSnippet(codePiece.script)
 			end)
 			snippetButtons[#snippetButtons + 1] = snippetBtn
 		end
@@ -6970,7 +7148,7 @@ end]=],
 		local errorLabel = Instance.new("TextLabel")
 		errorLabel.Parent = modal.dialog
 		errorLabel.BackgroundTransparency = 1
-		errorLabel.Position = UDim2.new(0, 16, 0, 332)
+		errorLabel.Position = UDim2.new(0, 16, 0, 356)
 		errorLabel.Size = UDim2.new(1, -32, 0, 18)
 		errorLabel.Font = Enum.Font.Gotham
 		errorLabel.Text = ""
@@ -6980,8 +7158,19 @@ end]=],
 		setThemedColor(errorLabel, "TextColor3", Color3.fromRGB(240, 71, 71))
 		modal.errorLabel = errorLabel
 
+		local resetBtn = CustomServers.makeButton(modal.dialog, "Reset", "secondary")
+		resetBtn.Position = UDim2.new(0, 16, 0, 378)
+		resetBtn.Size = UDim2.new(0, 120, 0, 34)
+		resetBtn.MouseButton1Click:Connect(function()
+			scriptBox.Text = baseScriptText()
+			pcall(function()
+				scriptBox.CursorPosition = 1
+			end)
+			modal.setError("")
+		end)
+
 		local cancelBtn = CustomServers.makeButton(modal.dialog, "Cancel", "secondary")
-		cancelBtn.Position = UDim2.new(1, -16 - 100 - 10 - 130, 0, 354)
+		cancelBtn.Position = UDim2.new(1, -16 - 100 - 10 - 130, 0, 378)
 		cancelBtn.Size = UDim2.new(0, 100, 0, 34)
 		cancelBtn.MouseButton1Click:Connect(function()
 			modal.close()
@@ -6990,7 +7179,7 @@ end]=],
 			end
 		end)
 		local saveBtn = CustomServers.makeButton(modal.dialog, "Save", "primary")
-		saveBtn.Position = UDim2.new(1, -16 - 130, 0, 354)
+		saveBtn.Position = UDim2.new(1, -16 - 130, 0, 378)
 		saveBtn.Size = UDim2.new(0, 130, 0, 34)
 		local function submit()
 			local name = CustomServers.trim(nameBox.Text)
@@ -7017,12 +7206,14 @@ end]=],
 				existing.type = selectedType
 				existing.name = name
 				existing.script = scriptText
+				existing.template = activeTemplate
 			else
 				cfg.items[#cfg.items + 1] = {
 					id = CustomServers.generateId("item"),
 					type = selectedType,
 					name = name,
 					script = scriptText,
+					template = activeTemplate,
 				}
 			end
 			saveConfig()
@@ -7047,7 +7238,7 @@ end]=],
 		addBtn.Size = UDim2.new(0, 200, 0, 32)
 		addBtn.TextSize = 13
 		addBtn.MouseButton1Click:Connect(function()
-			CustomServers.openItemEditor(serverId, nil, true)
+			CustomServers.openChooseModuleModal(serverId, true)
 		end)
 
 		local list = Instance.new("ScrollingFrame")
@@ -7160,7 +7351,7 @@ end]=],
 		panel:Label("Toggle: runs while enabled. Button: runs once.")
 		panel:Label("Infinite loops must call task.wait(), otherwise the script cannot be stopped.")
 		panel:Button("Add element", function()
-			CustomServers.openItemEditor(serverCfg.id, nil, false)
+			CustomServers.openChooseModuleModal(serverCfg.id, false)
 		end)
 		panel:Button("Edit elements", function()
 			CustomServers.openServerEditor(serverCfg.id)
