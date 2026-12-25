@@ -1,4 +1,4 @@
-local DiscordLib = loadstring(game:HttpGet("https://raw.githubusercontent.com/SpleIII/Roblox-Scripts/aa3e9a3/SpleIII-UI-Discord.lua"))()
+local DiscordLib = loadstring(game:HttpGet("https://raw.githubusercontent.com/SpleIII/Roblox-Scripts/41ed245/SpleIII-UI-Discord.lua"))()
 local win = DiscordLib:Window("SpleIII Tools")
 
 -- Вкладки (Сервера)
@@ -607,6 +607,45 @@ local function isWeaponLikeModel(model)
     return scanned > 0 and weaponParts >= 2
 end
 
+-- Отсекаем постройки/контейнеры с вложенными моделями и огромные модели:
+-- Highlight по такому «персонажу» красит целое строение и сильно лагает.
+local bodyUtil = {}
+
+bodyUtil.isLikelyCharacterModel = function(model)
+    if not model or not model:IsA("Model") or model:IsA("Player") then return false end
+    if isWeaponLikeModel(model) then return false end
+    local ok, children = pcall(function()
+        return model:GetChildren()
+    end)
+    if not ok or not children then return false end
+    local directHumanoid = nil
+    local directParts = 0
+    for _, child in ipairs(children) do
+        if child:IsA("Humanoid") then
+            if not directHumanoid then directHumanoid = child end
+        elseif child:IsA("BasePart") then
+            directParts = directParts + 1
+        elseif child:IsA("Model") and child:FindFirstChildOfClass("Humanoid") then
+            -- Это контейнер/постройка, внутри которой лежит отдельный персонаж.
+            return false
+        end
+    end
+    if directHumanoid then
+        if directParts > 40 then return false end
+    else
+        if directParts < 2 or directParts > 24 then return false end
+    end
+    local okSize, size = pcall(function()
+        return model:GetExtentsSize()
+    end)
+    if okSize and typeof(size) == "Vector3" then
+        local maxDim = math.max(size.X, size.Y, size.Z)
+        local maxAllowed = directHumanoid and 40 or 24
+        if maxDim > maxAllowed or maxDim < 1 then return false end
+    end
+    return true
+end
+
 local function queryCharacterParts(character)
     local root = character:FindFirstChild("HumanoidRootPart")
         or character:FindFirstChild("Torso")
@@ -679,12 +718,25 @@ local function getCachedCharacterParts(character)
     if not character or not character:IsA("Model") then return nil, nil, nil end
     local now = os.clock()
     local entry = characterPartsCache[character]
-    if entry and now - entry.time < CHARACTER_PARTS_CACHE_TTL then
-        local root, head, humanoid = entry.root, entry.head, entry.humanoid
-        if (root == nil or root.Parent) and (head == nil or head.Parent)
-            and (humanoid == nil or humanoid.Parent) then
-            return root, head, humanoid
+    if entry then
+        local complete = entry.root ~= nil and entry.head ~= nil
+        local ttl = complete and CHARACTER_PARTS_CACHE_TTL or 0.15
+        if now - entry.time < ttl then
+            local root, head, humanoid = entry.root, entry.head, entry.humanoid
+            if (root == nil or root.Parent) and (head == nil or head.Parent)
+                and (humanoid == nil or humanoid.Parent) then
+                return root, head, humanoid
+            end
         end
+    end
+    if not bodyUtil.isLikelyCharacterModel(character) then
+        characterPartsCache[character] = {
+            root = nil,
+            head = nil,
+            humanoid = nil,
+            time = now,
+        }
+        return nil, nil, nil
     end
     local root, head, humanoid = queryCharacterParts(character)
     characterPartsCache[character] = {
@@ -714,9 +766,15 @@ end
 -- Для ESP/аимбота достаточно корня и головы: у кастомных моделей Humanoid
 -- может отсутствовать (или быть вложенным) — тогда просто не показываем HP.
 local function isUsableCharacter(character)
-    if not character or not character:IsA("Model") then return false end
+    if not bodyUtil.isLikelyCharacterModel(character) then return false end
     local root, head = getCachedCharacterParts(character)
-    return root ~= nil and head ~= nil
+    if not (root and head) then return false end
+    if root == head and not getCharacterHumanoid(character) then return false end
+    local dx = root.Position.X - head.Position.X
+    local dy = root.Position.Y - head.Position.Y
+    local dz = root.Position.Z - head.Position.Z
+    if dx * dx + dy * dy + dz * dz > 400 then return false end
+    return true
 end
 
 local function getPlayerByValue(value)
@@ -932,6 +990,7 @@ end
 -- Нужна для ригов без Humanoid, которые привязаны к игроку атрибутом/значением/именем.
 local function hasCustomBodyHint(model)
     if not model or not model:IsA("Model") or model:IsA("Player") then return false end
+    if not bodyUtil.isLikelyCharacterModel(model) then return false end
     if isWeaponLikeModel(model) then return false end
     if getCharacterHumanoid(model) then return true end
     if getLinkedPlayer(model) then return true end
@@ -1009,6 +1068,7 @@ end
 local function inspectCustomBodyModel(model)
     if not model or not model.Parent then return end
     if not model:IsA("Model") or model:IsA("Player") then return end
+    if not bodyUtil.isLikelyCharacterModel(model) then return end
     if isWeaponLikeModel(model) then return end
     local localPlayer = customBodyPlayers.LocalPlayer
     if localPlayer and model == localPlayer.Character then return end
@@ -1217,6 +1277,18 @@ local function refreshCustomBodies(force)
     pumpCustomBodies(now)
 end
 
+--// Принудительный пересбор кастомных тел: сбрасываем старую очередь сканирования
+--// и заново обходим workspace порциями, чтобы не ловить фриз.
+bodyUtil.forceRefreshCustomBodies = function()
+    customBodyScanQueue = {}
+    customBodyScanHead = 1
+    customBodyScanTail = 0
+    customBodyLastCleanup = 0
+    customBodyLastPump = 0
+    pushCustomBodyScan(workspace, 1)
+    refreshCustomBodies(true)
+end
+
 workspace.DescendantAdded:Connect(function(instance)
     if instance:IsA("Model") and not instance:IsA("Player") then
         enqueueCustomBodyModel(instance)
@@ -1321,6 +1393,160 @@ local function isCharacterVisible(character)
     return visible
 end
 
+bodyUtil.resetCharacterPartCaches = function()
+    for model in pairs(characterPartsCache) do
+        characterPartsCache[model] = nil
+    end
+    for model in pairs(characterVisibleCache) do
+        characterVisibleCache[model] = nil
+    end
+end
+
+--// Команды: список для multi-select и проверка «Игрока» / «Свой».
+local teamFilter = {}
+
+teamFilter.players = game:GetService("Players")
+teamFilter.teams = game:GetService("Teams")
+teamFilter.listeners = {}
+teamFilter.refreshScheduled = false
+teamFilter.modeOptions = {"Игрока", "Свой"}
+
+function teamFilter.collectNames()
+    local names = {}
+    local seen = {}
+    local function addTeam(team)
+        if not team then return end
+        local ok, name = pcall(function()
+            return team.Name
+        end)
+        if ok and type(name) == "string" and name ~= "" and not seen[name] then
+            seen[name] = true
+            names[#names + 1] = name
+        end
+    end
+    local ok, teams = pcall(function()
+        return teamFilter.teams:GetTeams()
+    end)
+    if ok and type(teams) == "table" then
+        for _, team in ipairs(teams) do
+            addTeam(team)
+        end
+    end
+    for _, player in ipairs(teamFilter.players:GetPlayers()) do
+        addTeam(player.Team)
+    end
+    return names
+end
+
+function teamFilter.scheduleRefresh()
+    if teamFilter.refreshScheduled then return end
+    teamFilter.refreshScheduled = true
+    task.defer(function()
+        teamFilter.refreshScheduled = false
+        local names = teamFilter.collectNames()
+        for _, listener in ipairs(teamFilter.listeners) do
+            pcall(listener, names)
+        end
+    end)
+end
+
+function teamFilter.watchChanges()
+    pcall(function()
+        teamFilter.teams.ChildAdded:Connect(teamFilter.scheduleRefresh)
+        teamFilter.teams.ChildRemoved:Connect(teamFilter.scheduleRefresh)
+    end)
+    teamFilter.players.PlayerAdded:Connect(function(player)
+        pcall(function()
+            player:GetPropertyChangedSignal("Team"):Connect(teamFilter.scheduleRefresh)
+        end)
+        teamFilter.scheduleRefresh()
+    end)
+    teamFilter.players.PlayerRemoving:Connect(teamFilter.scheduleRefresh)
+    for _, player in ipairs(teamFilter.players:GetPlayers()) do
+        pcall(function()
+            player:GetPropertyChangedSignal("Team"):Connect(teamFilter.scheduleRefresh)
+        end)
+    end
+end
+teamFilter.watchChanges()
+
+function teamFilter.isPlayerIgnored(player, mode, ignoredTeams, localPlayer)
+    if not player then return false end
+    if mode == "custom" then
+        local team = player.Team
+        local teamName = team and team.Name or nil
+        return teamName ~= nil and ignoredTeams ~= nil and ignoredTeams[teamName] == true
+    end
+    if mode == "player" then
+        local me = localPlayer or teamFilter.players.LocalPlayer
+        return isPlayerSameTeam(player, me)
+    end
+    return false
+end
+
+function teamFilter.modeFromSelection(selected)
+    if selected == "Свой" then return "custom" end
+    return "player"
+end
+
+function teamFilter.selectionToSet(selected)
+    local set = {}
+    if type(selected) == "table" then
+        for _, name in ipairs(selected) do
+            if type(name) == "string" and name ~= "" then
+                set[name] = true
+            end
+        end
+    end
+    return set
+end
+
+function teamFilter.setupUI(panel, state)
+    state.mode = state.mode or "player"
+    state.ignored = state.ignored or {}
+    local modeDropdown = panel:Dropdown("Режим проверки команды", teamFilter.modeOptions, function(selected)
+        state.mode = teamFilter.modeFromSelection(selected)
+        if state.onChange then pcall(state.onChange) end
+    end)
+    if modeDropdown and modeDropdown.Set then
+        modeDropdown:Set(state.mode == "custom" and "Свой" or "Игрока")
+    end
+    local multi = panel:MultiSelect("Игнорировать команды (режим «Свой»)", teamFilter.collectNames(), function(selected)
+        state.ignored = teamFilter.selectionToSet(selected)
+        if state.onChange then pcall(state.onChange) end
+    end)
+    if multi then
+        teamFilter.listeners[#teamFilter.listeners + 1] = function(names)
+            if multi.SetList then
+                multi:SetList(names)
+            end
+        end
+    end
+    return modeDropdown, multi
+end
+
+teamFilter.espState = {
+    mode = "player",
+    ignored = {},
+    onChange = function()
+        if wallhackESP then
+            wallhackESP.TeamcheckMode = teamFilter.espState.mode
+            wallhackESP.IgnoredTeams = teamFilter.espState.ignored
+        end
+    end,
+}
+
+teamFilter.chamsState = {
+    mode = "player",
+    ignored = {},
+    onChange = function()
+        if wallhackESP then
+            wallhackESP.ChamsTeamCheckMode = teamFilter.chamsState.mode
+            wallhackESP.ChamsIgnoredTeams = teamFilter.chamsState.ignored
+        end
+    end,
+}
+
 local function resolvePlayerCharacter(player)
     if not player then return nil end
     refreshCustomBodies(false)
@@ -1344,9 +1570,14 @@ local function resolvePlayerCharacter(player)
 
     if usableCustom and customBodyStrong[player] then
         -- Явная привязка (атрибут/ObjectValue/имя): в играх с кастомными моделями
-        -- Player.Character часто остаётся пустой или скрытой заготовкой.
+        -- Player.Character часто остаётся пустой/скрытой заготовкой. Но живой
+        -- обычный персонаж важнее, иначе постройка/чужая модель может перекрыть игрока.
         local customHum = getCharacterHumanoid(customBody)
-        if not (customHum and customHum.Health <= 0) then
+        local standardHum = usableStandard and getCharacterHumanoid(character) or nil
+        local standardAlive = usableStandard and not (standardHum and standardHum.Health <= 0)
+        local standardVisible = usableStandard and isCharacterVisible(character)
+        if not (customHum and customHum.Health <= 0)
+            and (not usableStandard or not standardAlive or not standardVisible) then
             return customBody
         end
     end
@@ -1414,6 +1645,8 @@ local function createESPManager()
         HealthLowColor = Color3.new(1, 0, 0),
         CharSize = Vector2.new(4, 6),
         Teamcheck = false,
+        TeamcheckMode = "player",
+        IgnoredTeams = {},
         IgnoreBots = false,
         WallCheck = false,
         Chams = false,
@@ -1424,6 +1657,8 @@ local function createESPManager()
         ChamsTransparency = 0.5,
         ChamsWallCheck = false,
         ChamsTeamCheck = false,
+        ChamsTeamCheckMode = "player",
+        ChamsIgnoredTeams = {},
         ChamsIgnoreBots = false,
         InstanceESP = false,
         Enabled = false,
@@ -2139,10 +2374,14 @@ local function createESPManager()
         local chamsTransparency = ESP_SETTINGS.ChamsTransparency
         local chamsWallCheck = ESP_SETTINGS.ChamsWallCheck
         local chamsTeamCheck = ESP_SETTINGS.ChamsTeamCheck
+        local chamsTeamCheckMode = ESP_SETTINGS.ChamsTeamCheckMode or "player"
+        local chamsIgnoredTeams = ESP_SETTINGS.ChamsIgnoredTeams
         local chamsIgnoreBots = ESP_SETTINGS.ChamsIgnoreBots
         local showTracer = ESP_SETTINGS.ShowTracer
         local instanceEsp = ESP_SETTINGS.InstanceESP and true or false
         local teamCheck = ESP_SETTINGS.Teamcheck
+        local teamCheckMode = ESP_SETTINGS.TeamcheckMode or "player"
+        local ignoredTeams = ESP_SETTINGS.IgnoredTeams
         local wallCheck = ESP_SETTINGS.WallCheck
         local ignoreBots = ESP_SETTINGS.IgnoreBots
 
@@ -2215,10 +2454,14 @@ local function createESPManager()
             if not isPlayer and chamsIgnoreBots then
                 chamsAllowed = false
             end
-            if isPlayer and ((whAllowed and teamCheck) or (chamsAllowed and chamsTeamCheck)) then
-                if isPlayerSameTeam(target, localPlayer) then
-                    if whAllowed and teamCheck then whAllowed = false end
-                    if chamsAllowed and chamsTeamCheck then chamsAllowed = false end
+            if isPlayer then
+                if whAllowed and teamCheck
+                    and teamFilter.isPlayerIgnored(target, teamCheckMode, ignoredTeams, localPlayer) then
+                    whAllowed = false
+                end
+                if chamsAllowed and chamsTeamCheck
+                    and teamFilter.isPlayerIgnored(target, chamsTeamCheckMode, chamsIgnoredTeams, localPlayer) then
+                    chamsAllowed = false
                 end
             end
             if not whAllowed and not chamsAllowed then
@@ -2545,7 +2788,8 @@ local function createESPManager()
             end
 
             if showTracer then
-                local hideTracer = teamCheck and isPlayer and isPlayerSameTeam(target, localPlayer)
+                local hideTracer = teamCheck and isPlayer
+                    and teamFilter.isPlayerIgnored(target, teamCheckMode, ignoredTeams, localPlayer)
                 if hideTracer then
                     if esp.tracerOn then
                         esp.tracer.Visible = false
@@ -2607,6 +2851,7 @@ local function createESPManager()
     --// Боты/НПС: модели в workspace с Humanoid, не привязанные к игрокам
     local function isNpcModel(model)
         if not model or not model:IsA("Model") then return false end
+        if not bodyUtil.isLikelyCharacterModel(model) then return false end
         if model == localPlayer.Character or model == resolvePlayerCharacter(localPlayer) then return false end
         if Players:GetPlayerFromCharacter(model) then return false end
         -- Кастомные тела игроков не должны считаться ботами.
@@ -2648,6 +2893,44 @@ local function createESPManager()
         end
     end)
 
+    --// Повторная проверка всех игроков/ботов при включении ESP/чамсов:
+    --// подчищаем устаревшие цели, пересобираем кэши частей и кастомных тел,
+    --// заново добавляем всех игроков и проходим workspace на NPC.
+    local function refreshTargets()
+        bodyUtil.resetCharacterPartCaches()
+        bodyUtil.forceRefreshCustomBodies()
+        for target, esp in pairs(cache) do
+            if target:IsA("Player") then
+                if target.Parent ~= Players or target == localPlayer then
+                    removeEsp(target)
+                else
+                    esp.cachedCharacter = nil
+                    esp.visCheckedAt = nil
+                end
+            elseif not target.Parent or not isNpcModel(target) then
+                removeEsp(target)
+            else
+                esp.cachedCharacter = nil
+                esp.visCheckedAt = nil
+            end
+        end
+        for _, player in ipairs(Players:GetPlayers()) do
+            if player ~= localPlayer then
+                if not cache[player] then
+                    createEsp(player)
+                end
+                local character = resolvePlayerCharacter(player)
+                if character then
+                    getCachedCharacterParts(character)
+                end
+            end
+        end
+        forEachCharacterModel(workspace, function(model)
+            addNpcFromInstance(model)
+        end)
+    end
+
+    ESP_SETTINGS.RefreshTargets = refreshTargets
     RunService.RenderStepped:Connect(updateEsp)
     return ESP_SETTINGS
 end
@@ -2655,6 +2938,12 @@ end
 local function initializeESP()
     if not wallhackESP then
         wallhackESP = createESPManager()
+    end
+    if wallhackESP then
+        wallhackESP.TeamcheckMode = teamFilter.espState.mode
+        wallhackESP.IgnoredTeams = teamFilter.espState.ignored
+        wallhackESP.ChamsTeamCheckMode = teamFilter.chamsState.mode
+        wallhackESP.ChamsIgnoredTeams = teamFilter.chamsState.ignored
     end
     return wallhackESP
 end
@@ -2665,6 +2954,9 @@ wallhackPanel:Toggle("ВаллХак", false, function(state)
     if state then
         local esp = initializeESP()
         esp.Enabled = true
+        if esp.RefreshTargets then
+            esp.RefreshTargets()
+        end
         DiscordLib:Notification("Читы", "WallHack - Включён", "Ок")
     else
         if wallhackESP then
@@ -2708,6 +3000,7 @@ wallhackPanel:Toggle("Проверка команды", false, function(state)
     local esp = initializeESP()
     esp.Teamcheck = state
 end)
+teamFilter.setupUI(wallhackPanel, teamFilter.espState)
 
 wallhackPanel:Toggle("Проверка стен", false, function(state)
     local esp = initializeESP()
@@ -2731,6 +3024,9 @@ local chamsPanel = uiPanel(ChamsChannel, "Чамсы")
 chamsPanel:Toggle("Чамсы", false, function(state)
     local esp = initializeESP()
     esp.Chams = state
+    if state and esp.RefreshTargets then
+        esp.RefreshTargets()
+    end
     notify(state and "Чамсы - Включены" or "Чамсы - Выключены")
 end)
 
@@ -2768,6 +3064,7 @@ chamsPanel:Toggle("Проверка команды", false, function(state)
     local esp = initializeESP()
     esp.ChamsTeamCheck = state
 end)
+teamFilter.setupUI(chamsPanel, teamFilter.chamsState)
 
 chamsPanel:Toggle("Игнорировать ботов", false, function(state)
     local esp = initializeESP()
@@ -2815,6 +3112,7 @@ local function getLocalAimCharacter()
 end
 
 local aimbotTeamCheck = false
+teamFilter.aimbotState = { mode = "player", ignored = {} }
 local aimbotSmoothing = 0.3
 local aimbotPredictionFactor = 0
 local aimbotLockPart = "Head"
@@ -2946,6 +3244,7 @@ end
 
 local function isBotCharacterModel(model)
     if not model or not model:IsA("Model") then return false end
+    if not bodyUtil.isLikelyCharacterModel(model) then return false end
     if isWeaponLikeModel(model) or isHeldByPlayerCharacter(model) then return false end
     local localPlayer = aimbotPlayers.LocalPlayer
     if model == localPlayer.Character or model == resolvePlayerCharacter(localPlayer) then return false end
@@ -3017,6 +3316,19 @@ local function getBotCharacters()
     return aimbotBotList
 end
 
+--// Принудительный пересбор списка ботов: очищаем кэш и заново обходим workspace.
+--// Вызывается при включении аимбота/триггера и смене их проверок.
+bodyUtil.rescanBotCache = function()
+    aimbotBotCache = {}
+    aimbotBotInfo = {}
+    aimbotBotList = {}
+    aimbotBotListDirty = true
+    aimbotLastTargetScan = 0
+    silentAimLastScan = 0
+    ensureBotCache()
+    forEachCharacterModel(workspace, registerBotFromInstance)
+end
+
 local aimbotWallParams = RaycastParams.new()
 aimbotWallParams.FilterType = Enum.RaycastFilterType.Exclude
 aimbotWallParams.IgnoreWater = true
@@ -3042,7 +3354,9 @@ local function isValidTarget(target)
     if target:IsA("Player") then
         if not target.Parent then return false end
         if target == aimbotPlayers.LocalPlayer then return false end
-        if aimbotTeamCheck and isPlayerSameTeam(target, aimbotPlayers.LocalPlayer) then return false end
+        if aimbotTeamCheck and teamFilter.isPlayerIgnored(target,
+            teamFilter.aimbotState.mode, teamFilter.aimbotState.ignored,
+            aimbotPlayers.LocalPlayer) then return false end
     elseif target:IsA("Model") then
         if not target.Parent then return false end
         if isWeaponLikeModel(target) or isHeldByPlayerCharacter(target) then return false end
@@ -3172,7 +3486,9 @@ local function getClosest(cframe)
     end
 
     for _, player in pairs(aimbotPlayers:GetPlayers()) do
-        if player ~= localPlayer and (not aimbotTeamCheck or not isPlayerSameTeam(player, localPlayer)) then
+        if player ~= localPlayer and (not aimbotTeamCheck
+            or not teamFilter.isPlayerIgnored(player, teamFilter.aimbotState.mode,
+                teamFilter.aimbotState.ignored, localPlayer)) then
             consider(player, getTargetCharacter(player))
         end
     end
@@ -4013,6 +4329,10 @@ aimbotMainPanel:Toggle("АимБот", false, function(state)
     if aimbotEnabled then
         aimbotBindActive = true
         aimbotHeld = false
+        bodyUtil.forceRefreshCustomBodies()
+        bodyUtil.resetCharacterPartCaches()
+        bodyUtil.rescanBotCache()
+        clearTarget()
     else
         aimbotHeld = false
         aimbotBindActive = false
@@ -4106,11 +4426,26 @@ end)
 
 aimbotChecksPanel:Toggle("Проверка команды", false, function(state)
     aimbotTeamCheck = state
+    if state then
+        bodyUtil.forceRefreshCustomBodies()
+        bodyUtil.resetCharacterPartCaches()
+        bodyUtil.rescanBotCache()
+    end
     if state and currentTarget and currentTarget:IsA("Player")
-        and isPlayerSameTeam(currentTarget, aimbotPlayers.LocalPlayer) then
+        and teamFilter.isPlayerIgnored(currentTarget, teamFilter.aimbotState.mode,
+            teamFilter.aimbotState.ignored, aimbotPlayers.LocalPlayer) then
         clearTarget()
     end
 end)
+
+teamFilter.aimbotState.onChange = function()
+    if aimbotTeamCheck and currentTarget and currentTarget:IsA("Player")
+        and teamFilter.isPlayerIgnored(currentTarget, teamFilter.aimbotState.mode,
+            teamFilter.aimbotState.ignored, aimbotPlayers.LocalPlayer) then
+        clearTarget()
+    end
+end
+teamFilter.setupUI(aimbotChecksPanel, teamFilter.aimbotState)
 
 aimbotSettingsPanel:Slider("FOV", 0, 360, 120, function(fovrange)
     fov = fovrange
@@ -4164,6 +4499,7 @@ local triggerBotOk, triggerBotErr = pcall(function()
     local triggerActive = false
     local triggerMode = "Toggle"
     local triggerTeamCheck = false
+    local triggerTeamState = { mode = "player", ignored = {} }
     local triggerWallCheck = false
     local triggerIncludeBots = false
     local triggerFov = 12
@@ -4284,7 +4620,8 @@ local triggerBotOk, triggerBotErr = pcall(function()
             if not isUsableCharacter(character) then return end
             local humanoid = getCharacterHumanoid(character)
             if humanoid and humanoid.Health <= 0 then return end
-            if ownerPlayer and triggerTeamCheck and isPlayerSameTeam(ownerPlayer, localPlayer) then return end
+            if ownerPlayer and triggerTeamCheck and teamFilter.isPlayerIgnored(ownerPlayer,
+                triggerTeamState.mode, triggerTeamState.ignored, localPlayer) then return end
             local parts = getTriggerParts(character, now)
             for i = 1, #parts do
                 if found then return end
@@ -4393,6 +4730,10 @@ local triggerBotOk, triggerBotErr = pcall(function()
     triggerPanel:Toggle("Включить", false, function(state)
         triggerEnabled = state
         if state then
+            triggerPartCache = {}
+            bodyUtil.resetCharacterPartCaches()
+            bodyUtil.forceRefreshCustomBodies()
+            bodyUtil.rescanBotCache()
             triggerActive = triggerMode == "Toggle"
             triggerNextShotAt = 0
             startTriggerLoop()
@@ -4444,6 +4785,7 @@ local triggerBotOk, triggerBotErr = pcall(function()
     triggerPanel:Toggle("Проверка команды", false, function(state)
         triggerTeamCheck = state
     end)
+    teamFilter.setupUI(triggerPanel, triggerTeamState)
 
     triggerPanel:Toggle("Проверка стен", false, function(state)
         triggerWallCheck = state
@@ -4451,6 +4793,7 @@ local triggerBotOk, triggerBotErr = pcall(function()
 
     triggerPanel:Toggle("Стрелять по ботам/NPC", false, function(state)
         triggerIncludeBots = state
+        if state then bodyUtil.rescanBotCache() end
     end)
 
     triggerPanel:Slider("Радиус захвата (px)", 1, 200, 12, function(value)
