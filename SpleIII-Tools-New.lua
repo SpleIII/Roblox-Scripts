@@ -156,8 +156,7 @@ local simpleOk, simpleErr = pcall(function()
 
     flyPanel:Bind("Клавиша флая", Enum.KeyCode.B, function(_, pressed)
         if not pressed then return end
-        if not flyEnabled then return end
-        setFlyEnabled(false)
+        setFlyEnabled(not flyEnabled)
     end)
 
     --// Ноклип
@@ -228,8 +227,7 @@ local simpleOk, simpleErr = pcall(function()
 
     noclipPanel:Bind("Клавиша ноклипа", Enum.KeyCode.N, function(_, pressed)
         if not pressed then return end
-        if not noclipEnabled then return end
-        setNoclipEnabled(false)
+        setNoclipEnabled(not noclipEnabled)
     end)
 
     --// Свободная камера
@@ -380,8 +378,7 @@ local simpleOk, simpleErr = pcall(function()
 
     freecamPanel:Bind("Клавиша свободной камеры", Enum.KeyCode.P, function(_, pressed)
         if not pressed then return end
-        if not freecamEnabled then return end
-        setFreecamEnabled(false)
+        setFreecamEnabled(not freecamEnabled)
     end)
 end)
 if not simpleOk then
