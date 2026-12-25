@@ -7093,8 +7093,103 @@ end]=],
 		nameBox.Text = existing and existing.name or ""
 
 		CustomServers.addTextLabel(modal.dialog, 16, 118, 568, 18, "Code pieces (click to insert):", 12)
-		local scriptBox = CustomServers.makeInput(modal.dialog, 16, 232, 568, 118, "Write Lua code or insert a code piece above", true)
+
+		--// Редактор кода со своей прокруткой: TextBox растягивается по высоте
+		--// текста, а ScrollingFrame даёт листать длинный скрипт.
+		local editorViewport = Instance.new("ScrollingFrame")
+		editorViewport.Name = "ScriptEditor"
+		editorViewport.Parent = modal.dialog
+		editorViewport.Position = UDim2.new(0, 16, 0, 232)
+		editorViewport.Size = UDim2.new(0, 568, 0, 118)
+		editorViewport.BackgroundColor3 = Color3.fromRGB(37, 40, 43)
+		editorViewport.BorderSizePixel = 0
+		editorViewport.ClipsDescendants = true
+		editorViewport.Active = true
+		editorViewport.ScrollingEnabled = true
+		editorViewport.ScrollBarThickness = 6
+		editorViewport.ScrollBarImageColor3 = Color3.fromRGB(114, 118, 125)
+		editorViewport.ScrollBarImageTransparency = 0
+		editorViewport.CanvasSize = UDim2.new(0, 0, 0, 118)
+		setThemedColor(editorViewport, "BackgroundColor3", Color3.fromRGB(37, 40, 43))
+		local editorCorner = Instance.new("UICorner")
+		editorCorner.CornerRadius = UDim.new(0, 8)
+		editorCorner.Parent = editorViewport
+
+		local scriptBox = Instance.new("TextBox")
+		scriptBox.Name = "Input"
+		scriptBox.Parent = editorViewport
+		scriptBox.BackgroundTransparency = 1
+		scriptBox.BorderSizePixel = 0
+		scriptBox.ClearTextOnFocus = false
+		scriptBox.Font = Enum.Font.Code
+		scriptBox.PlaceholderColor3 = Color3.fromRGB(114, 118, 125)
+		scriptBox.PlaceholderText = translateText("Write Lua code or insert a code piece above")
 		scriptBox.Text = existing and existing.script or (preset and preset.script) or ""
+		scriptBox.TextColor3 = Color3.fromRGB(255, 255, 255)
+		scriptBox.TextSize = 13
+		scriptBox.TextXAlignment = Enum.TextXAlignment.Left
+		scriptBox.TextYAlignment = Enum.TextYAlignment.Top
+		scriptBox.Position = UDim2.new(0, 10, 0, 8)
+		scriptBox.Size = UDim2.new(1, -28, 0, 102)
+		pcall(function()
+			scriptBox.MultiLine = true
+		end)
+		pcall(function()
+			scriptBox.TextWrapped = true
+		end)
+		pcall(function()
+			scriptBox:SetAttribute("SpleIII_NoLang", true)
+		end)
+		setThemedColor(scriptBox, "TextColor3", Color3.fromRGB(255, 255, 255))
+
+		local function updateEditorCanvas()
+			local viewportWidth = editorViewport.AbsoluteSize.X
+			if viewportWidth <= 0 then
+				viewportWidth = 568
+			end
+			local viewportHeight = editorViewport.AbsoluteSize.Y
+			if viewportHeight <= 0 then
+				viewportHeight = 118
+			end
+			local textWidth = math.max(80, viewportWidth - 28)
+			local text = scriptBox.Text or ""
+			local measured = 0
+			local ok, bounds = pcall(function()
+				return TextService:GetTextBoundsAsync({
+					Text = text ~= "" and text or " ",
+					Font = Enum.Font.Code,
+					Size = 13,
+					Width = textWidth,
+				})
+			end)
+			if ok and typeof(bounds) == "Vector2" then
+				measured = bounds.Y
+			else
+				local lines = 1
+				for _ in string.gmatch(text, "\n") do
+					lines = lines + 1
+				end
+				measured = lines * 16
+			end
+			local contentHeight = math.max(viewportHeight, math.ceil(measured) + 20)
+			local boxHeight = math.max(viewportHeight - 16, math.ceil(measured) + 4)
+			scriptBox.Size = UDim2.new(1, -28, 0, boxHeight)
+			editorViewport.CanvasSize = UDim2.new(0, 0, 0, contentHeight)
+			local maxScroll = math.max(0, contentHeight - viewportHeight)
+			if editorViewport.CanvasPosition.Y > maxScroll then
+				editorViewport.CanvasPosition = Vector2.new(0, maxScroll)
+			end
+		end
+		scriptBox:GetPropertyChangedSignal("Text"):Connect(updateEditorCanvas)
+		editorViewport:GetPropertyChangedSignal("AbsoluteSize"):Connect(updateEditorCanvas)
+		scriptBox.Focused:Connect(function()
+			setThemedColor(editorViewport, "BackgroundColor3", Color3.fromRGB(48, 51, 57))
+		end)
+		scriptBox.FocusLost:Connect(function()
+			setThemedColor(editorViewport, "BackgroundColor3", Color3.fromRGB(37, 40, 43))
+		end)
+		updateEditorCanvas()
+		task.defer(updateEditorCanvas)
 		local function baseScriptText()
 			local template = CustomServers.findPreset(activeTemplate)
 				or CustomServers.findPreset(CustomServers.defaultTemplateForType(selectedType))
@@ -7127,6 +7222,8 @@ end]=],
 			end
 			local newText = before .. prefix .. snippetText .. suffix .. after
 			scriptBox.Text = newText
+			updateEditorCanvas()
+			task.defer(updateEditorCanvas)
 			pcall(function()
 				scriptBox.CursorPosition = #before + #prefix + #snippetText + #suffix + 1
 			end)
@@ -7166,6 +7263,8 @@ end]=],
 			pcall(function()
 				scriptBox.CursorPosition = 1
 			end)
+			editorViewport.CanvasPosition = Vector2.new(0, 0)
+			updateEditorCanvas()
 			modal.setError("")
 		end)
 
