@@ -152,10 +152,10 @@ local simpleOk, simpleErr = pcall(function()
         flyActive = state
         if flyActive then
             startFly()
-            notify("Флай - Включён")
+            notify("Флай - Активен")
         else
             stopFly()
-            notify("Флай - Выключен")
+            notify("Флай - На паузе")
         end
     end
 
@@ -166,15 +166,11 @@ local simpleOk, simpleErr = pcall(function()
             return
         end
         flyEnabled = state
-        if flyEnabled then
-            flyActive = true
-            startFly()
-            notify("Флай - Включён")
-        else
-            flyActive = false
+        flyActive = false
+        if not flyEnabled then
             stopFly()
-            notify("Флай - Выключен")
         end
+        notify("Флай - На паузе")
         syncToggle("Флай", flyEnabled)
     end
 
@@ -245,10 +241,10 @@ local simpleOk, simpleErr = pcall(function()
         noclipActive = state
         if noclipActive then
             startNoclip()
-            notify("Ноклип - Включён")
+            notify("Ноклип - Активен")
         else
             restoreNoclip()
-            notify("Ноклип - Выключен")
+            notify("Ноклип - На паузе")
         end
     end
 
@@ -259,15 +255,11 @@ local simpleOk, simpleErr = pcall(function()
             return
         end
         noclipEnabled = state
-        if noclipEnabled then
-            noclipActive = true
-            startNoclip()
-            notify("Ноклип - Включён")
-        else
-            noclipActive = false
+        noclipActive = false
+        if not noclipEnabled then
             restoreNoclip()
-            notify("Ноклип - Выключен")
         end
+        notify("Ноклип - На паузе")
         syncToggle("Ноклип", noclipEnabled)
     end
 
@@ -419,11 +411,11 @@ local simpleOk, simpleErr = pcall(function()
         if state then
             if not startFreecam() then return end
             freecamActive = true
-            notify("Свободная камера - Включена")
+            notify("Свободная камера - Активна")
         else
             freecamActive = false
             stopFreecam()
-            notify("Свободная камера - Выключена")
+            notify("Свободная камера - На паузе")
         end
     end
 
@@ -435,19 +427,13 @@ local simpleOk, simpleErr = pcall(function()
         end
         if state then
             freecamEnabled = true
-            if not startFreecam() then
-                freecamEnabled = false
-                freecamActive = false
-                syncToggle("Свободная камера", false)
-                return
-            end
-            freecamActive = true
-            notify("Свободная камера - Включена")
+            freecamActive = false
+            notify("Свободная камера - На паузе")
         else
             freecamEnabled = false
             freecamActive = false
             stopFreecam()
-            notify("Свободная камера - Выключена")
+            notify("Свободная камера - На паузе")
         end
         syncToggle("Свободная камера", freecamEnabled)
     end
@@ -2957,12 +2943,12 @@ wallhackPanel:Toggle("ВаллХак", false, function(state)
         if esp.RefreshTargets then
             esp.RefreshTargets()
         end
-        DiscordLib:Notification("Читы", "WallHack - Включён", "Ок")
+        DiscordLib:Notification("Читы", "WallHack - Активен", "Ок")
     else
         if wallhackESP then
             wallhackESP.Enabled = false
         end
-        DiscordLib:Notification("Читы", "WallHack - Выключен", "Ок")
+        DiscordLib:Notification("Читы", "WallHack - На паузе", "Ок")
     end
 end)
 
@@ -3027,7 +3013,7 @@ chamsPanel:Toggle("Чамсы", false, function(state)
     if state and esp.RefreshTargets then
         esp.RefreshTargets()
     end
-    notify(state and "Чамсы - Включены" or "Чамсы - Выключены")
+    notify(state and "Чамсы - Активны" or "Чамсы - На паузе")
 end)
 
 chamsPanel:Toggle("Видимые", true, function(state)
@@ -4327,7 +4313,7 @@ end
 aimbotMainPanel:Toggle("АимБот", false, function(state)
     aimbotEnabled = state and true or false
     if aimbotEnabled then
-        aimbotBindActive = true
+        aimbotBindActive = false
         aimbotHeld = false
         bodyUtil.forceRefreshCustomBodies()
         bodyUtil.resetCharacterPartCaches()
@@ -4338,7 +4324,7 @@ aimbotMainPanel:Toggle("АимБот", false, function(state)
         aimbotBindActive = false
     end
     syncAimbotState()
-    notify(aimbotEnabled and "АимБот - Включён" or "АимБот - Выключен")
+    notify(aimbotActive and "АимБот - Активен" or "АимБот - На паузе")
 end)
 
 aimbotMainPanel:Toggle("Silent Aim", false, function(state)
@@ -4353,9 +4339,9 @@ aimbotMainPanel:Toggle("Silent Aim", false, function(state)
             ok = installSilentAimHooks()
         end
         if weaponOk then
-            DiscordLib:Notification("Читы", "Silent Aim - Включён (оружие/bodycam)", "Ок")
+            DiscordLib:Notification("Читы", "Silent Aim - Активен (оружие/bodycam)", "Ок")
         elseif ok then
-            DiscordLib:Notification("Читы", "Silent Aim - Включён", "Ок")
+            DiscordLib:Notification("Читы", "Silent Aim - Активен", "Ок")
         else
             DiscordLib:Notification("Читы", "Silent Aim не поддерживается этим экзекутором", "Ок")
         end
@@ -4363,7 +4349,7 @@ aimbotMainPanel:Toggle("Silent Aim", false, function(state)
         weaponAimRuntime.firing = false
         weaponAimRuntime.shotResolved = false
         weaponAimRuntime.shotTarget = nil
-        DiscordLib:Notification("Читы", "Silent Aim - Выключен", "Ок")
+        DiscordLib:Notification("Читы", "Silent Aim - На паузе", "Ок")
     end
 end)
 
@@ -4394,7 +4380,7 @@ end)
 aimbotMainPanel:Dropdown("Режим аимбота (Toggle/Hold)", {"Toggle", "Hold"}, function(selected)
     aimbotMode = selected == "Hold" and "Hold" or "Toggle"
     aimbotHeld = false
-    aimbotBindActive = true
+    aimbotBindActive = false
     restartAimbotForModeChange()
     DiscordLib:Notification("Читы", "Режим аимбота: " .. tostring(selected), "Ок")
 end)
@@ -4734,19 +4720,19 @@ local triggerBotOk, triggerBotErr = pcall(function()
             bodyUtil.resetCharacterPartCaches()
             bodyUtil.forceRefreshCustomBodies()
             bodyUtil.rescanBotCache()
-            triggerActive = triggerMode == "Toggle"
+            triggerActive = false
             triggerNextShotAt = 0
             startTriggerLoop()
         else
             triggerActive = false
             stopTriggerLoop()
         end
-        notify(state and "Триггер - Включён" or "Триггер - Выключен")
+        notify(triggerActive and "Триггер - Активен" or "Триггер - На паузе")
     end)
 
     triggerPanel:Dropdown("Режим (Toggle/Hold)", {"Toggle", "Hold"}, function(selected)
         triggerMode = selected == "Hold" and "Hold" or "Toggle"
-        triggerActive = triggerMode == "Toggle" and triggerEnabled
+        triggerActive = false
         triggerNextShotAt = 0
         releaseTriggerMouse()
     end)
@@ -4839,8 +4825,8 @@ local clickerOk, clickerErr = pcall(function()
 
     clickerPanel:Toggle("Авто-кликер", false, function(state)
         autoClickerEnabled = state
-        autoClicking = state
-        notify(state and "Авто-кликер - Включён" or "Авто-кликер - Выключен")
+        autoClicking = false
+        notify("Авто-кликер - На паузе")
     end)
 
     clickerPanel:Textbox("Скорость (сек)", "0.1", true, function(txt)
@@ -4896,7 +4882,7 @@ local worldOk, worldErr = pcall(function()
             stopTimeLoop()
             lighting.ClockTime = originalClockTime
         end
-        notify(state and "Время - Включено" or "Время - Выключено")
+        notify(state and "Время - Активно" or "Время - На паузе")
     end)
 
     worldPanel:Slider("Время суток", 0, 24, 12, function(hour)
@@ -4967,12 +4953,12 @@ local miscOk, miscErr = pcall(function()
             local cam = getZoomCamera()
             zoomRestoreFov = cam and cam.FieldOfView or DEFAULT_ZOOM_RESTORE_FOV
             zoomHolding = false
-            notify("Зум - Включён")
+            notify("Зум - На паузе")
         else
             zoomHolding = false
             restoreZoomFov()
             zoomRestoreFov = nil
-            notify("Зум - Выключен")
+            notify("Зум - На паузе")
         end
     end)
 
