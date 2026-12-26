@@ -1738,6 +1738,83 @@ local function createESPManager()
         return drawing
     end
 
+    -- Drawing-объекты создаём лениво: для каждого NPC/игрока только те, что
+    -- реально включены и понадобились на экране. Раньше на каждую цель сразу
+    -- создавалось 7 Drawing-объектов, что сильно нагружало исполнитель и движок.
+    local function createLazy(class, properties)
+        local ok, drawing = pcall(create, class, properties)
+        if ok then return drawing end
+        return nil
+    end
+
+    local function ensureNameDrawing(esp)
+        if not esp.name then
+            esp.name = createLazy("Text", {
+                Color = ESP_SETTINGS.NameColor,
+                Outline = true,
+                Center = true,
+                Size = 13
+            })
+        end
+        return esp.name
+    end
+
+    local function ensureBoxDrawings(esp)
+        if not esp.boxOutline then
+            esp.boxOutline = createLazy("Square", {
+                Color = ESP_SETTINGS.BoxOutlineColor,
+                Thickness = 3,
+                Filled = false
+            })
+        end
+        if not esp.box then
+            esp.box = createLazy("Square", {
+                Color = ESP_SETTINGS.BoxColor,
+                Thickness = 1,
+                Filled = false
+            })
+        end
+        return esp.box, esp.boxOutline
+    end
+
+    local function ensureHealthDrawings(esp)
+        if not esp.healthOutline then
+            esp.healthOutline = createLazy("Line", {
+                Thickness = 3,
+                Color = ESP_SETTINGS.HealthOutlineColor
+            })
+        end
+        if not esp.health then
+            esp.health = createLazy("Line", {
+                Thickness = 1
+            })
+        end
+        return esp.health, esp.healthOutline
+    end
+
+    local function ensureDistanceDrawing(esp)
+        if not esp.distance then
+            esp.distance = createLazy("Text", {
+                Color = Color3.new(1, 1, 1),
+                Size = 12,
+                Outline = true,
+                Center = true
+            })
+        end
+        return esp.distance
+    end
+
+    local function ensureTracerDrawing(esp)
+        if not esp.tracer then
+            esp.tracer = createLazy("Line", {
+                Thickness = ESP_SETTINGS.TracerThickness,
+                Color = ESP_SETTINGS.TracerColor,
+                Transparency = 1
+            })
+        end
+        return esp.tracer
+    end
+
     local function createEsp(target)
         local esp = {
             target = target,
@@ -1763,42 +1840,8 @@ local function createESPManager()
             rootPart = nil,
             head = nil,
             humanoid = nil,
+            partsRetryAt = 0,
         }
-
-        esp.name = create("Text", {
-            Color = ESP_SETTINGS.NameColor,
-            Outline = true,
-            Center = true,
-            Size = 13
-        })
-        esp.boxOutline = create("Square", {
-            Color = ESP_SETTINGS.BoxOutlineColor,
-            Thickness = 3,
-            Filled = false
-        })
-        esp.box = create("Square", {
-            Color = ESP_SETTINGS.BoxColor,
-            Thickness = 1,
-            Filled = false
-        })
-        esp.healthOutline = create("Line", {
-            Thickness = 3,
-            Color = ESP_SETTINGS.HealthOutlineColor
-        })
-        esp.health = create("Line", {
-            Thickness = 1
-        })
-        esp.distance = create("Text", {
-            Color = Color3.new(1, 1, 1),
-            Size = 12,
-            Outline = true,
-            Center = true
-        })
-        esp.tracer = create("Line", {
-            Thickness = ESP_SETTINGS.TracerThickness,
-            Color = ESP_SETTINGS.TracerColor,
-            Transparency = 1
-        })
 
         cache[target] = esp
     end
@@ -2143,12 +2186,12 @@ local function createESPManager()
         end
 
         if esp.nameOn then
-            esp.name.Visible = false
+            if esp.name then esp.name.Visible = false end
             esp.nameOn = false
         end
         if esp.boxOn then
-            esp.box.Visible = false
-            esp.boxOutline.Visible = false
+            if esp.box then esp.box.Visible = false end
+            if esp.boxOutline then esp.boxOutline.Visible = false end
             esp.boxOn = false
         end
         if esp.cornerOn then
@@ -2158,16 +2201,16 @@ local function createESPManager()
             esp.cornerOn = false
         end
         if esp.healthOn then
-            esp.healthOutline.Visible = false
-            esp.health.Visible = false
+            if esp.healthOutline then esp.healthOutline.Visible = false end
+            if esp.health then esp.health.Visible = false end
             esp.healthOn = false
         end
         if esp.distanceOn then
-            esp.distance.Visible = false
+            if esp.distance then esp.distance.Visible = false end
             esp.distanceOn = false
         end
         if esp.tracerOn then
-            esp.tracer.Visible = false
+            if esp.tracer then esp.tracer.Visible = false end
             esp.tracerOn = false
         end
         if esp.skeletonOn then
@@ -2191,18 +2234,26 @@ local function createESPManager()
         if not esp then return end
 
         local function safeRemove(drawing)
+            if not drawing then return end
             pcall(function()
                 drawing:Remove()
             end)
         end
 
         safeRemove(esp.name)
+        esp.name = nil
         safeRemove(esp.box)
+        esp.box = nil
         safeRemove(esp.boxOutline)
+        esp.boxOutline = nil
         safeRemove(esp.healthOutline)
+        esp.healthOutline = nil
         safeRemove(esp.health)
+        esp.health = nil
         safeRemove(esp.distance)
+        esp.distance = nil
         safeRemove(esp.tracer)
+        esp.tracer = nil
 
         for i = 1, #esp.boxLines do
             safeRemove(esp.boxLines[i])
@@ -2229,13 +2280,24 @@ local function createESPManager()
 
     -- Кэшируем ссылки на части персонажа, чтобы не искать их каждый кадр.
     local function getCharacterParts(esp, character)
-        if esp.cachedCharacter ~= character
-            or not esp.rootPart or not esp.rootPart.Parent
-            or not esp.head or not esp.head.Parent then
-            esp.cachedCharacter = character
-            esp.rootPart = getCharacterRoot(character)
-            esp.head = getCharacterHead(character)
-            esp.humanoid = getCharacterHumanoid(character)
+        local now = os.clock()
+        if esp.cachedCharacter == character then
+            if esp.rootPart and esp.rootPart.Parent and esp.head and esp.head.Parent then
+                return esp.rootPart, esp.head, esp.humanoid
+            end
+            -- Не пересканируем потомков модели каждый кадр, если корень/голова
+            -- не найдены: пробуем снова не чаще раза в секунду.
+            if now < (esp.partsRetryAt or 0) then
+                return nil, nil, nil
+            end
+        end
+        esp.cachedCharacter = character
+        esp.partsRetryAt = now + 1
+        esp.rootPart = getCharacterRoot(character)
+        esp.head = getCharacterHead(character)
+        esp.humanoid = getCharacterHumanoid(character)
+        if esp.rootPart and esp.head then
+            esp.partsRetryAt = 0
         end
         return esp.rootPart, esp.head, esp.humanoid
     end
@@ -2546,11 +2608,11 @@ local function createESPManager()
             local wallBlocked = false
             local fullyHidden = false
             if checkVisibility then
-                -- Видимость меняется не каждый кадр: кэшируем на ~0.08 с, чтобы
+                -- Видимость меняется не каждый кадр: кэшируем на ~0.12 с, чтобы
                 -- не делать по 10-12 рейкастов на каждую цель каждый кадр.
                 local now = os.clock()
                 local cached = esp.visCheckedAt
-                    and now - esp.visCheckedAt < 0.08
+                    and now - esp.visCheckedAt < 0.12
                     and esp.visCharacter == character
                     and esp.visRoot == rootPart
                     and esp.visHead == head
@@ -2626,36 +2688,39 @@ local function createESPManager()
             local boxY = math.floor(screenPoint.Y - charSize * 0.8)
 
             if showName then
-                local displayName = target.Name
-                if not isPlayer and humanoid then
-                    local humanoidName = humanoid.DisplayName
-                    if humanoidName and humanoidName ~= "" and humanoidName ~= "Humanoid" then
-                        displayName = humanoidName
+                local nameDrawing = ensureNameDrawing(esp)
+                if nameDrawing then
+                    local displayName = target.Name
+                    if not isPlayer and humanoid then
+                        local humanoidName = humanoid.DisplayName
+                        if humanoidName and humanoidName ~= "" and humanoidName ~= "Humanoid" then
+                            displayName = humanoidName
+                        end
                     end
-                end
-                displayName = string.lower(displayName)
-                local nameX = boxX + boxWidth / 2
-                local nameY = boxY - 16
-                if not esp.nameOn then
-                    esp.name.Text = displayName
-                    esp.lastNameText = displayName
-                    esp.name.Position = Vector2.new(nameX, nameY)
-                    esp.namePosX, esp.namePosY = nameX, nameY
-                    esp.name.Color = ESP_SETTINGS.NameColor
-                    esp.name.Visible = true
-                    esp.nameOn = true
-                else
-                    if esp.lastNameText ~= displayName then
+                    displayName = string.lower(displayName)
+                    local nameX = boxX + boxWidth / 2
+                    local nameY = boxY - 16
+                    if not esp.nameOn then
+                        nameDrawing.Text = displayName
                         esp.lastNameText = displayName
-                        esp.name.Text = displayName
-                    end
-                    if esp.namePosX ~= nameX or esp.namePosY ~= nameY then
+                        nameDrawing.Position = Vector2.new(nameX, nameY)
                         esp.namePosX, esp.namePosY = nameX, nameY
-                        esp.name.Position = Vector2.new(nameX, nameY)
+                        nameDrawing.Color = ESP_SETTINGS.NameColor
+                        nameDrawing.Visible = true
+                        esp.nameOn = true
+                    else
+                        if esp.lastNameText ~= displayName then
+                            esp.lastNameText = displayName
+                            nameDrawing.Text = displayName
+                        end
+                        if esp.namePosX ~= nameX or esp.namePosY ~= nameY then
+                            esp.namePosX, esp.namePosY = nameX, nameY
+                            nameDrawing.Position = Vector2.new(nameX, nameY)
+                        end
                     end
                 end
             elseif esp.nameOn then
-                esp.name.Visible = false
+                if esp.name then esp.name.Visible = false end
                 esp.nameOn = false
             end
 
@@ -2667,29 +2732,32 @@ local function createESPManager()
                         end
                         esp.cornerOn = false
                     end
-                    -- Белый бокс чуть внутри чёрной обводки: при одинаковом размере
-                    -- обводка толщиной 3 полностью перекрывала белый бокс (чёрные боксы).
-                    local boxInset = 2
-                    if esp.lastBoxX ~= boxX or esp.lastBoxY ~= boxY
-                        or esp.lastBoxW ~= boxWidth or esp.lastBoxH ~= boxHeight then
-                        esp.lastBoxX, esp.lastBoxY = boxX, boxY
-                        esp.lastBoxW, esp.lastBoxH = boxWidth, boxHeight
-                        esp.boxOutline.Size = Vector2.new(boxWidth, boxHeight)
-                        esp.boxOutline.Position = Vector2.new(boxX, boxY)
-                        esp.box.Size = Vector2.new(math.max(2, boxWidth - boxInset * 2), math.max(2, boxHeight - boxInset * 2))
-                        esp.box.Position = Vector2.new(boxX + boxInset, boxY + boxInset)
-                    end
-                    if not esp.boxOn then
-                        esp.box.Color = ESP_SETTINGS.BoxColor
-                        esp.boxOutline.Color = ESP_SETTINGS.BoxOutlineColor
-                        esp.box.Visible = true
-                        esp.boxOutline.Visible = true
-                        esp.boxOn = true
+                    local boxDrawing, boxOutlineDrawing = ensureBoxDrawings(esp)
+                    if boxDrawing and boxOutlineDrawing then
+                        -- Белый бокс чуть внутри чёрной обводки: при одинаковом размере
+                        -- обводка толщиной 3 полностью перекрывала белый бокс (чёрные боксы).
+                        local boxInset = 2
+                        if esp.lastBoxX ~= boxX or esp.lastBoxY ~= boxY
+                            or esp.lastBoxW ~= boxWidth or esp.lastBoxH ~= boxHeight then
+                            esp.lastBoxX, esp.lastBoxY = boxX, boxY
+                            esp.lastBoxW, esp.lastBoxH = boxWidth, boxHeight
+                            boxOutlineDrawing.Size = Vector2.new(boxWidth, boxHeight)
+                            boxOutlineDrawing.Position = Vector2.new(boxX, boxY)
+                            boxDrawing.Size = Vector2.new(math.max(2, boxWidth - boxInset * 2), math.max(2, boxHeight - boxInset * 2))
+                            boxDrawing.Position = Vector2.new(boxX + boxInset, boxY + boxInset)
+                        end
+                        if not esp.boxOn then
+                            boxDrawing.Color = ESP_SETTINGS.BoxColor
+                            boxOutlineDrawing.Color = ESP_SETTINGS.BoxOutlineColor
+                            boxDrawing.Visible = true
+                            boxOutlineDrawing.Visible = true
+                            esp.boxOn = true
+                        end
                     end
                 else
                     if esp.boxOn then
-                        esp.box.Visible = false
-                        esp.boxOutline.Visible = false
+                        if esp.box then esp.box.Visible = false end
+                        if esp.boxOutline then esp.boxOutline.Visible = false end
                         esp.boxOn = false
                     end
                     ensureCornerLines(esp)
@@ -2748,8 +2816,8 @@ local function createESPManager()
                 end
             else
                 if esp.boxOn then
-                    esp.box.Visible = false
-                    esp.boxOutline.Visible = false
+                    if esp.box then esp.box.Visible = false end
+                    if esp.boxOutline then esp.boxOutline.Visible = false end
                     esp.boxOn = false
                 end
                 if esp.cornerOn then
@@ -2761,57 +2829,63 @@ local function createESPManager()
             end
 
             if showHealth and humanoid then
-                local maxHealth = humanoid.MaxHealth
-                local healthPercentage = maxHealth > 0 and math.clamp(humanoid.Health / maxHealth, 0, 1) or 0
-                local healthPctInt = math.floor(healthPercentage * 100 + 0.5)
-                if not esp.healthOn or esp.healthPctInt ~= healthPctInt
-                    or esp.healthBoxX ~= boxX or esp.healthBoxY ~= boxY or esp.healthBoxH ~= boxHeight then
-                    esp.healthBoxX, esp.healthBoxY, esp.healthBoxH = boxX, boxY, boxHeight
-                    esp.healthPctInt = healthPctInt
-                    esp.healthOutline.From = Vector2.new(boxX - 6, boxY + boxHeight)
-                    esp.healthOutline.To = Vector2.new(boxX - 6, boxY)
-                    esp.health.From = Vector2.new(boxX - 5, boxY + boxHeight)
-                    esp.health.To = Vector2.new(boxX - 5, boxY + boxHeight - healthPercentage * boxHeight)
-                    esp.health.Color = ESP_SETTINGS.HealthLowColor:Lerp(ESP_SETTINGS.HealthHighColor, healthPercentage)
-                    if not esp.healthOn then
-                        esp.healthOutline.Visible = true
-                        esp.health.Visible = true
-                        esp.healthOn = true
+                local healthDrawing, healthOutlineDrawing = ensureHealthDrawings(esp)
+                if healthDrawing and healthOutlineDrawing then
+                    local maxHealth = humanoid.MaxHealth
+                    local healthPercentage = maxHealth > 0 and math.clamp(humanoid.Health / maxHealth, 0, 1) or 0
+                    local healthPctInt = math.floor(healthPercentage * 100 + 0.5)
+                    if not esp.healthOn or esp.healthPctInt ~= healthPctInt
+                        or esp.healthBoxX ~= boxX or esp.healthBoxY ~= boxY or esp.healthBoxH ~= boxHeight then
+                        esp.healthBoxX, esp.healthBoxY, esp.healthBoxH = boxX, boxY, boxHeight
+                        esp.healthPctInt = healthPctInt
+                        healthOutlineDrawing.From = Vector2.new(boxX - 6, boxY + boxHeight)
+                        healthOutlineDrawing.To = Vector2.new(boxX - 6, boxY)
+                        healthDrawing.From = Vector2.new(boxX - 5, boxY + boxHeight)
+                        healthDrawing.To = Vector2.new(boxX - 5, boxY + boxHeight - healthPercentage * boxHeight)
+                        healthDrawing.Color = ESP_SETTINGS.HealthLowColor:Lerp(ESP_SETTINGS.HealthHighColor, healthPercentage)
+                        if not esp.healthOn then
+                            healthOutlineDrawing.Visible = true
+                            healthDrawing.Visible = true
+                            esp.healthOn = true
+                        end
                     end
                 end
             elseif esp.healthOn then
-                esp.healthOutline.Visible = false
-                esp.health.Visible = false
+                if esp.healthOutline then esp.healthOutline.Visible = false end
+                if esp.health then esp.health.Visible = false end
                 esp.healthOn = false
             end
 
             if showDistance then
-                local dx = cameraPosition.X - rootPos.X
-                local dy = cameraPosition.Y - rootPos.Y
-                local dz = cameraPosition.Z - rootPos.Z
-                local distance = math.sqrt(dx * dx + dy * dy + dz * dz)
-                local distanceTenth = math.floor(distance * 10 + 0.5)
-                local distanceX = boxX + boxWidth / 2
-                local distanceY = boxY + boxHeight + 5
-                if not esp.distanceOn then
-                    esp.distance.Text = string.format("%.1f studs", distanceTenth / 10)
-                    esp.distance.Position = Vector2.new(distanceX, distanceY)
-                    esp.distance.Visible = true
-                    esp.distanceOn = true
-                    esp.distanceTenth = distanceTenth
-                    esp.distancePosX, esp.distancePosY = distanceX, distanceY
-                else
-                    if esp.distanceTenth ~= distanceTenth then
+                local distanceDrawing = ensureDistanceDrawing(esp)
+                if distanceDrawing then
+                    local dx = cameraPosition.X - rootPos.X
+                    local dy = cameraPosition.Y - rootPos.Y
+                    local dz = cameraPosition.Z - rootPos.Z
+                    local distance = math.sqrt(dx * dx + dy * dy + dz * dz)
+                    local distanceTenth = math.floor(distance * 10 + 0.5)
+                    local distanceX = boxX + boxWidth / 2
+                    local distanceY = boxY + boxHeight + 5
+                    if not esp.distanceOn then
+                        distanceDrawing.Text = string.format("%.1f studs", distanceTenth / 10)
+                        distanceDrawing.Position = Vector2.new(distanceX, distanceY)
+                        distanceDrawing.Visible = true
+                        esp.distanceOn = true
                         esp.distanceTenth = distanceTenth
-                        esp.distance.Text = string.format("%.1f studs", distanceTenth / 10)
-                    end
-                    if esp.distancePosX ~= distanceX or esp.distancePosY ~= distanceY then
                         esp.distancePosX, esp.distancePosY = distanceX, distanceY
-                        esp.distance.Position = Vector2.new(distanceX, distanceY)
+                    else
+                        if esp.distanceTenth ~= distanceTenth then
+                            esp.distanceTenth = distanceTenth
+                            distanceDrawing.Text = string.format("%.1f studs", distanceTenth / 10)
+                        end
+                        if esp.distancePosX ~= distanceX or esp.distancePosY ~= distanceY then
+                            esp.distancePosX, esp.distancePosY = distanceX, distanceY
+                            distanceDrawing.Position = Vector2.new(distanceX, distanceY)
+                        end
                     end
                 end
             elseif esp.distanceOn then
-                esp.distance.Visible = false
+                if esp.distance then esp.distance.Visible = false end
                 esp.distanceOn = false
             end
 
@@ -2847,40 +2921,43 @@ local function createESPManager()
                     and teamFilter.isPlayerIgnored(target, teamCheckMode, ignoredTeams, localPlayer)
                 if hideTracer then
                     if esp.tracerOn then
-                        esp.tracer.Visible = false
+                        if esp.tracer then esp.tracer.Visible = false end
                         esp.tracerOn = false
                     end
                 else
-                    local tracerY
-                    local tracerPosition = ESP_SETTINGS.TracerPosition
-                    if tracerPosition == "Top" then
-                        tracerY = 0
-                    elseif tracerPosition == "Middle" then
-                        tracerY = viewportSize.Y / 2
-                    else
-                        tracerY = viewportSize.Y
-                    end
-                    local fromX, fromY = viewportSize.X / 2, tracerY
-                    local toX, toY = screenPoint.X, screenPoint.Y
-                    if not esp.tracerOn then
-                        esp.tracer.Color = ESP_SETTINGS.TracerColor
-                        esp.tracer.Thickness = ESP_SETTINGS.TracerThickness
-                        esp.tracer.From = Vector2.new(fromX, fromY)
-                        esp.tracer.To = Vector2.new(toX, toY)
-                        esp.tracerFX, esp.tracerFY = fromX, fromY
-                        esp.tracerTX, esp.tracerTY = toX, toY
-                        esp.tracer.Visible = true
-                        esp.tracerOn = true
-                    elseif esp.tracerFX ~= fromX or esp.tracerFY ~= fromY
-                        or esp.tracerTX ~= toX or esp.tracerTY ~= toY then
-                        esp.tracer.From = Vector2.new(fromX, fromY)
-                        esp.tracer.To = Vector2.new(toX, toY)
-                        esp.tracerFX, esp.tracerFY = fromX, fromY
-                        esp.tracerTX, esp.tracerTY = toX, toY
+                    local tracerDrawing = ensureTracerDrawing(esp)
+                    if tracerDrawing then
+                        local tracerY
+                        local tracerPosition = ESP_SETTINGS.TracerPosition
+                        if tracerPosition == "Top" then
+                            tracerY = 0
+                        elseif tracerPosition == "Middle" then
+                            tracerY = viewportSize.Y / 2
+                        else
+                            tracerY = viewportSize.Y
+                        end
+                        local fromX, fromY = viewportSize.X / 2, tracerY
+                        local toX, toY = screenPoint.X, screenPoint.Y
+                        if not esp.tracerOn then
+                            tracerDrawing.Color = ESP_SETTINGS.TracerColor
+                            tracerDrawing.Thickness = ESP_SETTINGS.TracerThickness
+                            tracerDrawing.From = Vector2.new(fromX, fromY)
+                            tracerDrawing.To = Vector2.new(toX, toY)
+                            esp.tracerFX, esp.tracerFY = fromX, fromY
+                            esp.tracerTX, esp.tracerTY = toX, toY
+                            tracerDrawing.Visible = true
+                            esp.tracerOn = true
+                        elseif esp.tracerFX ~= fromX or esp.tracerFY ~= fromY
+                            or esp.tracerTX ~= toX or esp.tracerTY ~= toY then
+                            tracerDrawing.From = Vector2.new(fromX, fromY)
+                            tracerDrawing.To = Vector2.new(toX, toY)
+                            esp.tracerFX, esp.tracerFY = fromX, fromY
+                            esp.tracerTX, esp.tracerTY = toX, toY
+                        end
                     end
                 end
             elseif esp.tracerOn then
-                esp.tracer.Visible = false
+                if esp.tracer then esp.tracer.Visible = false end
                 esp.tracerOn = false
             end
             end
@@ -2998,7 +3075,18 @@ local function createESPManager()
     end
 
     ESP_SETTINGS.RefreshTargets = refreshTargets
-    RunService.RenderStepped:Connect(updateEsp)
+    -- ESP не нужно пересчитывать чаще 30 раз в секунду: это вдвое снижает
+    -- нагрузку от Drawing/проекций/рейкастов, не делая картинку заметно рваной.
+    local ESP_UPDATE_INTERVAL = 1 / 30
+    local lastEspUpdateAt = 0
+    RunService.RenderStepped:Connect(function()
+        local now = os.clock()
+        if now - lastEspUpdateAt < ESP_UPDATE_INTERVAL then
+            return
+        end
+        lastEspUpdateAt = now
+        updateEsp()
+    end)
     return ESP_SETTINGS
 end
 
