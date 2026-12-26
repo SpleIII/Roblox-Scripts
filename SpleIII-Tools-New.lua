@@ -3299,6 +3299,7 @@ local aimbotCursorMissFrames = 0
 local aimbotLastAppliedCameraCFrame = nil
 local aimbotLastTargetScan = 0
 local silentAimLastScan = 0
+local silentAimLastValidate = 0
 local ensureWeaponAimHooks
 local weaponAimRuntime = {
     ready = false,
@@ -3401,8 +3402,13 @@ end
 
 local function isBotCharacterModel(model)
     if not model or not model:IsA("Model") then return false end
+    -- Быстрый отсев: у бота Humanoid должен быть прямым потомком модели.
+    -- Без этой проверки на каждый новый Model в workspace считались бы
+    -- GetChildren/GetExtentsSize и прочие тяжёлые проверки.
+    if not model:FindFirstChildOfClass("Humanoid") then return false end
+    -- isLikelyCharacterModel уже отсекает оружейные модели (isWeaponLikeModel).
     if not bodyUtil.isLikelyCharacterModel(model) then return false end
-    if isWeaponLikeModel(model) or isHeldByPlayerCharacter(model) then return false end
+    if isHeldByPlayerCharacter(model) then return false end
     local localPlayer = aimbotPlayers.LocalPlayer
     if model == localPlayer.Character or model == resolvePlayerCharacter(localPlayer) then return false end
     if aimbotPlayers:GetPlayerFromCharacter(model) then return false end
@@ -3618,9 +3624,10 @@ local function getClosest(cframe)
     local bestRayDistance = math.huge
     local fovReference = getAimFovReference(camera)
 
-    local function consider(target, character, cachedHead, cachedHumanoid, cachedRoot)
+    local scanNow = os.clock()
+    local function consider(target, character, cachedHead, cachedHumanoid, cachedRoot, skipWeaponCheck)
         if not character then return end
-        if isWeaponLikeModel(character) then return end
+        if not skipWeaponCheck and isWeaponLikeModel(character) then return end
         local head = cachedHead or getCharacterHead(character)
         local humanoid = cachedHumanoid or getCharacterHumanoid(character)
         local root = cachedRoot or getCharacterRoot(character)
@@ -3673,14 +3680,29 @@ local function getClosest(cframe)
                     info = {}
                     aimbotBotInfo[model] = info
                 end
-                if not (info.head and info.head.Parent
+                local validParts = info.head and info.head.Parent
                     and info.humanoid and info.humanoid.Parent
-                    and info.root and info.root.Parent) then
-                    info.head = getCharacterHead(model)
-                    info.humanoid = getCharacterHumanoid(model)
-                    info.root = getCharacterRoot(model)
+                    and info.root and info.root.Parent
+                if not validParts then
+                    -- Не перепроверяем «пустых» ботов 20 раз в секунду:
+                    -- повторная попытка не чаще раза в секунду.
+                    if not info.retryAt or scanNow >= info.retryAt then
+                        info.retryAt = scanNow + 1
+                        info.head = getCharacterHead(model)
+                        info.humanoid = getCharacterHumanoid(model)
+                        info.root = getCharacterRoot(model)
+                        validParts = info.head and info.head.Parent
+                            and info.humanoid and info.humanoid.Parent
+                            and info.root and info.root.Parent
+                        if validParts then
+                            info.retryAt = nil
+                        end
+                    end
                 end
-                consider(model, model, info.head, info.humanoid, info.root)
+                if validParts then
+                    -- Боты уже прошли isWeaponLikeModel при регистрации в кэше.
+                    consider(model, model, info.head, info.humanoid, info.root, true)
+                end
             end
         end
     end
@@ -3837,11 +3859,16 @@ local function getSilentAimTarget()
     if not silentAimEnabled then return nil end
     local camera = workspace.CurrentCamera
     if not camera then return nil end
-    if silentAimTarget and (not isValidTarget(silentAimTarget) or not isTargetInFov(silentAimTarget, camera)) then
-        silentAimTarget = nil
-    end
     local now = os.clock()
-    if not silentAimTarget or now - silentAimLastScan >= 0.05 then
+    -- Валидируем цель не чаще 50 раз в секунду: игрушка может читать
+    -- Mouse.Hit/Target много раз за кадр.
+    if silentAimTarget and now - silentAimLastValidate >= 0.02 then
+        silentAimLastValidate = now
+        if not isValidTarget(silentAimTarget) or not isTargetInFov(silentAimTarget, camera) then
+            silentAimTarget = nil
+        end
+    end
+    if now - silentAimLastScan >= 0.08 then
         silentAimLastScan = now
         local bestTarget, bestScore = getClosest(camera.CFrame)
         if not silentAimTarget then
@@ -3863,20 +3890,30 @@ local function getSilentAimHead()
     return getCharacterHead(character), character
 end
 
+local silentAimRemoteCache = setmetatable({}, { __mode = "k" })
+
 local function isSilentAimRemote(instance)
-    if not instance or not instance.Name then return false end
-    if not (instance:IsA("RemoteEvent")
-        or instance:IsA("RemoteFunction")
-        or instance:IsA("BindableEvent")
-        or instance:IsA("UnreliableRemoteEvent")) then
-        return false
+    if not instance then return false end
+    local cached = silentAimRemoteCache[instance]
+    if cached ~= nil then return cached end
+    local result = false
+    if instance.Name then
+        if instance:IsA("RemoteEvent")
+            or instance:IsA("RemoteFunction")
+            or instance:IsA("BindableEvent")
+            or instance:IsA("UnreliableRemoteEvent") then
+            local name = string.lower(instance.Name)
+            local patterns = {"aim", "shoot", "shot", "fire", "attack", "bullet", "projectile", "weapon", "gun", "hit", "damage", "combat", "mouse", "ray"}
+            for _, pattern in ipairs(patterns) do
+                if name:find(pattern, 1, true) then
+                    result = true
+                    break
+                end
+            end
+        end
     end
-    local name = string.lower(instance.Name)
-    local patterns = {"aim", "shoot", "shot", "fire", "attack", "bullet", "projectile", "weapon", "gun", "hit", "damage", "combat", "mouse", "ray"}
-    for _, pattern in ipairs(patterns) do
-        if name:find(pattern, 1, true) then return true end
-    end
-    return false
+    silentAimRemoteCache[instance] = result
+    return result
 end
 
 local function rewriteSilentAimArg(arg, targetHead)
@@ -3956,29 +3993,33 @@ local function installSilentAimHooks()
         oldNamecall = hookmetamethod(game, "__namecall", function(self, ...)
             if silentAimEnabled then
                 local method = getnamecallmethod()
-                local camera = workspace.CurrentCamera
-                if camera and self == camera
-                    and (method == "ScreenPointToRay" or method == "ViewportPointToRay") then
-                    local ray = silentAimRay()
-                    if ray then return ray end
-                end
-                if (method == "FireServer" or method == "InvokeServer" or method == "Fire" or method == "Invoke")
-                    and isSilentAimRemote(self) then
-                    local targetHead = getSilentAimHead()
-                    if targetHead then
-                        -- table.pack сохраняет nil-аргументы и их количество.
-                        local args = table.pack and table.pack(...) or {n = select("#", ...), ...}
-                        local changed = false
-                        for i = 1, args.n do
-                            local replacement = rewriteSilentAimArg(args[i], targetHead)
-                            if replacement ~= nil then
-                                args[i] = replacement
-                                changed = true
+                -- Сначала отсекаем по имени метода: не читаем workspace.CurrentCamera
+                -- и не проверяем ремоуты для каждого вызова в игре.
+                if method == "FireServer" or method == "InvokeServer"
+                    or method == "Fire" or method == "Invoke" then
+                    if isSilentAimRemote(self) then
+                        local targetHead = getSilentAimHead()
+                        if targetHead then
+                            -- table.pack сохраняет nil-аргументы и их количество.
+                            local args = table.pack and table.pack(...) or {n = select("#", ...), ...}
+                            local changed = false
+                            for i = 1, args.n do
+                                local replacement = rewriteSilentAimArg(args[i], targetHead)
+                                if replacement ~= nil then
+                                    args[i] = replacement
+                                    changed = true
+                                end
+                            end
+                            if changed then
+                                return oldNamecall(self, unpackArgs(args, 1, args.n))
                             end
                         end
-                        if changed then
-                            return oldNamecall(self, unpackArgs(args, 1, args.n))
-                        end
+                    end
+                elseif method == "ScreenPointToRay" or method == "ViewportPointToRay" then
+                    local camera = workspace.CurrentCamera
+                    if camera and self == camera then
+                        local ray = silentAimRay()
+                        if ray then return ray end
                     end
                 end
             end
@@ -3994,22 +4035,38 @@ end
 local function removeHighlight()
     if currentHighlight then
         pcall(function()
+            currentHighlight.Adornee = nil
+        end)
+    end
+end
+
+local function destroyHighlight()
+    if currentHighlight then
+        pcall(function()
             currentHighlight:Destroy()
         end)
         currentHighlight = nil
     end
 end
 
+-- Переиспользуем один Highlight вместо Destroy/Instance.new при каждой смене
+-- цели: частая пересоздание Highlight вызывало микрофризы.
 local function highlightTarget(target)
-    removeHighlight()
     local character = getTargetCharacter(target)
-    if character then
-        local highlight = Instance.new("Highlight")
-        highlight.Adornee = character
+    if not character then
+        removeHighlight()
+        return
+    end
+    local highlight = currentHighlight
+    if not highlight or not highlight.Parent then
+        highlight = Instance.new("Highlight")
         highlight.FillColor = Color3.fromRGB(255, 128, 128)
         highlight.OutlineColor = Color3.fromRGB(255, 0, 0)
-        highlight.Parent = character
+        highlight.Parent = workspace
         currentHighlight = highlight
+    end
+    if highlight.Adornee ~= character then
+        highlight.Adornee = character
     end
 end
 
@@ -4343,8 +4400,12 @@ local function startAimbot()
             -- когда в FOV их много. С «Сохранять цель» не меняем цель, пока аимбот
             -- активен; при выключении/паузе stopAimbot сбрасывает её сам.
             local now = os.clock()
-            local shouldScan = not currentTarget
-                or (not aimbotKeepTarget and now - aimbotLastTargetScan >= 0.05)
+            -- Когда цели нет, скан идёт не чаще 20 раз в секунду (раньше из-за
+            -- условия `not currentTarget` он выполнялся каждый кадр и ронял FPS).
+            -- Когда цель уже есть — не чаще 10 раз в секунду.
+            local scanInterval = currentTarget and 0.1 or 0.05
+            local shouldScan = not (aimbotKeepTarget and currentTarget)
+                and now - aimbotLastTargetScan >= scanInterval
             if shouldScan then
                 aimbotLastTargetScan = now
                 local bestTarget, bestScore = getClosest(camera.CFrame)
@@ -4458,6 +4519,7 @@ local function stopAimbot()
         aimbotLoop = nil
     end
     clearTarget()
+    destroyHighlight()
     unlockCharacter()
     restoreCamera()
     resetAimTracking()
