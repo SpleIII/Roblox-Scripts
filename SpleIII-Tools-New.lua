@@ -3198,6 +3198,7 @@ end
 
 local aimbotMouseMode = aimbotMouseMove ~= nil
 local aimbotMouseGain = 0.3 -- пикселей движения мыши на пиксель экрана, калибруется на лету
+local AIMBOT_MAX_MOUSE_GAIN = 10
 local aimbotMouseCalibrated = false
 local aimbotAimMode = "camera" -- "camera" (центр экрана), "cursor" (свободный курсор), "direct" (камера напрямую), "weapon" (хук оружия/bodycam)
 local aimbotForcedMode = "auto" -- "auto", "camera", "cursor", "direct", "weapon"
@@ -4123,14 +4124,14 @@ local function updateMouseAim(camera, targetPosition)
                 if response > 0.02 and response < 50 then
                     local wantedGain = 1 / response
                     if not aimbotMouseCalibrated then
-                        aimbotMouseGain = math.clamp(wantedGain, 0.05, 2)
+                        aimbotMouseGain = math.clamp(wantedGain, 0.05, AIMBOT_MAX_MOUSE_GAIN)
                         aimbotMouseCalibrated = true
                     else
-                        aimbotMouseGain = math.clamp(aimbotMouseGain + (wantedGain - aimbotMouseGain) * 0.12, 0.05, 2)
+                        aimbotMouseGain = math.clamp(aimbotMouseGain + (wantedGain - aimbotMouseGain) * 0.12, 0.05, AIMBOT_MAX_MOUSE_GAIN)
                     end
                 elseif response < -0.02 then
                     -- Перелёт: режем чувствительность, чтобы мышь не кидало.
-                    aimbotMouseGain = math.clamp(aimbotMouseGain * 0.6, 0.05, 2)
+                    aimbotMouseGain = math.clamp(aimbotMouseGain * 0.6, 0.05, AIMBOT_MAX_MOUSE_GAIN)
                 end
             end
         end
@@ -4141,9 +4142,18 @@ local function updateMouseAim(camera, targetPosition)
     end
 
     -- Плавное доведение: за кадр проходим только часть ошибки (зависит от сглаживания)
-    -- и ограничиваем шаг, чтобы мышь не кидало.
-    local fraction = math.clamp(aimbotMouseGain * aimbotSmoothing, 0.01, 0.45)
-    local maxStep = math.max(viewport.X, viewport.Y) * 0.02
+    -- и ограничиваем шаг, чтобы мышь не кидало. При сглаживании 0 (smoothing = 1)
+    -- наводим резко: проходим всю ошибку за один кадр без ограничения шага.
+    local smoothing = math.clamp(aimbotSmoothing, 0.05, 1)
+    local instant = smoothing >= 0.999
+    local fraction = math.clamp(aimbotMouseGain * smoothing, 0.01, instant and AIMBOT_MAX_MOUSE_GAIN or 1)
+    local maxStep
+    if instant then
+        maxStep = math.huge
+    else
+        local smoothCurve = smoothing * smoothing * smoothing * smoothing
+        maxStep = math.max(viewport.X, viewport.Y) * (0.02 + 0.48 * smoothCurve)
+    end
     if not aimbotMouseCalibrated then
         maxStep = math.min(maxStep, 4)
     end
