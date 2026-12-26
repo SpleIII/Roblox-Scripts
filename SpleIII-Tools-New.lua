@@ -1003,6 +1003,74 @@ local function forEachCharacterModel(container, callback, depth)
     end
 end
 
+--// Асинхронный обход workspace небольшими порциями по кадрам: включение
+--// WallHack/аимбота не должно блокировать кадр полным обходом всех моделей.
+local function scanCharacterModelsAsync(callback, isCancelled)
+    local stack = {}
+    local function push(container, depth)
+        if not container or depth > 6 then return end
+        stack[#stack + 1] = {
+            container = container,
+            depth = depth,
+            children = nil,
+            index = 1,
+        }
+    end
+    push(workspace, 1)
+    return task.spawn(function()
+        local budget = 0.002
+        while #stack > 0 do
+            if isCancelled and isCancelled() then return end
+            local frameStart = os.clock()
+            while #stack > 0 do
+                if isCancelled and isCancelled() then return end
+                local entry = stack[#stack]
+                if not entry.container then
+                    stack[#stack] = nil
+                else
+                    if not entry.children then
+                        local ok, children = pcall(function()
+                            return entry.container:GetChildren()
+                        end)
+                        entry.children = (ok and children) or {}
+                        entry.index = 1
+                    end
+                    local children = entry.children
+                    local child = children[entry.index]
+                    entry.index = entry.index + 1
+                    if entry.index > #children then
+                        stack[#stack] = nil
+                    end
+                    if child then
+                        local descend = false
+                        if child:IsA("Model") and not child:IsA("Player") and not isWeaponLikeModel(child) then
+                            if child:FindFirstChildOfClass("Humanoid") ~= nil then
+                                local okCallback, callbackErr = pcall(callback, child)
+                                if not okCallback then
+                                    warn("[SpleIII] Character scan error: " .. tostring(callbackErr))
+                                end
+                            else
+                                descend = true
+                            end
+                        elseif child:IsA("Folder") or child:IsA("Configuration") or child:IsA("Actor") then
+                            descend = true
+                        end
+                        if descend and entry.depth < 6 then
+                            push(child, entry.depth + 1)
+                        end
+                    end
+                end
+                if os.clock() - frameStart >= budget then
+                    break
+                end
+            end
+            if #stack > 0 then
+                task.wait()
+            end
+        end
+    end)
+end
+
 local function clearCustomBodyForPlayer(player)
     local old = customBodyCache[player]
     if old and customBodyOwners[old] == player then
@@ -2311,6 +2379,7 @@ local function createESPManager()
     end
 
     local espWasEnabled = false
+    local espScanGeneration = 0
 
     local function isPointInsideViewport(viewportSize, point)
         return point.Z > 0.15
@@ -2861,8 +2930,14 @@ local function createESPManager()
         end
     end
 
-    forEachCharacterModel(workspace, function(model)
-        addNpcFromInstance(model)
+    espScanGeneration = espScanGeneration + 1
+    local initialScanGeneration = espScanGeneration
+    scanCharacterModelsAsync(function(model)
+        if initialScanGeneration == espScanGeneration then
+            addNpcFromInstance(model)
+        end
+    end, function()
+        return initialScanGeneration ~= espScanGeneration
     end)
 
     workspace.DescendantAdded:Connect(addNpcFromInstance)
@@ -2911,8 +2986,14 @@ local function createESPManager()
                 end
             end
         end
-        forEachCharacterModel(workspace, function(model)
-            addNpcFromInstance(model)
+        espScanGeneration = espScanGeneration + 1
+        local scanGeneration = espScanGeneration
+        scanCharacterModelsAsync(function(model)
+            if scanGeneration == espScanGeneration then
+                addNpcFromInstance(model)
+            end
+        end, function()
+            return scanGeneration ~= espScanGeneration
         end)
     end
 
@@ -3209,6 +3290,7 @@ local aimbotBotCacheReady = false
 local aimbotBotList = {}
 local aimbotBotListDirty = true
 local aimbotBotInfo = {}
+local botScanGeneration = 0
 
 local function isHeldByPlayerCharacter(model)
     if not model then return false end
@@ -3258,10 +3340,21 @@ local function registerBotFromInstance(instance)
     end
 end
 
+local function scheduleBotRescan()
+    botScanGeneration = botScanGeneration + 1
+    local generation = botScanGeneration
+    scanCharacterModelsAsync(function(model)
+        if generation == botScanGeneration then
+            registerBotFromInstance(model)
+        end
+    end, function()
+        return generation ~= botScanGeneration
+    end)
+end
+
 local function ensureBotCache()
     if aimbotBotCacheReady then return end
     aimbotBotCacheReady = true
-    forEachCharacterModel(workspace, registerBotFromInstance)
     workspace.DescendantAdded:Connect(registerBotFromInstance)
     workspace.DescendantRemoving:Connect(function(instance)
         if instance:IsA("Model") then
@@ -3282,6 +3375,7 @@ local function ensureBotCache()
             end
         end
     end)
+    scheduleBotRescan()
 end
 
 local function getBotCharacters()
@@ -3311,8 +3405,11 @@ bodyUtil.rescanBotCache = function()
     aimbotBotListDirty = true
     aimbotLastTargetScan = 0
     silentAimLastScan = 0
+    local wasReady = aimbotBotCacheReady
     ensureBotCache()
-    forEachCharacterModel(workspace, registerBotFromInstance)
+    if wasReady then
+        scheduleBotRescan()
+    end
 end
 
 local aimbotWallParams = RaycastParams.new()
