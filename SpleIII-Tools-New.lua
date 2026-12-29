@@ -505,11 +505,15 @@ local customBodyLastCleanup = 0
 local customBodyScanQueue = {}
 local customBodyScanHead = 1
 local customBodyScanTail = 0
-local CUSTOM_BODY_PUMP_INTERVAL = 0.05
+local CUSTOM_BODY_PUMP_INTERVAL = 0.1
 local CUSTOM_BODY_CLEANUP_INTERVAL = 2
 
 local CHARACTER_PARTS_CACHE_TTL = 1
 local characterPartsCache = setmetatable({}, { __mode = "k" })
+-- Результат resolvePlayerCharacter кэшируем на короткое время: ESP и аимбот
+-- вызывают его для каждого игрока по несколько раз за кадр.
+local resolvedPlayerCharacterCache = setmetatable({}, { __mode = "k" })
+local RESOLVED_CHARACTER_CACHE_TTL = 0.15
 
 --// Оружие/инструменты в руках тоже являются потомками персонажа (Tool/Model).
 -- Их части нельзя путать с головой/корнем тела (иначе аимбот целится в оружие).
@@ -575,8 +579,10 @@ local function isWeaponOrAccessoryPart(part, character)
     return false
 end
 
-local function isWeaponLikeModel(model)
-    if not model then return false end
+local weaponModelCache = setmetatable({}, { __mode = "k" })
+local WEAPON_MODEL_CACHE_TTL = 1
+
+local function computeWeaponLikeModel(model)
     if isWeaponContainerName(model.Name) then return true end
     if hasWeaponContainerAncestor(model, workspace) then return true end
     if model:FindFirstChildOfClass("Humanoid") then return false end
@@ -593,11 +599,26 @@ local function isWeaponLikeModel(model)
     return scanned > 0 and weaponParts >= 2
 end
 
+local function isWeaponLikeModel(model)
+    if not model then return false end
+    local now = os.clock()
+    local cached = weaponModelCache[model]
+    if cached and now - cached.time < WEAPON_MODEL_CACHE_TTL then
+        return cached.value
+    end
+    local value = computeWeaponLikeModel(model)
+    weaponModelCache[model] = { value = value, time = now }
+    return value
+end
+
 -- Отсекаем постройки/контейнеры с вложенными моделями и огромные модели:
 -- Highlight по такому «персонажу» красит целое строение и сильно лагает.
 local bodyUtil = {}
 
-bodyUtil.isLikelyCharacterModel = function(model)
+local likelyCharacterCache = setmetatable({}, { __mode = "k" })
+local LIKELY_CHARACTER_CACHE_TTL = 1
+
+local function computeLikelyCharacterModel(model)
     if not model or not model:IsA("Model") or model:IsA("Player") then return false end
     if isWeaponLikeModel(model) then return false end
     local ok, children = pcall(function()
@@ -630,6 +651,18 @@ bodyUtil.isLikelyCharacterModel = function(model)
         if maxDim > maxAllowed or maxDim < 1 then return false end
     end
     return true
+end
+
+bodyUtil.isLikelyCharacterModel = function(model)
+    if not model then return false end
+    local now = os.clock()
+    local cached = likelyCharacterCache[model]
+    if cached and now - cached.time < LIKELY_CHARACTER_CACHE_TTL then
+        return cached.value
+    end
+    local value = computeLikelyCharacterModel(model)
+    likelyCharacterCache[model] = { value = value, time = now }
+    return value
 end
 
 local function queryCharacterParts(character)
@@ -1078,6 +1111,7 @@ local function clearCustomBodyForPlayer(player)
     end
     customBodyCache[player] = nil
     customBodyStrong[player] = nil
+    resolvedPlayerCharacterCache[player] = nil
 end
 
 local function setCustomBodyForPlayer(player, model, strong)
@@ -1088,6 +1122,7 @@ local function setCustomBodyForPlayer(player, model, strong)
     customBodyCache[player] = model
     customBodyStrong[player] = strong and true or false
     customBodyOwners[model] = player
+    resolvedPlayerCharacterCache[player] = nil
 end
 
 local function enqueueCustomBodyModel(model)
@@ -1339,6 +1374,9 @@ bodyUtil.forceRefreshCustomBodies = function()
     customBodyScanTail = 0
     customBodyLastCleanup = 0
     customBodyLastPump = 0
+    for player in pairs(resolvedPlayerCharacterCache) do
+        resolvedPlayerCharacterCache[player] = nil
+    end
     pushCustomBodyScan(workspace, 1)
     refreshCustomBodies(true)
 end
@@ -1453,6 +1491,15 @@ bodyUtil.resetCharacterPartCaches = function()
     end
     for model in pairs(characterVisibleCache) do
         characterVisibleCache[model] = nil
+    end
+    for model in pairs(likelyCharacterCache) do
+        likelyCharacterCache[model] = nil
+    end
+    for model in pairs(weaponModelCache) do
+        weaponModelCache[model] = nil
+    end
+    for player in pairs(resolvedPlayerCharacterCache) do
+        resolvedPlayerCharacterCache[player] = nil
     end
 end
 
@@ -1601,8 +1648,7 @@ teamFilter.chamsState = {
     end,
 }
 
-local function resolvePlayerCharacter(player)
-    if not player then return nil end
+local function resolvePlayerCharacterUncached(player)
     refreshCustomBodies(false)
     local customBody = customBodyCache[player]
     if customBody and isWeaponLikeModel(customBody) then
@@ -1658,6 +1704,25 @@ local function resolvePlayerCharacter(player)
     if usableCustom then
         return customBody
     end
+    return character
+end
+
+local function resolvePlayerCharacter(player)
+    if not player then return nil end
+    local now = os.clock()
+    local cached = resolvedPlayerCharacterCache[player]
+    if cached and now - cached.time < RESOLVED_CHARACTER_CACHE_TTL then
+        local cachedCharacter = cached.character
+        if cachedCharacter == false then return nil end
+        if cachedCharacter and cachedCharacter.Parent then
+            return cachedCharacter
+        end
+    end
+    local character = resolvePlayerCharacterUncached(player)
+    resolvedPlayerCharacterCache[player] = {
+        character = character or false,
+        time = now,
+    }
     return character
 end
 
@@ -2096,6 +2161,19 @@ local function createESPManager()
         end
     end
 
+    -- Полностью удаляем Highlight, когда раздел «Чамсы» выключен: держать
+    -- десятки Highlight в workspace даже выключенными незачем.
+    local function destroyChams(esp)
+        hideChams(esp)
+        if esp.chams then
+            local highlight = esp.chams
+            esp.chams = nil
+            pcall(function()
+                highlight:Destroy()
+            end)
+        end
+    end
+
     local function ensureChams(esp, character, transparency, depthMode)
         if esp.chams and esp.chams.Parent then
             return esp.chams
@@ -2413,9 +2491,10 @@ local function createESPManager()
     wallRaycastParams.FilterType = Enum.RaycastFilterType.Exclude
     wallRaycastParams.IgnoreWater = true
 
+    -- Для проверки «цель полностью за стеной» достаточно головы, корня и
+    -- пары точек торса: 5 рейкастов вместо 12 на цель.
     local visibilitySampleNames = {
-        "UpperTorso", "Torso", "LowerTorso", "Chest", "Body", "Trunk",
-        "Left Arm", "Right Arm", "Left Leg", "Right Leg"
+        "UpperTorso", "Torso", "LowerTorso"
     }
 
     local function isPointVisible(cameraPosition, part, character)
@@ -2441,7 +2520,14 @@ local function createESPManager()
     end
 
     local espWasEnabled = false
+    local chamsWasEnabled = false
     local espScanGeneration = 0
+    -- Чамсы нет смысла пересчитывать чаще 10 раз в секунду: Highlight всё равно
+    -- рендерится движком, а переключение DepthMode/цвета каждый кадр дорого.
+    local ESP_DRAWINGS_INTERVAL = 1 / 20
+    local ESP_CHAMS_INTERVAL = 1 / 10
+    local VISIBILITY_CACHE_TTL = 0.3
+    local lastChamsApplyAt = 0
 
     local function isPointInsideViewport(viewportSize, point)
         return point.Z > 0.15
@@ -2476,7 +2562,7 @@ local function createESPManager()
         return nil
     end
 
-    local function updateEsp()
+    local function updateEsp(now)
         local showName = ESP_SETTINGS.ShowName
         local showBox = ESP_SETTINGS.ShowBox
         local boxType = ESP_SETTINGS.BoxType
@@ -2507,6 +2593,16 @@ local function createESPManager()
         -- Чамсы работают из своего раздела и не требуют включённого WallHack.
         local chamsEnabled = showChamsVisible or showChamsHidden
 
+        -- При выключении чамсов уничтожаем их Highlight, а не держим в workspace.
+        if not chamsEnabled and chamsWasEnabled then
+            chamsWasEnabled = false
+            for _, esp in pairs(cache) do
+                destroyChams(esp)
+            end
+        elseif chamsEnabled then
+            chamsWasEnabled = true
+        end
+
         -- Ничего не включено: прячем всё один раз и выходим без цикла по целям.
         if not whEnabled and not chamsEnabled then
             if espWasEnabled then
@@ -2522,11 +2618,17 @@ local function createESPManager()
         local camera = workspace.CurrentCamera
         if not camera then return end
 
+        local chamsDue = chamsEnabled and (not whEnabled
+            or now - lastChamsApplyAt >= ESP_CHAMS_INTERVAL)
+        if chamsDue then
+            lastChamsApplyAt = now
+        end
+
         -- Проверка видимости нужна для проверки стен или для окраски чамсов
         -- за стеной. Если включены только видимые чамсы, Highlight.Occluded
         -- сам скрывает их за геометрией карты.
-        local checkVisibility = (whEnabled and wallCheck) or showChamsHidden
-            or (chamsEnabled and chamsWallCheck)
+        local checkVisibility = (whEnabled and wallCheck)
+            or (chamsDue and (showChamsHidden or (chamsEnabled and chamsWallCheck)))
         local viewportSize = camera.ViewportSize
         local cameraPosition = camera.CFrame.Position
         local pixelsPerStudAtUnit = 1
@@ -2608,11 +2710,10 @@ local function createESPManager()
             local wallBlocked = false
             local fullyHidden = false
             if checkVisibility then
-                -- Видимость меняется не каждый кадр: кэшируем на ~0.12 с, чтобы
-                -- не делать по 10-12 рейкастов на каждую цель каждый кадр.
-                local now = os.clock()
+                -- Видимость меняется не каждый кадр: кэшируем на 0.3 с, чтобы
+                -- не делать рейкасты на каждую цель каждый тик ESP.
                 local cached = esp.visCheckedAt
-                    and now - esp.visCheckedAt < 0.12
+                    and now - esp.visCheckedAt < VISIBILITY_CACHE_TTL
                     and esp.visCharacter == character
                     and esp.visRoot == rootPart
                     and esp.visHead == head
@@ -2645,10 +2746,18 @@ local function createESPManager()
 
             -- Чамсы: отдельные проверки стены/команды/ботов из раздела «Чамсы».
             -- При «Проверке стен» в разделе чамсов цель за стеной не подсвечиваем.
-            local chamsShouldRender = chamsAllowed and not (chamsWallCheck and wallBlocked)
-            if chamsShouldRender then
-                applyTargetChams(esp, character, showChamsVisible, showChamsHidden, fullyHidden, wallBlocked,
-                    chamsVisibleColor, chamsHiddenColor, chamsTransparency)
+            -- Пересчитываем Highlight не чаще 10 Гц (chamsDue).
+            if chamsAllowed then
+                if chamsDue then
+                    local chamsShouldRender = not (chamsWallCheck and wallBlocked)
+                    if chamsShouldRender then
+                        applyTargetChams(esp, character, showChamsVisible, showChamsHidden,
+                            fullyHidden, wallBlocked, chamsVisibleColor, chamsHiddenColor,
+                            chamsTransparency)
+                    else
+                        hideChams(esp)
+                    end
+                end
             else
                 hideChams(esp)
             end
@@ -2891,16 +3000,45 @@ local function createESPManager()
 
             if showSkeletons then
                 ensureSkeletonLines(esp, character)
+                -- Кости повторяются в нескольких линиях (торс, конечности):
+                -- кэшируем проекцию каждой части на один тик.
+                local proj = esp.skeletonProj
+                if not proj then
+                    proj = {}
+                    esp.skeletonProj = proj
+                end
+                local frame = (esp.skeletonProjFrame or 0) + 1
+                esp.skeletonProjFrame = frame
                 for i = 1, #esp.skeletonLines do
                     local lineData = esp.skeletonLines[i]
                     local skeletonLine = lineData[1]
                     local parentPart = lineData[2]
                     local childPart = lineData[3]
                     if parentPart and parentPart.Parent and childPart and childPart.Parent then
-                        local parentPosition = camera:WorldToViewportPoint(parentPart.Position)
-                        local childPosition = camera:WorldToViewportPoint(childPart.Position)
-                        skeletonLine.From = Vector2.new(parentPosition.X, parentPosition.Y)
-                        skeletonLine.To = Vector2.new(childPosition.X, childPosition.Y)
+                        local parentEntry = proj[parentPart]
+                        if not parentEntry or parentEntry.frame ~= frame then
+                            local p = camera:WorldToViewportPoint(parentPart.Position)
+                            if parentEntry then
+                                parentEntry.frame = frame
+                                parentEntry.x, parentEntry.y = p.X, p.Y
+                            else
+                                parentEntry = {frame = frame, x = p.X, y = p.Y}
+                                proj[parentPart] = parentEntry
+                            end
+                        end
+                        local childEntry = proj[childPart]
+                        if not childEntry or childEntry.frame ~= frame then
+                            local p = camera:WorldToViewportPoint(childPart.Position)
+                            if childEntry then
+                                childEntry.frame = frame
+                                childEntry.x, childEntry.y = p.X, p.Y
+                            else
+                                childEntry = {frame = frame, x = p.X, y = p.Y}
+                                proj[childPart] = childEntry
+                            end
+                        end
+                        skeletonLine.From = Vector2.new(parentEntry.x, parentEntry.y)
+                        skeletonLine.To = Vector2.new(childEntry.x, childEntry.y)
                         if not skeletonLine.Visible then
                             skeletonLine.Visible = true
                         end
@@ -3075,17 +3213,28 @@ local function createESPManager()
     end
 
     ESP_SETTINGS.RefreshTargets = refreshTargets
-    -- ESP не нужно пересчитывать чаще 30 раз в секунду: это вдвое снижает
-    -- нагрузку от Drawing/проекций/рейкастов, не делая картинку заметно рваной.
-    local ESP_UPDATE_INTERVAL = 1 / 30
+    -- Рисунки ESP обновляем 20 Гц, а если включены только чамсы — 10 Гц:
+    -- цикл по целям с проекциями не крутится каждый кадр зря.
     local lastEspUpdateAt = 0
     RunService.RenderStepped:Connect(function()
         local now = os.clock()
-        if now - lastEspUpdateAt < ESP_UPDATE_INTERVAL then
+        local showChams = ESP_SETTINGS.Chams
+        local chamsActive = showChams and (ESP_SETTINGS.ChamsVisible or ESP_SETTINGS.ChamsHidden)
+        local whActive = ESP_SETTINGS.Enabled and (ESP_SETTINGS.ShowName or ESP_SETTINGS.ShowBox
+            or ESP_SETTINGS.ShowHealth or ESP_SETTINGS.ShowDistance or ESP_SETTINGS.ShowSkeletons
+            or ESP_SETTINGS.ShowTracer or ESP_SETTINGS.InstanceESP)
+        if not whActive and not chamsActive then
+            if espWasEnabled or chamsWasEnabled then
+                updateEsp(now)
+            end
+            return
+        end
+        local interval = whActive and ESP_DRAWINGS_INTERVAL or ESP_CHAMS_INTERVAL
+        if now - lastEspUpdateAt < interval then
             return
         end
         lastEspUpdateAt = now
-        updateEsp()
+        updateEsp(now)
     end)
     return ESP_SETTINGS
 end
@@ -3239,6 +3388,8 @@ local aimbotBindActive = false
 local silentAimEnabled = false
 local silentAimTarget = nil
 local silentAimHooksInstalled = false
+local silentAimOldIndex = nil
+local silentAimOldNamecall = nil
 local aimbotMode = "Toggle"
 local aimbotPriority = "fov" -- "fov", "distance", "health"
 local ignoreBots = false
@@ -3248,8 +3399,20 @@ local fov = 120
 local aimbotMaxDistance = 0 -- 0 = без ограничения дистанции
 local aimbotLoop = nil
 local aimbotFOVRing = nil
+local aimbotFOVRingX = nil
+local aimbotFOVRingY = nil
+local aimbotFOVRingRadius = nil
+local aimbotFOVRingColor = nil
+local aimbotNextValidateAt = 0
+local aimbotNextFovCheckAt = 0
 local currentTarget = nil
 local currentHighlight = nil
+-- Проверку валидности/выхода из FOV и рейкаст стен не нужно делать каждый кадр.
+local AIMBOT_VALIDATE_INTERVAL = 0.06
+local AIMBOT_FOV_CHECK_INTERVAL = 0.06
+local AIMBOT_WALL_CACHE_TTL = 0.15
+local aimbotWallCache = setmetatable({}, { __mode = "k" })
+local aimbotHeldCache = setmetatable({}, { __mode = "k" })
 local aimbotLockedCamera = nil
 local aimbotOriginalCameraType = nil
 local aimbotLockOffset = nil
@@ -3330,6 +3493,8 @@ local function resetAimTracking()
     aimbotMouseMissFrames = 0
     aimbotCursorMissFrames = 0
     aimbotLastAppliedCameraCFrame = nil
+    aimbotNextValidateAt = 0
+    aimbotNextFovCheckAt = 0
 end
 
 -- Экранная ошибка «куда надо двигать мышь». Если цель позади камеры,
@@ -3382,8 +3547,7 @@ local aimbotBotListDirty = true
 local aimbotBotInfo = {}
 local botScanGeneration = 0
 
-local function isHeldByPlayerCharacter(model)
-    if not model then return false end
+local function computeIsHeldByPlayerCharacter(model)
     for _, pl in ipairs(aimbotPlayers:GetPlayers()) do
         local char = pl.Character
         if char and (model == char or model:IsDescendantOf(char)) then
@@ -3398,6 +3562,18 @@ local function isHeldByPlayerCharacter(model)
         depth = depth + 1
     end
     return false
+end
+
+local function isHeldByPlayerCharacter(model)
+    if not model then return false end
+    local now = os.clock()
+    local cached = aimbotHeldCache[model]
+    if cached and now - cached.time < 0.5 then
+        return cached.value
+    end
+    local value = computeIsHeldByPlayerCharacter(model)
+    aimbotHeldCache[model] = { value = value, time = now }
+    return value
 end
 
 local function isBotCharacterModel(model)
@@ -3513,8 +3689,16 @@ aimbotWallParams.IgnoreWater = true
 local aimbotWallFilter = {nil, nil}
 
 local function isTargetBehindWall(targetCharacter, localCharacter)
+    if not targetCharacter then return false end
+    local now = os.clock()
+    local cached = aimbotWallCache[targetCharacter]
+    if cached and now - cached.time < AIMBOT_WALL_CACHE_TTL then
+        return cached.blocked
+    end
     localCharacter = localCharacter or getLocalAimCharacter()
-    if not localCharacter or not targetCharacter then return false end
+    if not localCharacter then
+        return false
+    end
     local originPart = getCharacterHead(localCharacter) or getCharacterRoot(localCharacter)
     local targetPart = getCharacterHead(targetCharacter) or getCharacterRoot(targetCharacter)
     if not originPart or not targetPart then return false end
@@ -3524,7 +3708,9 @@ local function isTargetBehindWall(targetCharacter, localCharacter)
     aimbotWallParams.FilterDescendantsInstances = aimbotWallFilter
 
     local result = workspace:Raycast(originPart.Position, targetPart.Position - originPart.Position, aimbotWallParams)
-    return result ~= nil
+    local blocked = result ~= nil
+    aimbotWallCache[targetCharacter] = { blocked = blocked, time = now }
+    return blocked
 end
 
 local function isValidTarget(target)
@@ -3860,15 +4046,15 @@ local function getSilentAimTarget()
     local camera = workspace.CurrentCamera
     if not camera then return nil end
     local now = os.clock()
-    -- Валидируем цель не чаще 50 раз в секунду: игрушка может читать
+    -- Валидируем цель не чаще 20 раз в секунду: игрушка может читать
     -- Mouse.Hit/Target много раз за кадр.
-    if silentAimTarget and now - silentAimLastValidate >= 0.02 then
+    if silentAimTarget and now - silentAimLastValidate >= 0.05 then
         silentAimLastValidate = now
         if not isValidTarget(silentAimTarget) or not isTargetInFov(silentAimTarget, camera) then
             silentAimTarget = nil
         end
     end
-    if now - silentAimLastScan >= 0.08 then
+    if now - silentAimLastScan >= 0.1 then
         silentAimLastScan = now
         local bestTarget, bestScore = getClosest(camera.CFrame)
         if not silentAimTarget then
@@ -4029,7 +4215,30 @@ local function installSilentAimHooks()
 
     if not indexOk and not namecallOk then return false end
     silentAimHooksInstalled = true
+    silentAimOldIndex = indexOk and oldIndex or nil
+    silentAimOldNamecall = namecallOk and oldNamecall or nil
     return true
+end
+
+-- Хуки __index/__namecall глобально замедляют ВСЕ обращения к инстансам в игре,
+-- поэтому держим их только пока Silent Aim реально включён и снимаем при выключении.
+local function uninstallSilentAimHooks()
+    if not silentAimHooksInstalled then return end
+    silentAimHooksInstalled = false
+    local oldIndex, oldNamecall = silentAimOldIndex, silentAimOldNamecall
+    silentAimOldIndex, silentAimOldNamecall = nil, nil
+    if type(hookmetamethod) == "function" then
+        if oldIndex then
+            pcall(function()
+                hookmetamethod(game, "__index", oldIndex)
+            end)
+        end
+        if oldNamecall then
+            pcall(function()
+                hookmetamethod(game, "__namecall", oldNamecall)
+            end)
+        end
+    end
 end
 
 local function removeHighlight()
@@ -4070,13 +4279,33 @@ local function highlightTarget(target)
     end
 end
 
+local AIMBOT_RING_IDLE_COLOR = Color3.fromRGB(255, 128, 128)
+local AIMBOT_RING_ACTIVE_COLOR = Color3.fromRGB(0, 255, 0)
+
+local function setAimbotRingColor(color)
+    if aimbotFOVRing and aimbotFOVRingColor ~= color then
+        aimbotFOVRingColor = color
+        aimbotFOVRing.Color = color
+    end
+end
+
+local function updateAimbotRingTransform(x, y, radius)
+    if not aimbotFOVRing then return end
+    if aimbotFOVRingX ~= x or aimbotFOVRingY ~= y then
+        aimbotFOVRingX, aimbotFOVRingY = x, y
+        aimbotFOVRing.Position = Vector2.new(x, y)
+    end
+    if aimbotFOVRingRadius ~= radius then
+        aimbotFOVRingRadius = radius
+        aimbotFOVRing.Radius = radius
+    end
+end
+
 local function clearTarget()
     removeHighlight()
     currentTarget = nil
     resetAimTracking()
-    if aimbotFOVRing then
-        aimbotFOVRing.Color = Color3.fromRGB(255, 128, 128)
-    end
+    setAimbotRingColor(AIMBOT_RING_IDLE_COLOR)
 end
 
 local function predictPosition(target)
@@ -4328,7 +4557,9 @@ end
 
 local function updateDirectAimbotLate()
     if not aimbotActive or aimbotAimMode ~= "direct" then return end
-    if not currentTarget or not isValidTarget(currentTarget) then return end
+    -- Полная проверка isValidTarget уже идёт в updateAimbot с троттлингом;
+    -- здесь достаточно дешёвой проверки, что цель ещё существует.
+    if not currentTarget or not currentTarget.Parent then return end
     local targetPosition = predictPosition(currentTarget)
     if not targetPosition then return end
     local camera = workspace.CurrentCamera
@@ -4348,36 +4579,51 @@ local function startAimbot()
     aimbotMouseCalibrated = false
     resetAimTracking()
 
+    aimbotFOVRingX, aimbotFOVRingY = nil, nil
+    aimbotFOVRingRadius, aimbotFOVRingColor = nil, nil
     if Drawing and Drawing.new then
         local ok, ring = pcall(Drawing.new, "Circle")
         if ok and ring then
             aimbotFOVRing = ring
+            local initialCamera = workspace.CurrentCamera
+            local ringPos = initialCamera and initialCamera.ViewportSize / 2 or Vector2.zero
             aimbotFOVRing.Visible = true
             aimbotFOVRing.Thickness = 1
             aimbotFOVRing.Radius = fov
             aimbotFOVRing.Transparency = 0.8
-            aimbotFOVRing.Color = Color3.fromRGB(255, 128, 128)
-            local initialCamera = workspace.CurrentCamera
-            if initialCamera then
-                aimbotFOVRing.Position = initialCamera.ViewportSize / 2
-            end
+            aimbotFOVRing.Color = AIMBOT_RING_IDLE_COLOR
+            aimbotFOVRing.Position = ringPos
+            aimbotFOVRingX, aimbotFOVRingY = ringPos.X, ringPos.Y
+            aimbotFOVRingRadius = fov
+            aimbotFOVRingColor = AIMBOT_RING_IDLE_COLOR
         end
     end
+
+    local lastWeaponModeTickAt = 0
 
     local function updateAimbot()
         local camera = workspace.CurrentCamera
         if not camera then return end
+        local now = os.clock()
+
+        -- В режиме оружия (bodycam) наводка идёт в хуке muzzleCFrame, а цикл
+        -- нужен только для выбора цели и FOV-кольца — обновляем его 20 Гц.
+        if aimbotActive and aimbotAimMode == "weapon" then
+            if now - lastWeaponModeTickAt < 0.05 then return end
+            lastWeaponModeTickAt = now
+        end
 
         if aimbotFOVRing then
-            local ringPosition = camera.ViewportSize / 2
+            local viewport = camera.ViewportSize
+            local ringX, ringY = viewport.X / 2, viewport.Y / 2
             if aimbotAimMode == "cursor" then
                 local cursorPosition = getAimCursorPosition()
                 if cursorPosition then
-                    ringPosition = cursorPosition
+                    ringX, ringY = cursorPosition.X, cursorPosition.Y
                 end
             end
-            aimbotFOVRing.Position = ringPosition
-            aimbotFOVRing.Radius = fov
+            -- Drawing-свойства пишем только при реальном изменении.
+            updateAimbotRingTransform(ringX, ringY, fov)
         end
 
         if aimbotActive then
@@ -4391,19 +4637,28 @@ local function startAimbot()
             -- Цель сбрасывается, если она умерла/скрылась за стеной.
             -- С «Сохранять цель» не теряем её просто из-за выхода из FOV:
             -- она держится до выключения/паузы аимбота или пока цель не станет невалидной.
-            if currentTarget and (not isValidTarget(currentTarget)
-                or (not aimbotKeepTarget and not isTargetInFov(currentTarget, camera))) then
-                clearTarget()
+            -- Полная проверка валидности и FOV-проверка — 16 раз в секунду,
+            -- а не каждый кадр (рейкаст стен/поиск частей дорогие).
+            if currentTarget then
+                if now >= aimbotNextValidateAt then
+                    aimbotNextValidateAt = now + AIMBOT_VALIDATE_INTERVAL
+                    if not isValidTarget(currentTarget) then
+                        clearTarget()
+                    end
+                end
+                if currentTarget and not aimbotKeepTarget and now >= aimbotNextFovCheckAt then
+                    aimbotNextFovCheckAt = now + AIMBOT_FOV_CHECK_INTERVAL
+                    if not isTargetInFov(currentTarget, camera) then
+                        clearTarget()
+                    end
+                end
             end
 
             -- Периодически пересматриваем цель, чтобы не залипать на одном боте,
             -- когда в FOV их много. С «Сохранять цель» не меняем цель, пока аимбот
             -- активен; при выключении/паузе stopAimbot сбрасывает её сам.
-            local now = os.clock()
-            -- Когда цели нет, скан идёт не чаще 20 раз в секунду (раньше из-за
-            -- условия `not currentTarget` он выполнялся каждый кадр и ронял FPS).
-            -- Когда цель уже есть — не чаще 10 раз в секунду.
-            local scanInterval = currentTarget and 0.1 or 0.05
+            -- Когда цели нет, скан идёт не чаще ~14 раз в секунду, с целью — ~7.
+            local scanInterval = currentTarget and 0.15 or 0.07
             local shouldScan = not (aimbotKeepTarget and currentTarget)
                 and now - aimbotLastTargetScan >= scanInterval
             if shouldScan then
@@ -4412,6 +4667,8 @@ local function startAimbot()
                 if not currentTarget then
                     currentTarget = bestTarget
                     if currentTarget then
+                        aimbotNextValidateAt = now + AIMBOT_VALIDATE_INTERVAL
+                        aimbotNextFovCheckAt = now + AIMBOT_FOV_CHECK_INTERVAL
                         highlightTarget(currentTarget)
                     end
                 elseif not aimbotKeepTarget and bestTarget and bestTarget ~= currentTarget then
@@ -4419,6 +4676,8 @@ local function startAimbot()
                     if currentScore == math.huge or bestScore < currentScore * 0.85 then
                         clearTarget()
                         currentTarget = bestTarget
+                        aimbotNextValidateAt = now + AIMBOT_VALIDATE_INTERVAL
+                        aimbotNextFovCheckAt = now + AIMBOT_FOV_CHECK_INTERVAL
                         highlightTarget(currentTarget)
                     end
                 end
@@ -4450,9 +4709,7 @@ local function startAimbot()
                     alignCharacter(targetPosition)
                     aimCameraAt(camera, targetPosition)
                 end
-                if aimbotFOVRing then
-                    aimbotFOVRing.Color = Color3.fromRGB(0, 255, 0)
-                end
+                setAimbotRingColor(AIMBOT_RING_ACTIVE_COLOR)
             else
                 if currentTarget then
                     clearTarget()
@@ -4460,9 +4717,7 @@ local function startAimbot()
                 unlockCharacter()
                 restoreCamera()
                 resetAimTracking()
-                if aimbotFOVRing then
-                    aimbotFOVRing.Color = Color3.fromRGB(255, 128, 128)
-                end
+                setAimbotRingColor(AIMBOT_RING_IDLE_COLOR)
             end
         else
             if currentTarget then
@@ -4471,9 +4726,7 @@ local function startAimbot()
             unlockCharacter()
             restoreCamera()
             resetAimTracking()
-            if aimbotFOVRing then
-                aimbotFOVRing.Color = Color3.fromRGB(255, 128, 128)
-            end
+            setAimbotRingColor(AIMBOT_RING_IDLE_COLOR)
         end
     end
 
@@ -4529,6 +4782,8 @@ local function stopAimbot()
         end)
         aimbotFOVRing = nil
     end
+    aimbotFOVRingX, aimbotFOVRingY = nil, nil
+    aimbotFOVRingRadius, aimbotFOVRingColor = nil, nil
 end
 
 -- Единая синхронизация состояния:
@@ -4606,6 +4861,7 @@ aimbotMainPanel:Toggle("Silent Aim", false, function(state)
         weaponAimRuntime.firing = false
         weaponAimRuntime.shotResolved = false
         weaponAimRuntime.shotTarget = nil
+        uninstallSilentAimHooks()
         DiscordLib:Notification("Читы", "Silent Aim - На паузе", "Ок")
     end
 end)
