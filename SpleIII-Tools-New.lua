@@ -3376,6 +3376,9 @@ chamsPanel:Toggle("Игнорировать ботов", false, function(state)
 end)
 
 -- AimBot
+-- Обёртка в функцию: локальные переменные AimBot не должны расходовать общий
+-- лимит регистров главного чанка Luau (200 локальных переменных на функцию).
+local getBotCharacters = (function()
 local AimBotChannel = Cheats:Channel("AimBot")
 local aimbotMainPanel = uiPanel(AimBotChannel, "AimBot")
 local aimbotChecksPanel = uiPanel(AimBotChannel, "Проверки")
@@ -4985,6 +4988,9 @@ aimbotSettingsPanel:Dropdown("Режим наведения", {"Авто", "Мы
     restartAimbotForModeChange()
     DiscordLib:Notification("Читы", "Наведение: " .. tostring(selected), "Ок")
 end);
+
+    return getBotCharacters
+end)()
 
 -- TriggerBot
 local triggerBotOk, triggerBotErr = pcall(function()
