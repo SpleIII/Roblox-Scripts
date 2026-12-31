@@ -29,8 +29,8 @@ local CONFIG = {
     },
     AllowedMutations = {
         -- true = подбирать, false = пропускать. Можно выключать по одной.
-        Normal = true,
-        Golden = true,
+        Normal = false,
+        Golden = false,
         Diamond = true,
         Ruby = true,
         Neon = true,
