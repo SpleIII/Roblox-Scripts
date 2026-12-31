@@ -240,29 +240,62 @@ end
 
 log("Авто-фарм запущен. Остановить: getgenv().PhonksLuckyFarmEnabled = false")
 
+local oneShotTarget = nil
+if oneShot then
+    log("Одноразовый режим: ищу один подходящий блок.")
+end
+
 while getgenv().PhonksLuckyFarmEnabled do
-    local collectedThisPass = false
     local character = localPlayer.Character
     local root = character and character:FindFirstChild("HumanoidRootPart")
     local humanoid = character and character:FindFirstChildOfClass("Humanoid")
 
     if root and humanoid and humanoid.Health > 0 then
-        for _, item in ipairs(findLuckyItems()) do
-            if not getgenv().PhonksLuckyFarmEnabled then
-                break
+        if oneShot then
+            -- В одноразовом режиме держим одну цель и не переключаемся на другие,
+            -- пока она не исчезнет после сбора.
+            if oneShotTarget ~= nil and oneShotTarget.Parent == nil then
+                oneShotTarget = nil
             end
-            if isAllowed(item) then
-                if tryCollect(item) then
-                    collectedThisPass = true
+
+            if oneShotTarget == nil then
+                for _, item in ipairs(findLuckyItems()) do
+                    if isAllowed(item) then
+                        oneShotTarget = item
+                        log(
+                            "Выбрана цель:",
+                            tostring(item:GetAttribute("OriginalName")),
+                            "| Rarity:", tostring(item:GetAttribute("Rarity")),
+                            "| Mutation:", tostring(item:GetAttribute("Mutation"))
+                        )
+                        break
+                    end
+                end
+            end
+
+            if oneShotTarget ~= nil then
+                if tryCollect(oneShotTarget) or oneShotTarget.Parent == nil then
+                    log("Одноразовый сбор завершён.")
                     break
                 end
             end
+        else
+            local collectedThisPass = false
+            for _, item in ipairs(findLuckyItems()) do
+                if not getgenv().PhonksLuckyFarmEnabled then
+                    break
+                end
+                if isAllowed(item) then
+                    if tryCollect(item) then
+                        collectedThisPass = true
+                        break
+                    end
+                end
+            end
+            if collectedThisPass then
+                log("Блок собран.")
+            end
         end
-    end
-
-    if collectedThisPass and oneShot then
-        log("Одноразовый сбор завершён.")
-        break
     end
 
     task.wait(CONFIG.ScanInterval)
