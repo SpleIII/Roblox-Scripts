@@ -2524,7 +2524,7 @@ local function createESPManager()
     local espScanGeneration = 0
     -- Чамсы нет смысла пересчитывать чаще 10 раз в секунду: Highlight всё равно
     -- рендерится движком, а переключение DepthMode/цвета каждый кадр дорого.
-    local ESP_DRAWINGS_INTERVAL = 1 / 20
+    local ESP_DRAWINGS_INTERVAL = 1 / 45
     local ESP_CHAMS_INTERVAL = 1 / 10
     local VISIBILITY_CACHE_TTL = 0.3
     local lastChamsApplyAt = 0
@@ -3213,7 +3213,7 @@ local function createESPManager()
     end
 
     ESP_SETTINGS.RefreshTargets = refreshTargets
-    -- Рисунки ESP обновляем 20 Гц, а если включены только чамсы — 10 Гц:
+    -- Рисунки ESP обновляем 45 Гц, а если включены только чамсы — 10 Гц:
     -- цикл по целям с проекциями не крутится каждый кадр зря.
     local lastEspUpdateAt = 0
     RunService.RenderStepped:Connect(function()
@@ -3230,10 +3230,13 @@ local function createESPManager()
             return
         end
         local interval = whActive and ESP_DRAWINGS_INTERVAL or ESP_CHAMS_INTERVAL
-        if now - lastEspUpdateAt < interval then
+        local elapsed = now - lastEspUpdateAt
+        if elapsed < interval then
             return
         end
-        lastEspUpdateAt = now
+        -- Сохраняем фазу, чтобы на 60/120 Гц получалось именно ~45 обновлений/с,
+        -- а не 30 из-за округления до целых кадров.
+        lastEspUpdateAt = now - (elapsed % interval)
         updateEsp(now)
     end)
     return ESP_SETTINGS
