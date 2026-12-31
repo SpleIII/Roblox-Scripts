@@ -28,10 +28,15 @@ local CONFIG = {
         -- Common = true,
     },
     AllowedMutations = {
-        -- Normal = true,
+        -- true = подбирать, false = пропускать. Можно выключать по одной.
+        Normal = true,
+        Golden = true,
+        Diamond = true,
+        Ruby = true,
+        Neon = true,
     },
     BlockedMutations = {
-        -- Bad = true,
+        -- Например: Neon = true, -- дополнительно запретить мутацию
     },
     AllowedNames = {
         -- ["Godly Lucky Block"] = true,
