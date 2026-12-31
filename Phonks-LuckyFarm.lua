@@ -44,11 +44,11 @@ local CONFIG = {
         -- Например: Neon = true, -- дополнительно запретить мутацию
     },
     -- Приоритет мутаций: чем выше в списке, тем раньше выбирается блок.
-    -- Если на карте есть Neon и Diamond — сначала берём Neon.
+    -- Neon > Ruby > Diamond > Golden > Normal.
     MutationPriority = {
         "Neon",
-        "Diamond",
         "Ruby",
+        "Diamond",
         "Golden",
         "Normal",
     },
