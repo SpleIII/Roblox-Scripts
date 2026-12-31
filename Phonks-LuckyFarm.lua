@@ -43,6 +43,15 @@ local CONFIG = {
     BlockedMutations = {
         -- Например: Neon = true, -- дополнительно запретить мутацию
     },
+    -- Приоритет мутаций: чем выше в списке, тем раньше выбирается блок.
+    -- Если на карте есть Neon и Diamond — сначала берём Neon.
+    MutationPriority = {
+        "Neon",
+        "Diamond",
+        "Ruby",
+        "Golden",
+        "Normal",
+    },
     AllowedNames = {
         -- ["Godly Lucky Block"] = true,
     },
@@ -114,6 +123,38 @@ local function findLuckyItems()
     end
 
     return result
+end
+
+local function isExpired(item)
+    local expiresAt = item:GetAttribute("ExpiresAt")
+    return type(expiresAt) == "number" and expiresAt < os.time()
+end
+
+local function selectBestTarget(items)
+    local priority = CONFIG.MutationPriority or {}
+    local lowestRank = #priority + 1
+    local best = nil
+    local bestRank = math.huge
+
+    for _, item in ipairs(items or findLuckyItems()) do
+        if isAllowed(item) and not isExpired(item) then
+            local mutation = item:GetAttribute("Mutation")
+            local rank = lowestRank
+            for i, name in ipairs(priority) do
+                if name == mutation then
+                    rank = i
+                    break
+                end
+            end
+
+            if rank < bestRank then
+                best = item
+                bestRank = rank
+            end
+        end
+    end
+
+    return best
 end
 
 local function findGrabPrompt(item)
@@ -231,8 +272,7 @@ local function tryCollect(item)
         return false
     end
 
-    local expiresAt = item:GetAttribute("ExpiresAt")
-    if type(expiresAt) == "number" and expiresAt < os.time() then
+    if isExpired(item) then
         return false
     end
 
@@ -284,22 +324,20 @@ while getgenv().PhonksLuckyFarmEnabled do
         if oneShot then
             -- В одноразовом режиме держим одну цель и не переключаемся на другие,
             -- пока она не исчезнет после сбора.
-            if oneShotTarget ~= nil and oneShotTarget.Parent == nil then
+            if oneShotTarget ~= nil
+                and (oneShotTarget.Parent == nil or isExpired(oneShotTarget)) then
                 oneShotTarget = nil
             end
 
             if oneShotTarget == nil then
-                for _, item in ipairs(findLuckyItems()) do
-                    if isAllowed(item) then
-                        oneShotTarget = item
-                        log(
-                            "Выбрана цель:",
-                            tostring(item:GetAttribute("OriginalName")),
-                            "| Rarity:", tostring(item:GetAttribute("Rarity")),
-                            "| Mutation:", tostring(item:GetAttribute("Mutation"))
-                        )
-                        break
-                    end
+                oneShotTarget = selectBestTarget()
+                if oneShotTarget ~= nil then
+                    log(
+                        "Выбрана цель:",
+                        tostring(oneShotTarget:GetAttribute("OriginalName")),
+                        "| Rarity:", tostring(oneShotTarget:GetAttribute("Rarity")),
+                        "| Mutation:", tostring(oneShotTarget:GetAttribute("Mutation"))
+                    )
                 end
             end
 
@@ -311,21 +349,12 @@ while getgenv().PhonksLuckyFarmEnabled do
                 end
             end
         else
-            local collectedThisPass = false
-            for _, item in ipairs(findLuckyItems()) do
-                if not getgenv().PhonksLuckyFarmEnabled then
-                    break
+            local target = selectBestTarget()
+            if target ~= nil and getgenv().PhonksLuckyFarmEnabled then
+                if tryCollect(target) then
+                    escapeTerritory()
+                    log("Блок собран.")
                 end
-                if isAllowed(item) then
-                    if tryCollect(item) then
-                        collectedThisPass = true
-                        break
-                    end
-                end
-            end
-            if collectedThisPass then
-                escapeTerritory()
-                log("Блок собран.")
             end
         end
     end
