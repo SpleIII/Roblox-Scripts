@@ -45,6 +45,11 @@ local CONFIG = {
     Debug = true,
 }
 
+-- Одноразовый режим: установи getgenv().PhonksLuckyFarmOneShot = true
+-- перед запуском — скрипт соберёт один подходящий блок и завершится.
+local oneShot = getgenv().PhonksLuckyFarmOneShot == true
+getgenv().PhonksLuckyFarmOneShot = nil
+
 getgenv().PhonksLuckyFarmEnabled = CONFIG.EnabledByDefault
 
 local Players = game:GetService("Players")
@@ -236,6 +241,7 @@ end
 log("Авто-фарм запущен. Остановить: getgenv().PhonksLuckyFarmEnabled = false")
 
 while getgenv().PhonksLuckyFarmEnabled do
+    local collectedThisPass = false
     local character = localPlayer.Character
     local root = character and character:FindFirstChild("HumanoidRootPart")
     local humanoid = character and character:FindFirstChildOfClass("Humanoid")
@@ -247,10 +253,16 @@ while getgenv().PhonksLuckyFarmEnabled do
             end
             if isAllowed(item) then
                 if tryCollect(item) then
+                    collectedThisPass = true
                     break
                 end
             end
         end
+    end
+
+    if collectedThisPass and oneShot then
+        log("Одноразовый сбор завершён.")
+        break
     end
 
     task.wait(CONFIG.ScanInterval)
