@@ -18,6 +18,11 @@ local CONFIG = {
     -- Куда телепортировать HumanoidRootPart относительно блока.
     TeleportOffset = Vector3.new(0, 3, 4),
 
+    -- Точка за территорией: после подбора блока телепортируемся сюда,
+    -- чтобы игра засчитала предмет.
+    EscapePosition = Vector3.new(97.65412902832031, 1213.7066650390625, 1201.94921875),
+    EscapeWait = 0.8,
+
     -- Фильтр подходящих блоков.
     -- Пустая таблица = не ограничивать по этому полю.
     UseFilter = true,
@@ -158,6 +163,24 @@ local function teleportTo(part)
     return true
 end
 
+local function escapeTerritory()
+    if not CONFIG.EscapePosition then
+        return false
+    end
+
+    local character = localPlayer.Character
+    local root = character and character:FindFirstChild("HumanoidRootPart")
+    if not root then
+        return false
+    end
+
+    log("Выхожу за территорию...")
+    root.AssemblyLinearVelocity = Vector3.zero
+    root.CFrame = CFrame.new(CONFIG.EscapePosition)
+    task.wait(CONFIG.EscapeWait)
+    return true
+end
+
 local function firePrompt(prompt)
     if type(fireproximityprompt) == "function" then
         local ok = pcall(fireproximityprompt, prompt)
@@ -183,7 +206,14 @@ local function pressE()
 end
 
 local function isItemGone(item, prompt)
-    return item.Parent == nil or (prompt and prompt.Parent == nil)
+    if item.Parent == nil then
+        return true
+    end
+    local itemSpawns = workspace:FindFirstChild("ItemSpawns")
+    if itemSpawns and not item:IsDescendantOf(itemSpawns) then
+        return true
+    end
+    return prompt ~= nil and prompt.Parent == nil
 end
 
 local function tryCollect(item)
@@ -275,6 +305,7 @@ while getgenv().PhonksLuckyFarmEnabled do
 
             if oneShotTarget ~= nil then
                 if tryCollect(oneShotTarget) or oneShotTarget.Parent == nil then
+                    escapeTerritory()
                     log("Одноразовый сбор завершён.")
                     break
                 end
@@ -293,6 +324,7 @@ while getgenv().PhonksLuckyFarmEnabled do
                 end
             end
             if collectedThisPass then
+                escapeTerritory()
                 log("Блок собран.")
             end
         end
