@@ -7,14 +7,17 @@ local CONFIG = {
     -- Точка телепорта (CFrame из игры).
     TargetCFrame = CFrame.new(-3617.8, 22.9859, -19.7, 1, 0, 0, 0, 1, 0, 0, 0, 1),
 
-    -- Как часто удерживать персонажа в целевой точке, пока тумблер включён.
-    HoldInterval = 0.05,
+    -- Как часто проверять, не ушёл ли персонаж от целевой точки.
+    HoldInterval = 0.1,
+    -- Если персонаж отошёл/упал дальше этого радиуса — телепортируем обратно.
+    -- Небольшой радиус оставляет физике шанс сработать триггеру награды.
+    HoldRadius = 15,
 
     -- Попытаться подгрузить область вокруг точки телепорта (Roblox streaming).
     RequestStream = true,
 
-    -- Если после телепорта WinPart появится в workspace — выключить у него коллизию.
-    DisableTargetCollision = true,
+    -- По умолчанию не трогаем коллизию WinPart, чтобы не мешать срабатыванию награды.
+    DisableTargetCollision = false,
     TargetMapName = "Map",
     TargetStageName = "Stage_25",
     TargetFolderName = "Win",
@@ -87,29 +90,32 @@ local function restoreCollision(savedCollision)
 end
 
 local savedCollision = {}
-local anchoredRoots = {}
 local originalCFrame = nil
 local teleported = false
 
-local function holdAtTarget(root)
+local function teleportToTarget(root)
     if not root then
         return
-    end
-    if anchoredRoots[root] == nil then
-        anchoredRoots[root] = root.Anchored
-        pcall(function()
-            root.Anchored = true
-        end)
     end
     root.AssemblyLinearVelocity = Vector3.zero
     root.AssemblyAngularVelocity = Vector3.zero
     root.CFrame = CONFIG.TargetCFrame
 end
 
+local function holdNearTarget(root)
+    if not root then
+        return
+    end
+    local distance = (root.Position - CONFIG.TargetCFrame.Position).Magnitude
+    if distance > CONFIG.HoldRadius then
+        teleportToTarget(root)
+    end
+end
+
 local root = getRoot()
 if root then
     originalCFrame = root.CFrame
-    holdAtTarget(root)
+    teleportToTarget(root)
 
     if CONFIG.RequestStream then
         pcall(function()
@@ -117,7 +123,7 @@ if root then
         end)
     end
 
-    holdAtTarget(root)
+    teleportToTarget(root)
     teleported = true
     log("Телепорт в точку", tostring(CONFIG.TargetCFrame.Position))
 else
@@ -127,7 +133,7 @@ end
 while SpleIII.isActive() do
     local currentRoot = getRoot()
     if currentRoot then
-        holdAtTarget(currentRoot)
+        holdNearTarget(currentRoot)
     end
 
     if CONFIG.DisableTargetCollision and next(savedCollision) == nil then
@@ -142,15 +148,6 @@ end
 
 -- Код после выключения тумблера: возвращаем персонажа и коллизию WinPart.
 restoreCollision(savedCollision)
-
-for heldRoot, oldAnchored in pairs(anchoredRoots) do
-    if heldRoot and heldRoot.Parent ~= nil then
-        pcall(function()
-            heldRoot.Anchored = oldAnchored
-        end)
-    end
-end
-table.clear(anchoredRoots)
 
 local returnRoot = getRoot()
 if returnRoot then
