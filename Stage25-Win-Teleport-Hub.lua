@@ -1,21 +1,21 @@
--- Телепорт к Winning-части Stage_25 и возврат обратно для кастомного сервера SpleIII.
--- Тип элемента: Toggle. Пока тумблер включён — персонаж находится у WinPart,
--- при выключении возвращается в исходную точку, коллизия WinPart восстанавливается.
+-- Телепорт на точку Stage_25 Win и возврат обратно для кастомного сервера SpleIII.
+-- Тип элемента: Toggle. Пока тумблер включён — персонаж находится в заданной точке,
+-- при выключении возвращается в исходную точку.
 local SpleIII, task, wait, sleep, spawn, delay = ...
 
 local CONFIG = {
-    -- Путь: Workspace.Map.Stage_25.Win.WinPart.TouchInterest.
-    -- TouchInterest — не BasePart, поэтому берём его родителя WinPart.
+    -- Точка телепорта (CFrame из игры).
+    TargetCFrame = CFrame.new(-3617.8, 22.9859, -19.7, 1, 0, 0, 0, 1, 0, 0, 0, 1),
+
+    -- Попытаться подгрузить область вокруг точки телепорта (Roblox streaming).
+    RequestStream = true,
+
+    -- Если после телепорта WinPart появится в workspace — выключить у него коллизию.
+    DisableTargetCollision = true,
     TargetMapName = "Map",
     TargetStageName = "Stage_25",
     TargetFolderName = "Win",
     TargetPartName = "WinPart",
-
-    -- Смещение относительно WinPart (над поверхностью, чтобы не застрять в детали).
-    TeleportOffset = Vector3.new(0, 3, 0),
-
-    -- Выключать коллизию у целевой части WinPart при включении тумблера.
-    DisableTargetCollision = true,
 
     Debug = false,
 }
@@ -87,25 +87,32 @@ local savedCollision = {}
 local originalCFrame = nil
 local teleported = false
 
-local root, character = getRoot()
+local root = getRoot()
 if root then
     originalCFrame = root.CFrame
 
-    local targetPart = getTargetPart()
-    if targetPart then
-        disablePartCollision(targetPart, savedCollision)
-        root.AssemblyLinearVelocity = Vector3.zero
-        root.CFrame = CFrame.new(targetPart.Position + CONFIG.TeleportOffset)
-        teleported = true
-        log("Телепорт к", targetPart:GetFullName())
-    else
-        log("WinPart не найден, телепорт не выполнен")
+    if CONFIG.RequestStream then
+        pcall(function()
+            workspace:RequestStreamAroundAsync(CONFIG.TargetCFrame.Position)
+        end)
     end
+
+    root.AssemblyLinearVelocity = Vector3.zero
+    root.CFrame = CONFIG.TargetCFrame
+    teleported = true
+    log("Телепорт в точку", tostring(CONFIG.TargetCFrame.Position))
 else
     log("Персонаж/HumanoidRootPart не найден")
 end
 
 while SpleIII.isActive() do
+    if CONFIG.DisableTargetCollision and next(savedCollision) == nil then
+        local targetPart = getTargetPart()
+        if targetPart then
+            disablePartCollision(targetPart, savedCollision)
+            log("Коллизия WinPart отключена")
+        end
+    end
     task.wait(0.25)
 end
 
