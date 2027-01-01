@@ -21,7 +21,6 @@ local CONFIG = {
 }
 
 local Players = game:GetService("Players")
-local VirtualInputManager = game:GetService("VirtualInputManager")
 local localPlayer = Players.LocalPlayer
 
 local function log(...)
@@ -132,42 +131,6 @@ local function pressSignal(signal)
     return false
 end
 
-local function getButtonCenter(button)
-    local ok, x, y = pcall(function()
-        local pos = button.AbsolutePosition
-        local size = button.AbsoluteSize
-        return pos.X + size.X / 2, pos.Y + size.Y / 2
-    end)
-    if ok and type(x) == "number" and type(y) == "number" then
-        return x, y
-    end
-    return nil, nil
-end
-
-local function clickViaMouse(button)
-    local x, y = getButtonCenter(button)
-    if not x or not y then
-        return false
-    end
-
-    if type(mousemoveabs) == "function" and type(mouse1click) == "function" then
-        local ok = pcall(function()
-            mousemoveabs(x, y)
-            task.wait(0.02)
-            mouse1click()
-        end)
-        if ok then
-            return true
-        end
-    end
-
-    local ok = pcall(function()
-        VirtualInputManager:SendMouseButtonEvent(x, y, 0, true, game, 0)
-        VirtualInputManager:SendMouseButtonEvent(x, y, 0, false, game, 0)
-    end)
-    return ok
-end
-
 while SpleIII.isActive() do
     local plot = getPlot()
     if not plot then
@@ -192,12 +155,8 @@ while SpleIII.isActive() do
                     task.wait(CONFIG.PressCheckDelay)
 
                     if entry.levels.Text == beforeText then
-                        -- Если сигнал не сработал — пробуем Activated и затем клик мышью.
+                        -- Если сигнал не сработал — пробуем Activated.
                         pressSignal(entry.button.Activated)
-                        task.wait(CONFIG.PressCheckDelay)
-                    end
-                    if entry.levels.Text == beforeText then
-                        clickViaMouse(entry.button)
                         task.wait(CONFIG.PressCheckDelay)
                     end
 
