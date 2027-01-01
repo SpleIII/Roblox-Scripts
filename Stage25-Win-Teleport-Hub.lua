@@ -1,6 +1,6 @@
 -- Телепорт к Winning-части Stage_25 и возврат обратно для кастомного сервера SpleIII.
 -- Тип элемента: Toggle. Пока тумблер включён — персонаж находится у WinPart,
--- при выключении возвращается в исходную точку, коллизия персонажа восстанавливается.
+-- при выключении возвращается в исходную точку, коллизия WinPart восстанавливается.
 local SpleIII, task, wait, sleep, spawn, delay = ...
 
 local CONFIG = {
@@ -14,8 +14,8 @@ local CONFIG = {
     -- Смещение относительно WinPart (над поверхностью, чтобы не застрять в детали).
     TeleportOffset = Vector3.new(0, 3, 0),
 
-    -- Выключать коллизию у модели персонажа при включении тумблера.
-    DisableCharacterCollision = true,
+    -- Выключать коллизию у целевой части WinPart при включении тумблера.
+    DisableTargetCollision = true,
 
     Debug = false,
 }
@@ -60,18 +60,15 @@ local function getRoot()
     return nil, character
 end
 
-local function saveAndDisableCollision(character, savedCollision)
-    if not character or not CONFIG.DisableCharacterCollision then
+local function disablePartCollision(part, savedCollision)
+    if not part or not CONFIG.DisableTargetCollision then
         return
     end
-
-    for _, d in ipairs(character:GetDescendants()) do
-        if d:IsA("BasePart") and savedCollision[d] == nil then
-            savedCollision[d] = d.CanCollide
-            pcall(function()
-                d.CanCollide = false
-            end)
-        end
+    if savedCollision[part] == nil then
+        savedCollision[part] = part.CanCollide
+        pcall(function()
+            part.CanCollide = false
+        end)
     end
 end
 
@@ -93,10 +90,10 @@ local teleported = false
 local root, character = getRoot()
 if root then
     originalCFrame = root.CFrame
-    saveAndDisableCollision(character, savedCollision)
 
     local targetPart = getTargetPart()
     if targetPart then
+        disablePartCollision(targetPart, savedCollision)
         root.AssemblyLinearVelocity = Vector3.zero
         root.CFrame = CFrame.new(targetPart.Position + CONFIG.TeleportOffset)
         teleported = true
@@ -112,7 +109,7 @@ while SpleIII.isActive() do
     task.wait(0.25)
 end
 
--- Код после выключения тумблера: возвращаем персонажа и коллизию.
+-- Код после выключения тумблера: возвращаем персонажа и коллизию WinPart.
 restoreCollision(savedCollision)
 
 local returnRoot = getRoot()
