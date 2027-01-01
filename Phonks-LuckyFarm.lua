@@ -37,7 +37,7 @@ local CONFIG = {
         Normal = false,
         Golden = false,
         Diamond = false,
-        Ruby = true,
+        Ruby = false,
         Neon = true,
     },
     BlockedMutations = {
