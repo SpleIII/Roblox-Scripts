@@ -20,7 +20,7 @@ local CONFIG = {
     AllowedMutations = {
         Normal = false,
         Golden = false,
-        Diamond = true,
+        Diamond = false,
         Ruby = true,
         Neon = true,
     },

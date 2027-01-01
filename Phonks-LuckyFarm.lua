@@ -36,7 +36,7 @@ local CONFIG = {
         -- true = подбирать, false = пропускать. Можно выключать по одной.
         Normal = false,
         Golden = false,
-        Diamond = true,
+        Diamond = false,
         Ruby = true,
         Neon = true,
     },
