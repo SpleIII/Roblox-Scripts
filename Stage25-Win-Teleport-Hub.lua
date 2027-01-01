@@ -13,6 +13,18 @@ local CONFIG = {
     -- Небольшой радиус оставляет физике шанс сработать триггеру награды.
     HoldRadius = 15,
 
+    -- Ускорение получения наград: «пульсация» касания WinPart.
+    -- Каждый PulseInterval персонаж на миг выходит из WinPart и возвращается,
+    -- чтобы Touched/TouchInterest срабатывал заново.
+    PulseEnabled = true,
+    PulseInterval = 0.05,
+    -- Смещение при пульсации. nil = вычислить автоматически по размеру WinPart.
+    PulseOffset = nil,
+    PulseFallbackOffset = Vector3.new(0, 6, 0),
+
+    -- Дополнительно дергать касание через firetouchinterest (если есть в экзекуторе).
+    TouchSpamEnabled = true,
+
     -- Попытаться подгрузить область вокруг точки телепорта (Roblox streaming).
     RequestStream = true,
 
@@ -112,6 +124,43 @@ local function holdNearTarget(root)
     end
 end
 
+local pulseState = false
+local pulseOffsetCache = CONFIG.PulseOffset
+
+local function getPulseOffset()
+    if pulseOffsetCache then
+        return pulseOffsetCache
+    end
+    local part = getTargetPart()
+    if part then
+        -- Гарантированно выходим за пределы WinPart (радиус описанной сферы + запас).
+        local radius = part.Size.Magnitude * 0.5 + 2
+        pulseOffsetCache = Vector3.new(0, radius, 0)
+        return pulseOffsetCache
+    end
+    return CONFIG.PulseFallbackOffset
+end
+
+local function applyPulse(root, offset, outside)
+    root.AssemblyLinearVelocity = Vector3.zero
+    root.AssemblyAngularVelocity = Vector3.zero
+    if outside then
+        root.CFrame = CONFIG.TargetCFrame + offset
+    else
+        root.CFrame = CONFIG.TargetCFrame
+    end
+end
+
+local function fireTouch(root, part)
+    if not CONFIG.TouchSpamEnabled or type(firetouchinterest) ~= "function" then
+        return
+    end
+    pcall(function()
+        firetouchinterest(part, root, 0)
+        firetouchinterest(part, root, 1)
+    end)
+end
+
 local root = getRoot()
 if root then
     originalCFrame = root.CFrame
@@ -133,17 +182,24 @@ end
 while SpleIII.isActive() do
     local currentRoot = getRoot()
     if currentRoot then
-        holdNearTarget(currentRoot)
-    end
-
-    if CONFIG.DisableTargetCollision and next(savedCollision) == nil then
         local targetPart = getTargetPart()
         if targetPart then
+            fireTouch(currentRoot, targetPart)
+        end
+
+        if CONFIG.PulseEnabled then
+            pulseState = not pulseState
+            applyPulse(currentRoot, getPulseOffset(), pulseState)
+        else
+            holdNearTarget(currentRoot)
+        end
+
+        if CONFIG.DisableTargetCollision and next(savedCollision) == nil and targetPart then
             disablePartCollision(targetPart, savedCollision)
             log("Коллизия WinPart отключена")
         end
     end
-    task.wait(CONFIG.HoldInterval)
+    task.wait(CONFIG.PulseEnabled and CONFIG.PulseInterval or CONFIG.HoldInterval)
 end
 
 -- Код после выключения тумблера: возвращаем персонажа и коллизию WinPart.
