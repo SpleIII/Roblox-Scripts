@@ -7,6 +7,9 @@ local CONFIG = {
     -- Точка телепорта (CFrame из игры).
     TargetCFrame = CFrame.new(-3617.8, 22.9859, -19.7, 1, 0, 0, 0, 1, 0, 0, 0, 1),
 
+    -- Как часто удерживать персонажа в целевой точке, пока тумблер включён.
+    HoldInterval = 0.05,
+
     -- Попытаться подгрузить область вокруг точки телепорта (Roblox streaming).
     RequestStream = true,
 
@@ -84,12 +87,29 @@ local function restoreCollision(savedCollision)
 end
 
 local savedCollision = {}
+local anchoredRoots = {}
 local originalCFrame = nil
 local teleported = false
+
+local function holdAtTarget(root)
+    if not root then
+        return
+    end
+    if anchoredRoots[root] == nil then
+        anchoredRoots[root] = root.Anchored
+        pcall(function()
+            root.Anchored = true
+        end)
+    end
+    root.AssemblyLinearVelocity = Vector3.zero
+    root.AssemblyAngularVelocity = Vector3.zero
+    root.CFrame = CONFIG.TargetCFrame
+end
 
 local root = getRoot()
 if root then
     originalCFrame = root.CFrame
+    holdAtTarget(root)
 
     if CONFIG.RequestStream then
         pcall(function()
@@ -97,8 +117,7 @@ if root then
         end)
     end
 
-    root.AssemblyLinearVelocity = Vector3.zero
-    root.CFrame = CONFIG.TargetCFrame
+    holdAtTarget(root)
     teleported = true
     log("Телепорт в точку", tostring(CONFIG.TargetCFrame.Position))
 else
@@ -106,6 +125,11 @@ else
 end
 
 while SpleIII.isActive() do
+    local currentRoot = getRoot()
+    if currentRoot then
+        holdAtTarget(currentRoot)
+    end
+
     if CONFIG.DisableTargetCollision and next(savedCollision) == nil then
         local targetPart = getTargetPart()
         if targetPart then
@@ -113,11 +137,20 @@ while SpleIII.isActive() do
             log("Коллизия WinPart отключена")
         end
     end
-    task.wait(0.25)
+    task.wait(CONFIG.HoldInterval)
 end
 
 -- Код после выключения тумблера: возвращаем персонажа и коллизию WinPart.
 restoreCollision(savedCollision)
+
+for heldRoot, oldAnchored in pairs(anchoredRoots) do
+    if heldRoot and heldRoot.Parent ~= nil then
+        pcall(function()
+            heldRoot.Anchored = oldAnchored
+        end)
+    end
+end
+table.clear(anchoredRoots)
 
 local returnRoot = getRoot()
 if returnRoot then
