@@ -116,7 +116,7 @@ local function pressSignal(signal)
     if connections then
         local called = false
         for _, connection in ipairs(connections) do
-            local fn = connection.Function or connection.function
+            local fn = connection.Function or connection["function"]
             if type(fn) == "function" then
                 local ok = pcall(fn)
                 if ok then
